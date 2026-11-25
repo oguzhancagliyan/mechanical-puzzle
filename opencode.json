@@ -9,7 +9,13 @@
       },
       "models": {
         "hf.co/bartowski/Qwen3.8-27B-GGUF:IQ3_XXS": {
-          "name": "Qwen3.8 27B"
+          "name": "Qwen3.8 27B",
+          "options": {
+            "reasoningEffort": "none",
+            "chat_template_kwargs": {
+              "enable_thinking": false
+            }
+          }
         }
       }
     }
