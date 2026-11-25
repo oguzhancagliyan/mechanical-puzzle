@@ -1,2 +1,12 @@
 .agent-runs/
 __pycache__/
+/Game/Library/
+/Game/Logs/
+/Game/Temp/
+/Game/obj/
+/Game/UserSettings/
+/Game/.vs/
+/Game/*.csproj
+/Game/*.sln*
+/Builds/
+.DS_Store

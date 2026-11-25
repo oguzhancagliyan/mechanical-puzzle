@@ -1,0 +1,18 @@
+{
+  "id": "interlock-solids",
+  "instructions": "Generate one Blender 5.3 Python build script make_solids.py. CLI: blender -b --factory-startup --python-exit-code 1 -P make_solids.py -- level.json outputDir. Load pieces from JSON {pieces:[{name,axis,cells:[{x,y,z}]}]}. Each cell is a closed unit cube centered on integer x,y,z. Produce for each piece a SINGLE watertight softened enamel solid: build just exposed outward oriented faces of voxel union using shared coordinates, dissolve planar seams with bmesh.ops.dissolve_limit BEFORE bevel; bevel exterior and reentrant edges width 0.105 units segments 5 with bevel modifier, use flat broad faces with smoothly shaded fillets (weighted normal modifier optional). Blender 5.3 API. Export evaluated mesh as outputDir/Piece0.json etc with {positions:[x,y,z,...],normals:[nx,ny,nz,...],indices:[a,b,c,...]}. Keep numeric xyz in input order and correct outward winding. Using per-loop vertex expansion for corner normals is fine. Mesh should retain extreme bounds, 100..12000 triangles, no internal faces or degenerate triangles. Create outputDir. Small deterministic script, no bpy.ops rendering, no dependencies. Return the script only inside required file mapping. Suggested robust outward face construction: for principal axis k use cyclic u=(k+1)%3,v=(k+2)%3. For sign +1, enumerate (su,sv)=(-1,-1),(1,-1),(1,1),(-1,1); set xyz[k]=cell[k]+sign*0.5, xyz[u]=cell[u]+su*.5, xyz[v]=cell[v]+sv*.5. Reverse for sign -1. Skip neighbor that exists; share tuple-indexed vertices. In 5.3 use evaluated_mesh.corner_normals[loop_index].vector, no deprecated calc_normals_split/use_auto_smooth. Use mesh.calc_loop_triangles(). Round export floats to 6 decimals. Keep all triangles wound outward.",
+  "context": [],
+  "outputs": [
+    "make_solids.py"
+  ],
+  "tests": [
+    "{python}",
+    "-m",
+    "py_compile",
+    "make_solids.py"
+  ],
+  "verify": [
+    "{python}",
+    "{root}/checks/interlock/model.py"
+  ]
+}
