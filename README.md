@@ -1,6 +1,17 @@
-# Mechanical Puzzle
+# Geçme · Üçlü kilit
 
-iOS ve Android için planlanan 3D mekanik bulmaca oyununun geliştirme deposu. İlk aşama yerel üretim ve bağımsız denetim hattıdır.
+Birbirini tutan üç parçalı, tek sahnelik bir 3D mekanik bulmaca. Hedef üç parçayı da ayırmak. Parçaya dokunup kendi ekseninde sürükleyin. Boş alanda sürüklemek bakış açısını değiştirir. İpucu düğmesi sıradaki parçayı ve çekme yönünü gösterir. Sağ üstteki dairesel ok bulmacayı baştan kurar.
+
+## Oyna
+
+Mac derlemesi yerel çalışma kopyasında `Builds/Geçme.app` konumundadır. Unity Hub ile `Game` klasörünü Unity **6000.3.22f1** sürümünde açabilir, `Assets/Scenes/UcluKilit.unity` sahnesinde **Play** düğmesine basabilirsiniz.
+
+## Bulmaca ve doğrulama
+
+`Game/Assets/Resources/Interlock.json` üç katı parçanın hücrelerini ve hareket eksenlerini tanımlar. Blender üretim betiği aynı hücrelerden iç yüzeysiz, pahlı yüzeyler üretir. Unity’de hareket kodu bütün sürükleme mesafesi boyunca en yakın teması bulur. Seçim, ekranda görülen parçanın üçgen ağı üzerinden yapılır.
+
+Depo kökünden `python3 checks/interlock/reachability.py` kabul denetimini tekrarlar. Python denetleyicisi yarım hücre aralıklı durumları tarar ve C# motorunu aynı 5.982 geçişte bağımsız geometri hesabıyla karşılaştırır. Bunun için Mono araçları `mcs` ve `mono` gerekir.
+
 
 ## Yerel görevi çalıştırma
 

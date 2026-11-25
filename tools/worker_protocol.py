@@ -1,8 +1,16 @@
 import json
 
 
-def select_model(provider, override):
-    expected_url = "http://127.0.0.1:11434/v1"
+LOCAL_ENDPOINTS = {
+    "ollama": "http://127.0.0.1:11434/v1",
+    "llamacpp": "http://127.0.0.1:8080/v1",
+}
+
+
+def select_model(provider, override, provider_name="ollama"):
+    if provider_name not in LOCAL_ENDPOINTS:
+        raise ValueError("Unsupported provider")
+    expected_url = LOCAL_ENDPOINTS[provider_name]
     if not isinstance(provider, dict):
         raise ValueError("provider must be a dict")
 
@@ -25,9 +33,9 @@ def select_model(provider, override):
         else:
             raise ValueError("exactly one model required when override is None")
     else:
-        if not isinstance(override, str) or not override.startswith("ollama/"):
-            raise ValueError("override must be a string starting with 'ollama/'")
-        short = override[len("ollama/"):]
+        if not isinstance(override, str) or not override.startswith(provider_name + "/"):
+            raise ValueError("Invalid model provider prefix")
+        short = override[len(provider_name) + 1:]
         if short not in models:
             raise ValueError("override model not in provider models")
 
@@ -35,7 +43,7 @@ def select_model(provider, override):
     if not isinstance(model_entry, dict):
         raise ValueError("model entry must be a dict")
 
-    return ("ollama/" + short, model_entry)
+    return (provider_name + "/" + short, model_entry)
 
 
 def worker_text(stdout):

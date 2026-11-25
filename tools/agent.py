@@ -10,10 +10,9 @@ import sys
 import tempfile
 import uuid
 
-from worker_protocol import decode_files, select_model, worker_text
+from worker_protocol import decode_files, select_model, worker_text, LOCAL_ENDPOINTS
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = "http://127.0.0.1:11434/v1"
 MAX_REPAIRS = 5
 
 
@@ -65,9 +64,13 @@ def load_task(path):
 
 
 def dispatch(model, definition, title, prompt, attempt_dir):
-    provider = {"npm": "@ai-sdk/openai-compatible", "options": {"baseURL": BASE},
-                "models": {model.removeprefix("ollama/"): definition}}
-    config = {"provider": {"ollama": provider}, "enabled_providers": ["ollama"],
+    provider_name, model_id = model.split("/", 1)
+    provider = {
+        "npm": "@ai-sdk/openai-compatible",
+        "options": {"baseURL": LOCAL_ENDPOINTS[provider_name]},
+        "models": {model_id: definition}
+    }
+    config = {"provider": {provider_name: provider}, "enabled_providers": [provider_name],
               "permission": {"*": "deny"}, "share": "disabled", "autoupdate": False,
               "agent": {"writer": {"mode": "primary", "description": "Generate task files",
                                    "prompt": "You have no tools. Return the requested JSON object only."}}}
@@ -160,8 +163,11 @@ def main():
     try:
         with lock_repo():
             task, context = load_task(args.task)
-            provider = json.loads((ROOT / "opencode.json").read_text())["provider"]["ollama"]
-            model, definition = select_model(provider, args.model)
+            provider_name = args.model.split("/", 1)[0] if args.model is not None else "ollama"
+            if provider_name not in LOCAL_ENDPOINTS:
+                raise ValueError("Unsupported provider")
+            provider = json.loads((ROOT / "opencode.json").read_text())["provider"][provider_name]
+            model, definition = select_model(provider, args.model, provider_name)
             return supervise(task, context, model, definition)
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as exc:
         print(exc, file=sys.stderr)

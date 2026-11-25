@@ -40,7 +40,33 @@ public sealed class Motion
         float cur = offsets[piece];
         if (removed[piece] || float.IsNaN(delta) || float.IsInfinity(delta)) return cur;
 
-        float step = Math.Min(Exit, Math.Max(0f, cur + delta)) - cur;
+        float target = Math.Min(Exit, Math.Max(0f, cur + delta));
+        float step = SweepDelta(piece, cur, target);
+
+        offsets[piece] = cur + step;
+        if (offsets[piece] >= Exit)
+        {
+            removed[piece] = true;
+            Won = Array.TrueForAll(removed, r => r);
+        }
+        return offsets[piece];
+    }
+
+    public bool CanExit(int piece)
+    {
+        if (removed[piece]) return false;
+        float cur = offsets[piece];
+        float target = Exit;
+        if (cur >= target) return false;
+        float step = SweepDelta(piece, cur, target);
+        return cur + step >= target;
+    }
+
+    private float SweepDelta(int piece, float cur, float target)
+    {
+        float step = target - cur;
+        if (step == 0f) return 0f;
+
         int k = Array.IndexOf(axes[piece], 1);
         int u = (k + 1) % 3;
         int v = (k + 2) % 3;
@@ -63,12 +89,6 @@ public sealed class Motion
             }
         }
 
-        offsets[piece] = cur + step;
-        if (offsets[piece] >= Exit)
-        {
-            removed[piece] = true;
-            Won = Array.TrueForAll(removed, r => r);
-        }
-        return offsets[piece];
+        return step;
     }
 }
