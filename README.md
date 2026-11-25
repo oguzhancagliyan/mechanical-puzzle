@@ -27,3 +27,5 @@ Bağlam dosyalarını ve beklenen çıktı yollarını açıkça listeleyin. Gö
 İlk Unity veya Blender görevinde bu sözleşme bir C# dosyası ya da Blender Python üretim betiği taşıyabilir. Sahne, model veya render gerektiren teslimat için görev sahibi ilgili araçla çıktıyı üreten komutu, ölçülebilir kontrolleri ve görsel incelemeyi ayrıca tanımlar.
 
 Yürütücünün hata davranışlarını model çağırmadan tekrar sınamak için `python3 checks/agent_workflow.py` çalıştırılır. Bu kontrol geçici bir Git deposu ve kayıtlı yanıtlar üreten bir OpenCode taklidi kullanır. Gerçek model bağlantısını sınamak için yukarıdaki renk görevi çalıştırılır.
+
+İlk gerçek Qwen koşusunda model boş bir JSON nesnesi döndürdü. Yürütücü eksik dosyaları reddetti ve tanıyı modele iletti. İkinci adayda modelin yazdığı 8 test ve denetleyicinin 26 ayrı komut satırı örneği geçti. İncelenmiş örnek ve testleri [examples/color-smoke](examples/color-smoke/) dizinindedir.
