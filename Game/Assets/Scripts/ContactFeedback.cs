@@ -28,6 +28,10 @@ public sealed class ContactFeedback : MonoBehaviour
     public void Setup(StudioView view)
     {
         studio = view;
+        if (view != null && view.Lens != null && view.Lens.GetComponent<AudioListener>() == null)
+            view.Lens.gameObject.AddComponent<AudioListener>();
+        else if (FindFirstObjectByType<AudioListener>() == null)
+            gameObject.AddComponent<AudioListener>();
         Muted = PlayerPrefs.GetInt("gecme.muted", 0) == 1;
 
         contactClip = Resources.Load<AudioClip>("Audio/Contact");
@@ -37,11 +41,13 @@ public sealed class ContactFeedback : MonoBehaviour
 
         speaker = gameObject.AddComponent<AudioSource>();
         speaker.playOnAwake = false;
+        speaker.spatialBlend = 0f;
         speaker.clip = contactClip;
         speaker.volume = 1f;
 
         slider = gameObject.AddComponent<AudioSource>();
         slider.playOnAwake = false;
+        slider.spatialBlend = 0f;
         slider.loop = true;
         slider.clip = Resources.Load<AudioClip>("Audio/Slide");
         slider.volume = 0f;
@@ -53,7 +59,7 @@ public sealed class ContactFeedback : MonoBehaviour
         PlayerPrefs.SetInt("gecme.muted", Muted ? 1 : 0);
         PlayerPrefs.Save();
         if (Muted) StopSlide();
-        else if (speaker != null && selectClip != null) speaker.PlayOneShot(selectClip, 0.22f);
+        else if (speaker != null && selectClip != null) speaker.PlayOneShot(selectClip, 0.42f);
     }
 
     public void PlaySelect()
@@ -61,7 +67,7 @@ public sealed class ContactFeedback : MonoBehaviour
         if (Time.unscaledTime - lastSelect < .05f) return;
         lastSelect = Time.unscaledTime;
         if (!Muted && speaker != null && selectClip != null)
-            speaker.PlayOneShot(selectClip, 0.26f);
+            speaker.PlayOneShot(selectClip, 0.48f);
 #if UNITY_IOS && !UNITY_EDITOR
         GecmeSelectTick();
 #elif UNITY_ANDROID && !UNITY_EDITOR
@@ -74,7 +80,7 @@ public sealed class ContactFeedback : MonoBehaviour
         if (Muted || slider == null || slider.clip == null) return;
         float speed = Mathf.Abs(deltaUnits) / Mathf.Max(0.004f, dt);
         if (speed < 0.05f) return;
-        slideTargetVol = Mathf.Clamp01(speed * 0.12f) * 0.14f;
+        slideTargetVol = Mathf.Clamp01(speed * 0.14f) * 0.28f;
         slideTargetPitch = Mathf.Lerp(0.92f, 1.15f, Mathf.Clamp01(speed * 0.15f));
         lastSlideTime = Time.unscaledTime;
         if (!slider.isPlaying) slider.Play();
@@ -84,7 +90,7 @@ public sealed class ContactFeedback : MonoBehaviour
     {
         StopSlide();
         if (!Muted && speaker != null && releaseClip != null)
-            speaker.PlayOneShot(releaseClip, 0.36f);
+            speaker.PlayOneShot(releaseClip, 0.62f);
 #if UNITY_IOS && !UNITY_EDITOR
         GecmeReleasePop();
 #elif UNITY_ANDROID && !UNITY_EDITOR
@@ -96,7 +102,7 @@ public sealed class ContactFeedback : MonoBehaviour
     {
         StopSlide();
         if (!Muted && speaker != null && winClip != null)
-            speaker.PlayOneShot(winClip, 0.34f);
+            speaker.PlayOneShot(winClip, 0.58f);
 #if UNITY_IOS && !UNITY_EDITOR
         GecmeWinPulse();
 #elif UNITY_ANDROID && !UNITY_EDITOR
@@ -123,7 +129,7 @@ public sealed class ContactFeedback : MonoBehaviour
         if(Time.unscaledTime-lastPulse<.24f)return;
         lastPulse=Time.unscaledTime;
         if (!Muted && speaker != null && contactClip != null)
-            speaker.PlayOneShot(contactClip, 0.22f);
+            speaker.PlayOneShot(contactClip, 0.44f);
 #if UNITY_IOS && !UNITY_EDITOR
         GecmeContactTick();
 #elif UNITY_ANDROID && !UNITY_EDITOR

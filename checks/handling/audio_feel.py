@@ -38,7 +38,7 @@ for name, (min_d, max_d) in expected_clips.items():
         need(0.15 <= peak <= 0.99, f"{name} peak amplitude {peak:.3f} out of healthy range")
 
 fb = (root / "Game/Assets/Scripts/ContactFeedback.cs").read_text(encoding="utf-8")
-for sym in ("Muted", "ToggleMute", "PlaySelect", "UpdateSlide", "PlayRelease", "PlayWin", "GecmeSelectTick", "GecmeReleasePop", "GecmeWinPulse"):
+for sym in ("AudioListener", "spatialBlend", "Muted", "ToggleMute", "PlaySelect", "UpdateSlide", "PlayRelease", "PlayWin", "GecmeSelectTick", "GecmeReleasePop", "GecmeWinPulse"):
     need(sym in fb, f"ContactFeedback.cs missing {sym}")
 
 mm = (root / "Game/Assets/Plugins/iOS/GecmeContact.mm").read_text(encoding="utf-8")
