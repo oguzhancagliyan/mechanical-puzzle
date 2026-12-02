@@ -347,8 +347,16 @@ public sealed class TableHud : MonoBehaviour
 #endif
 
     Rect LevelRow(int row) => new Rect(left+14,top+123+row*56,right-left-28,48);
-    Rect PageArrow(bool forward) => new Rect(forward?right-58:left+14,top+414,44,40);
+    Rect PageArrow(bool forward) => new Rect(forward?right-66:left+14,top+414,52,38);
     Rect LangToggle() => new Rect(right-90,top+72,76,34);
+
+    void PageNavButton(Rect rect, string symbol, bool enabled)
+    {
+        Color bg = enabled ? StudioArt.Hex("E3E0D3") : new Color(.92f, .91f, .87f, .45f);
+        Color fg = enabled ? ink : new Color(.13f, .25f, .24f, .25f);
+        Box(rect, bg, 19);
+        Text(new Rect(rect.x, rect.y - 2, rect.width, rect.height), symbol, 26, fg, true, TextAnchor.MiddleCenter);
+    }
 
     void LevelPicker()
     {
@@ -372,8 +380,10 @@ public sealed class TableHud : MonoBehaviour
             if(game.Completed(index))
                 Text(new Rect(r.xMax-66,r.y,60,r.height),GameLocale.T("done"),15,c,true,TextAnchor.MiddleCenter);
         }
-        if(menuPage>0)Button(PageArrow(false),"‹");
-        if((menuPage+1)*PageSize<game.Levels.Length)Button(PageArrow(true),"›");
+        int totalPages=(game.Levels.Length+PageSize-1)/PageSize;
+        PageNavButton(PageArrow(false),"‹",menuPage>0);
+        PageNavButton(PageArrow(true),"›",menuPage+1<totalPages);
+        Text(new Rect(left+72,top+414,right-left-144,38),(menuPage+1)+" / "+totalPages,15,muted,true,TextAnchor.MiddleCenter);
     }
 
     void Button(Rect rect,string text)
