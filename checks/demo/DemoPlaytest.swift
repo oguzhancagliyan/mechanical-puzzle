@@ -6,7 +6,7 @@ final class DemoPlaytest: XCTestCase {
     struct Frame: Decodable {
         let level,selected,count,touches,blockers: Int
         let won,hasHint,canUndo,menuOpen: Bool
-        let menuPage: Int
+        let menuPage,analyticsEvents: Int
         let hintTarget,yaw,pitch,zoom: Double
         let lang: String
         let completed:[Bool]
@@ -149,6 +149,7 @@ final class DemoPlaytest: XCTestCase {
         tap(f.undo)
         f=try frame{!$0.canUndo && $0.count==0}
         XCTAssertTrue(f.parts.allSatisfy{!$0.removed && abs($0.offset)<0.001})
+        XCTAssertGreaterThanOrEqual(f.analyticsEvents, 5)
         capture("level-six-after-undo")
     }
 

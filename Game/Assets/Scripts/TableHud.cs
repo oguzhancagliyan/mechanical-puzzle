@@ -271,6 +271,57 @@ public sealed class TableHud : MonoBehaviour
         }
     }
 
+    void DrawOnboarding()
+    {
+        int stage = game.OnboardingStage;
+        if (stage == 0) return;
+        float t = Time.unscaledTime;
+        if (stage == 1)
+        {
+            // Subtle animated 360-degree orbit hint pill in upper-right empty space (non-blocking)
+            Rect pill = new Rect(right - 134f, top + 156f, 134f, 36f);
+            Box(pill, new Color(.99f, .985f, .96f, .86f), 18f);
+            Vector2 arcCenter = new Vector2(pill.x + 22f, pill.center.y);
+            Vector2 prev = Vector2.zero;
+            for (int j = 0; j <= 14; j++)
+            {
+                float a = (-140f + j * (280f / 14f)) * Mathf.Deg2Rad;
+                Vector2 pt = arcCenter + new Vector2(Mathf.Cos(a) * 10f, Mathf.Sin(a) * 6f);
+                if (j > 0) Line(prev, pt, new Color(.13f, .25f, .24f, .38f), 1.6f);
+                prev = pt;
+            }
+            float phase = Mathf.Sin(t * 2.4f);
+            float dotAngle = phase * 1.6f;
+            Vector2 dot = arcCenter + new Vector2(Mathf.Cos(dotAngle) * 10f, Mathf.Sin(dotAngle) * 6f);
+            Box(new Rect(dot.x - 3.5f, dot.y - 3.5f, 7f, 7f), guide, 3.5f);
+            Text(new Rect(pill.x + 38f, pill.y, pill.width - 44f, pill.height), GameLocale.T("onboard_orbit"), 13, ink, true);
+            return;
+        }
+        if (stage == 2)
+        {
+            // Soft pulsing ring over the first free-to-exit piece after initial orbit
+            int freePiece = -1;
+            for (int i = 0; i < game.Level.pieces.Length; i++)
+            {
+                if (!game.Puzzle.Removed(i) && (game.Puzzle.CanExit(i, -1) || game.Puzzle.CanExit(i, 1)))
+                {
+                    freePiece = i;
+                    break;
+                }
+            }
+            if (freePiece < 0) return;
+            Vector3 screen = game.Studio.Lens.WorldToScreenPoint(game.Studio.PieceBounds(freePiece).center);
+            Vector2 center = ToGui(screen);
+            if (screen.z <= 0f || !StageContains(center)) return;
+            float pulse = 0.5f + 0.5f * Mathf.Sin(t * 4.2f);
+            float size = Mathf.Lerp(26f, 38f, pulse);
+            float alpha = Mathf.Lerp(0.75f, 0.25f, pulse);
+            Box(new Rect(center.x - size * .5f, center.y - size * .5f, size, size), new Color(.67f, .39f, .09f, alpha), size * .5f);
+            float inner = size - 6f;
+            Box(new Rect(center.x - inner * .5f, center.y - inner * .5f, inner, inner), new Color(.99f, .985f, .96f, alpha * .75f), inner * .5f);
+        }
+    }
+
     void DrawContact()
     {
         float strength=game.Feedback.Strength;
@@ -368,7 +419,7 @@ public sealed class TableHud : MonoBehaviour
         Box(new Rect(left,top+54,width,1),new Color(.12f,.21f,.2f,.19f));
         Text(new Rect(left-1,top+62,width,55),GameLocale.LevelTitle(game.Level),40,ink,true);
         Text(new Rect(left,top+118,width,26),GameLocale.LevelLesson(game.Level),15,muted);
-        if(!game.LevelMenu){DrawContact();Direction();}
+        if(!game.LevelMenu){DrawOnboarding();DrawContact();Direction();}
         if(game.Won)
         {
             Box(new Rect(left,bottom-150,width,150),ink,24);

@@ -63,6 +63,7 @@ public static class GameLocale
         { "move_done",      ("Hamle tamamlandı.",                 "Move complete.") },
         { "piece_freed",    ("{0} ayrıldı.",                      "{0} freed.") },
         { "blocked",        ("Temas · Bir parça yolu tutuyor",    "Blocked · Piece in the way") },
+        { "onboard_orbit",  ("360° döndür",                       "Rotate 360°") },
     };
 
     static readonly Dictionary<string, string> ColorEn = new Dictionary<string, string>
@@ -103,6 +104,7 @@ public static class GameLocale
     {
         { "first-touch", "Drag empty space to rotate 360°." },
         { "hidden-key",  "Find which rail is free." },
+        { "half-step",   "Some pieces must slide halfway first." },
     };
 
     public static string T(string key)

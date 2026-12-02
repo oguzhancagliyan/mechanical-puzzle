@@ -9,7 +9,7 @@ public sealed class PlaytestProbe : MonoBehaviour
 {
     [Serializable] public class Target {public float x,y,dx,dy,offset;public bool visible,removed;}
     [Serializable] public class Frame
-    { public int selected,count,touches,w,h,level,menuPage; public bool[] completed; public bool won,hasHint,canUndo,menuOpen; public uint blockers; public float zoom; public Vector2 guide,view; public float hintTarget; public float yaw,pitch; public string notice,lang; public Target[] parts; public Vector2 reset,hint,undo,replay,empty,levels,next,first,pageNext,pagePrev,langButton; public Vector2[] emptyPoints,levelRows; }
+    { public int selected,count,touches,w,h,level,menuPage,analyticsEvents; public bool[] completed; public bool won,hasHint,canUndo,menuOpen; public uint blockers; public float zoom; public Vector2 guide,view; public float hintTarget; public float yaw,pitch; public string notice,lang; public Target[] parts; public Vector2 reset,hint,undo,replay,empty,levels,next,first,pageNext,pagePrev,langButton; public Vector2[] emptyPoints,levelRows; }
     InterlockGame game;
     string directory;
     uint lastBlockers;
@@ -38,6 +38,7 @@ public sealed class PlaytestProbe : MonoBehaviour
             if(game.Feedback.Current!=0) lastBlockers=game.Feedback.Current;
             var frame=new Frame {selected=game.Selected,count=game.Freed,touches=game.TouchStarts,
                 level=game.LevelIndex,menuPage=game.Hud.MenuPage,menuOpen=game.LevelMenu,
+                analyticsEvents=game.Analytics!=null?game.Analytics.EventCount:0,
                 pageNext=game.Hud.ActionCenter("pageNext"),pagePrev=game.Hud.ActionCenter("pagePrev"),
                 levelRows=System.Array.ConvertAll(new[]{0,1,2,3,4},game.Hud.LevelRowCenter),completed=System.Array.ConvertAll(game.Levels,l=>PlayerPrefs.GetInt("gecme.done."+l.id)==1),
                 levels=game.Hud.ActionCenter("levels"),next=game.Hud.ActionCenter("next"),first=game.Hud.ActionCenter("first"),

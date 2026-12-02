@@ -23,11 +23,25 @@ public sealed class InterlockGame : MonoBehaviour
     public bool Completed(int index) => PlayerPrefs.GetInt("gecme.done."+Levels[index].id)==1;
 
     public ContactFeedback Feedback { get; private set; }
+    public GameAnalytics Analytics { get; private set; }
     public float? HintTarget { get; private set; }
     public bool Muted => Feedback != null && Feedback.Muted;
     public void ToggleMute() => Feedback?.ToggleMute();
     public string Language => GameLocale.Code;
     public void ToggleLanguage() { GameLocale.Toggle(); Notice = ""; Feedback?.PlaySelect(); }
+    public bool HasOrbited { get; private set; }
+    public int OnboardingStage
+    {
+        get
+        {
+            if (Level == null || Level.id != "first-touch" || Won || LevelMenu || Freed > 0 || Selected >= 0 || HintTarget.HasValue)
+                return 0;
+            return HasOrbited ? 2 : 1;
+        }
+    }
+
+    float orbitAccum;
+    bool contactCounted;
 
     readonly SlideGesture slide = new SlideGesture();
     const int MouseId = int.MaxValue;
@@ -76,6 +90,7 @@ public sealed class InterlockGame : MonoBehaviour
         Studio.Create();
         Feedback=gameObject.AddComponent<ContactFeedback>();
         Feedback.Setup(Studio);
+        Analytics=new GameAnalytics();
         Hud = gameObject.AddComponent<TableHud>();
         Hud.Attach(this);
         int resume=Array.FindIndex(Levels,l=>l.id==PlayerPrefs.GetString("gecme.level"));
@@ -88,10 +103,13 @@ public sealed class InterlockGame : MonoBehaviour
         LevelIndex=index;
         Level=Levels[index];
         LevelMenu=false;
+        HasOrbited=false;
+        orbitAccum=0f;
         PlayerPrefs.SetString("gecme.level",Level.id);
         PlayerPrefs.Save();
         Studio.LoadPieces(Level);
-        Restart();
+        ResetLevelState();
+        Analytics?.TrackLevelStart(Level.id, Level.order);
     }
 
     public void ToggleLevels()
@@ -104,6 +122,7 @@ public sealed class InterlockGame : MonoBehaviour
     {
         PlayerPrefs.SetInt("gecme.done."+Level.id,1);
         PlayerPrefs.Save();
+        Analytics?.TrackComplete();
         Feedback.Clear();
         Feedback.PlayWin();
         Studio.Highlight(-1);
@@ -129,10 +148,18 @@ public sealed class InterlockGame : MonoBehaviour
 
     public void Restart()
     {
+        if (Puzzle != null && !Won) Analytics?.TrackRestart(Freed);
+        ResetLevelState();
+        if (Level != null) Analytics?.TrackLevelStart(Level.id, Level.order);
+    }
+
+    void ResetLevelState()
+    {
         Release();
         history.Clear();
         pendingUndo = null;
         dragMoved = false;
+        contactCounted = false;
         exitAnim = false;
         exitIndex = -1;
         winAnim = false;
@@ -182,6 +209,7 @@ public sealed class InterlockGame : MonoBehaviour
         Selected = nextSelected;
         Studio.Highlight(nextSelected);
         Feedback.PlaySelect();
+        Analytics?.TrackUndo(history.Count);
         Message(GameLocale.T("undone"), 1.2f);
     }
 
@@ -192,6 +220,7 @@ public sealed class InterlockGame : MonoBehaviour
         if (history.Count >= MaxUndoSteps) history.RemoveAt(0);
         history.Add(pendingUndo);
         pendingUndo = null;
+        Analytics?.TrackMove(false);
     }
 
     public void Hint()
@@ -207,6 +236,7 @@ public sealed class InterlockGame : MonoBehaviour
         Select(piece);
         HintTarget = target;
         Notice = "";
+        Analytics?.TrackHint(Freed);
     }
 
     public void ResetView()
@@ -241,6 +271,7 @@ public sealed class InterlockGame : MonoBehaviour
         deferredTap=-1;
         pendingUndo = null;
         dragMoved = false;
+        contactCounted = false;
     }
 
     void Begin(int id, Vector2 point,bool orbitOnly=false)
@@ -287,6 +318,11 @@ public sealed class InterlockGame : MonoBehaviour
         if (orbit)
         {
             Studio.Orbit(from,point);
+            if (!HasOrbited)
+            {
+                orbitAccum += (point - from).magnitude;
+                if (orbitAccum >= Mathf.Min(Screen.width, Screen.height) * 0.08f) HasOrbited = true;
+            }
             return;
         }
         if (exitAnim) return;
@@ -339,8 +375,11 @@ public sealed class InterlockGame : MonoBehaviour
             Release();
         }
         else if (contact.Blockers!=0)
+        {
+            if (!contactCounted) { contactCounted = true; Analytics?.TrackContact(); }
             Message(GameLocale.T("blocked"), .8f);
-        else if (Mathf.Abs(after-before) > .0001f) Notice = "";
+        }
+        else if (Mathf.Abs(after-before) > .0001f) { contactCounted = false; Notice = ""; }
     }
 
     void StartExitAnimation(int i,float from,int direction)
@@ -577,7 +616,15 @@ public sealed class InterlockGame : MonoBehaviour
             if(Mathf.Max(centerTravel,separation)<slop)return;
             pairMode=separation>centerTravel?2:1;
         }
-        if(pairMode==1)Studio.Orbit(pairCenter,center);
+        if(pairMode==1)
+        {
+            Studio.Orbit(pairCenter,center);
+            if (!HasOrbited)
+            {
+                orbitAccum += (center - pairCenter).magnitude;
+                if (orbitAccum >= Mathf.Min(Screen.width, Screen.height) * 0.08f) HasOrbited = true;
+            }
+        }
         else if(pairSpan>1f && span>1f)Studio.Zoom(span/pairSpan);
         pairCenter=center;
         pairSpan=span;
@@ -589,6 +636,7 @@ public sealed class InterlockGame : MonoBehaviour
         touchOwnership.Cancel();
     }
 
-    void OnApplicationFocus(bool focus) { if (!focus) Interrupt(); }
-    void OnApplicationPause(bool paused) { if (paused) Interrupt(); }
+    void OnApplicationFocus(bool focus) { if (!focus) { Interrupt(); Analytics?.Flush(); } }
+    void OnApplicationPause(bool paused) { if (paused) { Interrupt(); Analytics?.Flush(); } }
+    void OnApplicationQuit() { Analytics?.Flush(); }
 }
