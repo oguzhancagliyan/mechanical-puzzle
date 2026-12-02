@@ -8,7 +8,7 @@ public sealed class TableHud : MonoBehaviour
     static readonly Color ink=StudioArt.Hex("223F3D"), muted=StudioArt.Hex("526762");
     static readonly Color paper=StudioArt.Hex("F9F7F0"), snow=StudioArt.Hex("FAF8F1");
     float scale, left, right, top, bottom;
-    Rect reset, hint, replay, viewButton, levelsButton, next;
+    Rect reset, hint, replay, viewButton, levelsButton, next, muteButton;
     int menuPage;
     const int PageSize=5;
     static readonly Color blocked=StudioArt.Hex("737C76"), guide=StudioArt.Hex("205C56"),
@@ -33,6 +33,7 @@ public sealed class TableHud : MonoBehaviour
         reset=new Rect(right-46,top-2,46,44);
         levelsButton=new Rect(left+36,top-2,96,44);
         viewButton=new Rect(right-165,top-2,109,44);
+        muteButton=new Rect(viewButton.x-54,top-2,44,44);
         hint=new Rect(right-91,bottom-70,80,48);
         float half=(right-left-36)*.5f;
         replay=new Rect(left+12,bottom-80,game.HasNext?half:right-left-24,48);
@@ -53,7 +54,7 @@ public sealed class TableHud : MonoBehaviour
     {
         Layout();
         Vector2 p=(action=="first"?LevelRow(0):action=="pageNext"?PageArrow(true):action=="pagePrev"?PageArrow(false):
-            action=="reset"?reset:action=="hint"?hint:action=="view"?viewButton:
+            action=="reset"?reset:action=="hint"?hint:action=="view"?viewButton:action=="mute"?muteButton:
             action=="levels"?levelsButton:action=="next"?next:replay).center*scale;
         return new Vector2(p.x/Screen.width,p.y/Screen.height);
     }
@@ -69,6 +70,7 @@ public sealed class TableHud : MonoBehaviour
             game.ToggleLevels();
             return true;
         }
+        if(muteButton.Contains(p)) { game.ToggleMute(); return true; }
         if(game.LevelMenu)
         {
             if(PageArrow(false).Contains(p) && menuPage>0)menuPage--;
@@ -157,6 +159,33 @@ public sealed class TableHud : MonoBehaviour
         Line(tip,tip+new Vector2(.4f,-4.8f),ink,1.8f);
         Line(tip,tip+new Vector2(4.9f,.2f),ink,1.8f);
     }
+
+    void MuteIcon()
+    {
+        bool muted = game.Muted;
+        Box(muteButton,new Color(.99f,.985f,.96f,.85f),22);
+        var c=muteButton.center;
+        Color fg = muted ? mutedColor() : ink;
+        // Minimal speaker body + cone
+        Box(new Rect(c.x-8f,c.y-3f,4.5f,6f),fg,1f);
+        Line(new Vector2(c.x-3.5f,c.y-3f),new Vector2(c.x+1.5f,c.y-6.5f),fg,2.2f);
+        Line(new Vector2(c.x-3.5f,c.y+3f),new Vector2(c.x+1.5f,c.y+6.5f),fg,2.2f);
+        Line(new Vector2(c.x+1.5f,c.y-6.5f),new Vector2(c.x+1.5f,c.y+6.5f),fg,2.2f);
+        if (muted)
+        {
+            Line(new Vector2(c.x+4.5f,c.y-3.5f),new Vector2(c.x+9.5f,c.y+3.5f),fg,2f);
+            Line(new Vector2(c.x+9.5f,c.y-3.5f),new Vector2(c.x+4.5f,c.y+3.5f),fg,2f);
+        }
+        else
+        {
+            Line(new Vector2(c.x+4.8f,c.y-3.2f),new Vector2(c.x+5.8f,c.y),fg,1.7f);
+            Line(new Vector2(c.x+5.8f,c.y),new Vector2(c.x+4.8f,c.y+3.2f),fg,1.7f);
+            Line(new Vector2(c.x+7.8f,c.y-5.5f),new Vector2(c.x+9.2f,c.y),fg,1.7f);
+            Line(new Vector2(c.x+9.2f,c.y),new Vector2(c.x+7.8f,c.y+5.5f),fg,1.7f);
+        }
+    }
+
+    static Color mutedColor() => StudioArt.Hex("7A8884");
 
     void Arrow(Vector2 origin,Vector2 direction,float length,Color color,bool available)
     {
@@ -301,6 +330,7 @@ public sealed class TableHud : MonoBehaviour
         float width=right-left;
         Mark(left+2,top+9);
         Button(levelsButton,game.LevelMenu?"Kapat":"Bölümler");
+        MuteIcon();
         ResetIcon();
         Button(viewButton,"Bakışı sıfırla");
         Box(new Rect(left,top+54,width,1),new Color(.12f,.21f,.2f,.19f));

@@ -22,6 +22,8 @@ public sealed class InterlockGame : MonoBehaviour
 
     public ContactFeedback Feedback { get; private set; }
     public float? HintTarget { get; private set; }
+    public bool Muted => Feedback != null && Feedback.Muted;
+    public void ToggleMute() => Feedback?.ToggleMute();
 
     readonly SlideGesture slide = new SlideGesture();
     const int MouseId = int.MaxValue;
@@ -87,6 +89,7 @@ public sealed class InterlockGame : MonoBehaviour
         PlayerPrefs.SetInt("gecme.done."+Level.id,1);
         PlayerPrefs.Save();
         Feedback.Clear();
+        Feedback.PlayWin();
         Studio.Highlight(-1);
         Studio.FrameSolution();
         ComputeDisplayLayout(out Vector3[] targets, out float scale);
@@ -164,9 +167,11 @@ public sealed class InterlockGame : MonoBehaviour
 
     void Select(int i)
     {
+        int previousSelected = Selected;
         if (Selected != i) HintTarget = null;
         Selected = i;
         Studio.Highlight(i);
+        if (i >= 0 && i != previousSelected && !exitAnim) Feedback.PlaySelect();
     }
 
     void Release()
@@ -243,6 +248,8 @@ public sealed class InterlockGame : MonoBehaviour
         }
         float after = Puzzle.Slide(i, distance, out bool autoExit,out Motion.Contact contact);
         Feedback.Observe(contact);
+        if (contact.Blockers == 0 && Mathf.Abs(after - before) > .0001f)
+            Feedback.UpdateSlide(after - before, Time.unscaledDeltaTime);
         bool removed = Puzzle.Removed(i);
         Studio.Place(i, Level.pieces[i].axis.Vector * after, removed);
         if (HintTarget.HasValue && Mathf.Abs(after - HintTarget.Value) < .00001f)
@@ -262,6 +269,7 @@ public sealed class InterlockGame : MonoBehaviour
         }
         if (removed)
         {
+            Feedback.PlayRelease();
             Freed++;
             if (Won) Win();
             Select(-1);
@@ -282,6 +290,7 @@ public sealed class InterlockGame : MonoBehaviour
         exitTo=from+direction*1.35f;
         exitElapsed = 0f;
         Release();
+        Feedback.PlayRelease();
         Studio.Highlight(i);
     }
 
