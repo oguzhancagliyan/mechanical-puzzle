@@ -2,17 +2,19 @@ using System;
 
 public sealed class SlideGesture
 {
-    private int _owner = -1;
+    private int _owner;
+    private bool _active;
     private float _startX, _startY, _lastX, _lastY;
     private float _axisX, _axisY, _axisLenSq;
     private float _slop;
     private bool _unlocked;
 
-    public bool Active { get { return _owner >= 0; } }
+    public bool Active { get { return _active; } }
 
     public void Begin(int id, float startX, float startY, float axisX, float axisY, float slopPixels)
     {
         _owner = id;
+        _active = true;
         _startX = _lastX = startX;
         _startY = _lastY = startY;
         _axisX = axisX;
@@ -24,14 +26,16 @@ public sealed class SlideGesture
 
     public float Drag(int id, float x, float y)
     {
-        if (_owner != id || _owner < 0) return 0f;
+        if (!_active || _owner != id) return 0f;
         if (_axisLenSq < 0.0001f) return 0f;
 
         float dx = x - _startX;
         float dy = y - _startY;
+        float dot = dx * _axisX + dy * _axisY;
+
         if (!_unlocked)
         {
-            if (dx * dx + dy * dy < _slop * _slop) return 0f;
+            if (dot * dot < _slop * _slop * _axisLenSq) return 0f;
             _unlocked = true;
             _lastX = _startX;
             _lastY = _startY;
@@ -46,8 +50,9 @@ public sealed class SlideGesture
 
     public void End(int id)
     {
-        if (_owner != id) return;
-        _owner = -1;
+        if (!_active || _owner != id) return;
+        _active = false;
+        _owner = 0;
         _unlocked = false;
     }
 }

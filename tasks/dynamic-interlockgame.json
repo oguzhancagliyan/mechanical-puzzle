@@ -1,0 +1,22 @@
+{
+  "id": "dynamic-interlockgame",
+  "instructions": "\nSupport variable piece counts from 1 to 12.\nRemove hardcoded three-piece hint assumptions.\nUse Puzzle.CanExit for generic hints.\nIf no piece can exit, suggest exploring partial moves.\nPreserve automatic exit animation, restart, input,\ncollision rules and victory behavior.\n\nPreserve existing public APIs and unrelated behavior.\nReturn the complete modified source file only.\n",
+  "context": [
+    "Game/Assets/Scripts/InterlockGame.cs"
+  ],
+  "outputs": [
+    "InterlockGame.cs"
+  ],
+  "install": {
+    "InterlockGame.cs": "Game/Assets/Scripts/InterlockGame.cs"
+  },
+  "tests": [
+    "{python}",
+    "{root}/checks/interlock/compile_overlay.py"
+  ],
+  "verify": [
+    "{python}",
+    "{root}/checks/interlock/compile_overlay.py",
+    "qa"
+  ]
+}

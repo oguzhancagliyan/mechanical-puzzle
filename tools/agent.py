@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 import uuid
+import shutil
+import urllib.request
 
 from worker_protocol import decode_files, select_model, worker_text, LOCAL_ENDPOINTS
 
@@ -91,6 +93,47 @@ def dispatch(model, definition, title, prompt, attempt_dir):
         return raw
 
 
+
+def dispatch_llama(model, prompt, outputs, attempt, budget):
+    schema = {
+        "type": "object",
+        "properties": {p: {"type": "string"} for p in outputs},
+        "required": outputs,
+        "additionalProperties": False
+    }
+    payload = {
+        "model": model.split("/", 1)[1],
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.1,
+        "max_tokens": budget,
+        "stream": False,
+        "response_format": {
+            "type": "json_object",
+            "schema": schema
+        }
+    }
+    req = urllib.request.Request(
+        LOCAL_ENDPOINTS["llamacpp"] + "/chat/completions",
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json"}
+    )
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+
+    client = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), NoRedirect()
+    )
+    with client.open(req, timeout=600) as response:
+        result = json.load(response)
+
+    (attempt / "worker.response.json").write_text(
+        json.dumps(result, indent=2, ensure_ascii=False)
+    )
+    choice = result["choices"][0]
+    return choice["message"].get("content") or "", choice["finish_reason"]
+
+
 def run_check(argv, candidate):
     cmd = [a.replace("{root}", str(ROOT)).replace("{python}", sys.executable) for a in argv]
     try:
@@ -101,7 +144,52 @@ def run_check(argv, candidate):
         return dict(argv=cmd, returncode=124, stdout="", stderr="Check exceeded 60 seconds")
 
 
-def supervise(task, context, model, definition):
+
+def install_plan(task):
+    mapping = task.get("install", {})
+    if not isinstance(mapping, dict) or set(mapping) != set(task["outputs"]):
+        raise ValueError("Explicit install mapping required")
+    paths = file_list({"paths": list(mapping.values())}, "paths")
+    for rel in paths:
+        dest = ROOT / rel
+        if not rel.startswith(("Game/Assets/", "checks/", "tools/")):
+            raise ValueError("Install destination not allowed")
+        if dest.resolve() != dest:
+            raise ValueError("Unsafe install destination")
+    return mapping
+
+
+def install_verified(task, candidate, run):
+    mapping = install_plan(task)
+    backup = run / "backup"
+    changed = []
+    for name, rel in mapping.items():
+        dest = ROOT / rel
+        if dest.exists():
+            saved = backup / rel
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(dest, saved)
+
+    try:
+        for name, rel in mapping.items():
+            dest = ROOT / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            changed.append(rel)
+            shutil.copy2(candidate / name, dest)
+    except Exception:
+        for rel in reversed(changed):
+            saved = backup / rel
+            dest = ROOT / rel
+            if saved.exists():
+                shutil.copy2(saved, dest)
+            else:
+                dest.unlink(missing_ok=True)
+        raise
+
+    return list(mapping.values())
+
+
+def supervise(task, context, model, definition, apply=False):
     run = ROOT / ".agent-runs" / str(uuid.uuid4())
     run.mkdir(parents=True)
     report_path = run / "report.json"
@@ -117,6 +205,9 @@ def supervise(task, context, model, definition):
     if context:
         base += "\nContext files:\n" + json.dumps(context, ensure_ascii=False)
     feedback = ""
+    local = model.startswith("llamacpp/")
+    budget = 8192 if len(task["outputs"]) > 1 else 4096
+    format_failures = 0
     record()
     try:
         for number in range(1, MAX_REPAIRS + 2):
@@ -126,9 +217,25 @@ def supervise(task, context, model, definition):
             entry = dict(number=number, candidate=str(candidate), checks=[])
             report["attempts"].append(entry)
             record()
-            raw = dispatch(model, definition, task["id"], base + feedback, attempt)
+            print(f"Attempt {number}: {task['id']}", file=sys.stderr, flush=True)
+            if local:
+                raw, finish = dispatch_llama(
+                    model, base + feedback, task["outputs"], attempt, budget
+                )
+                entry["finish_reason"] = finish
+                entry["token_budget"] = budget
+                if finish == "length":
+                    entry["reason"] = f"Output truncated at {budget} tokens"
+                    record()
+                    if budget >= 8192:
+                        break
+                    budget = 8192
+                    continue
+            else:
+                raw = dispatch(model, definition, task["id"], base + feedback, attempt)
             try:
                 files = decode_files(raw, task["outputs"])
+                format_failures = 0
                 for name, contents in files.items():
                     dest = candidate / name
                     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -138,13 +245,25 @@ def supervise(task, context, model, definition):
                     entry["checks"].append(dict(label=label, **result))
                     if result["returncode"]:
                         raise ValueError(f"{label} exited {result['returncode']}\n"
-                                         f"{result['stdout'][-2000:]}\n{result['stderr'][-2000:]}")
+                                         f"{result['stdout'][-2000:]}\n{result['stderr'][:2000]}")
             except ValueError as exc:
                 entry["reason"] = str(exc)
-                feedback = f"\nPrevious answer:\n{raw}\nRepair this failure:\n{exc}"
+                if local and not entry["checks"]:
+                    format_failures += 1
+                    if format_failures >= 2:
+                        break
+                    feedback = "\nReturn valid JSON matching the required schema."
+                else:
+                    feedback = f"\nPrevious answer:\n{raw}\nRepair this failure:\n{exc}"
                 record()
                 continue
             report.update(status="verified", accepted=str(candidate))
+            if apply:
+                try:
+                    report["installed"] = install_verified(task, candidate, run)
+                except (OSError, ValueError) as exc:
+                    report.update(status="install_failed", reason=str(exc))
+                    return 1
             return 0
         report.update(status="failed", reason=entry["reason"])
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
@@ -159,6 +278,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", type=Path)
     parser.add_argument("--model", default=os.environ.get("PUZZLE_MODEL"))
+    parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
     try:
         with lock_repo():
@@ -168,7 +288,9 @@ def main():
                 raise ValueError("Unsupported provider")
             provider = json.loads((ROOT / "opencode.json").read_text())["provider"][provider_name]
             model, definition = select_model(provider, args.model, provider_name)
-            return supervise(task, context, model, definition)
+            if args.apply:
+                install_plan(task)
+            return supervise(task, context, model, definition, args.apply)
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as exc:
         print(exc, file=sys.stderr)
         return 1

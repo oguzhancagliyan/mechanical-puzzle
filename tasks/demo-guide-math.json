@@ -1,0 +1,19 @@
+{
+  "id": "demo-guide-math",
+  "instructions": "Implement one short pure C# file GuideMath.cs for mobile puzzle. public static class GuideMath. Nested public struct SlideAxis with public float X,Y and bool Depth. public static SlideAxis Axis(float projectedX,float projectedY,float signedDepth,float shortSide). World axis projected in screen pixels, Y up. If projected magnitude < shortSide*.022f, use vertical fallback (positive y when signedDepth>=0, negative otherwise), set Depth=true. Otherwise normalize unchanged projected direction. Gain for both is clamp(projected magnitude, shortSide*.075f, shortSide*.16f), zero world projection still gets fallback. public static float Yaw(float current,float dx,float shortSide) returns current+95*dx/shortSide wrapped to [-180,180); public static float Pitch(float current,float dy,float shortSide) returns clamp(current-70*dy/shortSide,7,72). Short side positive; guard zero by max 1. C# 7 and System.Math only. Return JSON mapping.",
+  "context": [],
+  "outputs": [
+    "GuideMath.cs"
+  ],
+  "install": {
+    "GuideMath.cs": "Game/Assets/Scripts/GuideMath.cs"
+  },
+  "tests": [
+    "{python}",
+    "{root}/checks/demo/guide.py"
+  ],
+  "verify": [
+    "{python}",
+    "{root}/checks/demo/guide.py"
+  ]
+}

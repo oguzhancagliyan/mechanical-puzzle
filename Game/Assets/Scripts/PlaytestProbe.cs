@@ -9,9 +9,10 @@ public sealed class PlaytestProbe : MonoBehaviour
 {
     [Serializable] public class Target {public float x,y,dx,dy,offset;public bool visible,removed;}
     [Serializable] public class Frame
-    { public int selected,count,touches,w,h; public bool won; public float yaw; public string notice; public Target[] parts; public Vector2 reset,hint,replay; }
+    { public int selected,count,touches,w,h,level,menuPage; public bool[] completed; public bool won,hasHint,menuOpen; public uint blockers; public float zoom; public Vector2 guide,view; public float hintTarget; public float yaw,pitch; public string notice; public Target[] parts; public Vector2 reset,hint,replay,empty,levels,next,first,pageNext,pagePrev; public Vector2[] emptyPoints,levelRows; }
     InterlockGame game;
     string directory;
+    uint lastBlockers;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void StartProbe()
@@ -33,15 +34,32 @@ public sealed class PlaytestProbe : MonoBehaviour
         {
             yield return new WaitForSecondsRealtime(.20f);
             if(game.Puzzle==null)continue;
+            int pieceCount=Mathf.Clamp(game.Level.pieces.Length,1,12);
+            if(game.Feedback.Current!=0) lastBlockers=game.Feedback.Current;
             var frame=new Frame {selected=game.Selected,count=game.Freed,touches=game.TouchStarts,
-                won=game.Won,notice=game.Notice,w=Screen.width,h=Screen.height,
+                level=game.LevelIndex,menuPage=game.Hud.MenuPage,menuOpen=game.LevelMenu,
+                pageNext=game.Hud.ActionCenter("pageNext"),pagePrev=game.Hud.ActionCenter("pagePrev"),
+                levelRows=System.Array.ConvertAll(new[]{0,1,2,3,4},game.Hud.LevelRowCenter),completed=System.Array.ConvertAll(game.Levels,l=>PlayerPrefs.GetInt("gecme.done."+l.id)==1),
+                levels=game.Hud.ActionCenter("levels"),next=game.Hud.ActionCenter("next"),first=game.Hud.ActionCenter("first"),
+                won=game.Won,zoom=game.Studio.ZoomFactor,blockers=lastBlockers,view=game.Hud.ActionCenter("view"),
+                guide=game.Selected>=0?game.Hud.GuideCenter():Vector2.zero,hasHint=game.HintTarget.HasValue,
+                hintTarget=game.HintTarget.GetValueOrDefault(),notice=game.Notice,w=Screen.width,h=Screen.height,
                 reset=game.Hud.ActionCenter("reset"),hint=game.Hud.ActionCenter("hint"),replay=game.Hud.ActionCenter("replay"),
-                yaw=game.Studio.Lens.transform.eulerAngles.y,parts=new Target[3]};
-            for(int i=0;i<3;i++){
+                yaw=game.Studio.Lens.transform.eulerAngles.y,pitch=game.Studio.Lens.transform.eulerAngles.x,parts=new Target[pieceCount]};
+            var emptyPoints=new System.Collections.Generic.List<Vector2>();
+            foreach(var y in new[]{.53f,.43f,.36f,.64f,.30f})
+                foreach(var x in new[]{.22f,.78f,.12f,.88f,.06f,.94f,.34f,.66f})
+                {
+                    var p=new Vector2(x*Screen.width,(1f-y)*Screen.height);
+                    if(game.Hud.IsStage(p) && !game.Hud.GuideAt(p) && game.Studio.Pick(p)<0)emptyPoints.Add(new Vector2(x,y));
+                }
+            frame.emptyPoints=emptyPoints.ToArray();
+            if(frame.emptyPoints.Length>0)frame.empty=frame.emptyPoints[0];
+            for(int i=0;i<pieceCount;i++){
                 var t=new Target {offset=game.Puzzle.Offset(i),removed=game.Puzzle.Removed(i)};
                 frame.parts[i]=t;
                 if(t.removed)continue;
-                Vector2 axis=game.Studio.AxisPixels(i);
+                Vector2 axis=game.Studio.SlideAxisPixels(i);
                 t.dx=axis.x/Screen.width;t.dy=-axis.y/Screen.height;
                 var g=game.Studio.Piece(i);
                 float best=-1000;

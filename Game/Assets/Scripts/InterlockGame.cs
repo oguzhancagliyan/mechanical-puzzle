@@ -13,32 +13,76 @@ public sealed class InterlockGame : MonoBehaviour
     public bool Won => Freed == Level.pieces.Length;
     public TableHud Hud { get; private set; }
 
-    SlideGesture slide = new SlideGesture();
+    public TableData[] Levels { get; private set; }
+    public int LevelIndex { get; private set; }
+    public bool LevelMenu { get; private set; }
+    public bool HintsAvailable => Level.order <= 5;
+    public bool HasNext => LevelIndex+1 < Levels.Length;
+    public bool Completed(int index) => PlayerPrefs.GetInt("gecme.done."+Levels[index].id)==1;
+
+    public ContactFeedback Feedback { get; private set; }
+    public float? HintTarget { get; private set; }
+
+    readonly SlideGesture slide = new SlideGesture();
     const int MouseId = int.MaxValue;
     int owner = -1;
-    bool held, orbit, ignoringMulti;
-    Vector2 previous;
+    bool held, orbit, hadTouches;
+    readonly TouchOwnership touchOwnership=new TouchOwnership();
+    int pairMode;
+    bool pairInStage;
+    Vector2 pairCenter;
+    float pairSpan;
+    const int RightMouseId=MouseId-1;
+    Vector2 previous, deferredPress;
+    int deferredTap=-1;
     float noticeUntil;
     bool exitAnim;
-    int exitIndex = -1;
+    int exitIndex = -1, exitDirection;
     float exitFrom, exitTo, exitElapsed;
     const float ExitDuration = 0.3f;
-    readonly string[] hints = {
-        "Mercan tarağı kendi ekseninde dışarı kaydır.",
-        "Petrol sürgüyü yatay rayından çıkar.",
-        "Önce kehribar pimi yukarı çek."
-    };
 
     void Awake()
     {
         Application.targetFrameRate = 60;
         Input.simulateMouseWithTouches = false;
-        Level = JsonUtility.FromJson<TableData>(Resources.Load<TextAsset>("Interlock").text);
+        var levels=new System.Collections.Generic.List<TableData>();
+        foreach(var asset in Resources.LoadAll<TextAsset>("Demo"))
+            if(asset.name=="Level") levels.Add(JsonUtility.FromJson<TableData>(asset.text));
+        levels.Sort((a,b)=>a.order.CompareTo(b.order));
+        Levels=levels.ToArray();
         Studio = gameObject.AddComponent<StudioView>();
-        Studio.Create(Level);
+        Studio.Create();
+        Feedback=gameObject.AddComponent<ContactFeedback>();
+        Feedback.Setup(Studio);
         Hud = gameObject.AddComponent<TableHud>();
         Hud.Attach(this);
+        int resume=Array.FindIndex(Levels,l=>l.id==PlayerPrefs.GetString("gecme.level"));
+        LoadLevel(Math.Max(0,resume));
+    }
+
+    public void LoadLevel(int index)
+    {
+        if(index<0 || index>=Levels.Length) return;
+        LevelIndex=index;
+        Level=Levels[index];
+        LevelMenu=false;
+        PlayerPrefs.SetString("gecme.level",Level.id);
+        PlayerPrefs.Save();
+        Studio.LoadPieces(Level);
         Restart();
+    }
+
+    public void ToggleLevels()
+    {
+        Release();
+        LevelMenu=!LevelMenu;
+    }
+
+    void Win()
+    {
+        PlayerPrefs.SetInt("gecme.done."+Level.id,1);
+        PlayerPrefs.Save();
+        DisplayParts();
     }
 
     public void Restart()
@@ -46,6 +90,9 @@ public sealed class InterlockGame : MonoBehaviour
         Release();
         exitAnim = false;
         exitIndex = -1;
+        LevelMenu = false;
+        Feedback.Clear();
+        HintTarget = null;
         Puzzle = Level.StartMotion();
         Selected = -1;
         Freed = 0;
@@ -62,11 +109,24 @@ public sealed class InterlockGame : MonoBehaviour
 
     public void Hint()
     {
-        if (Won) return;
-        int i = 2;
-        while (i > 0 && Puzzle.Removed(i)) i--;
-        Select(i);
-        Message(hints[i], 5);
+        if (!HintsAvailable || Won || exitAnim || LevelMenu) return;
+        Release();
+        HintTarget = null;
+        if (!HintSolver.TryNext(Puzzle, out int piece, out float target))
+        {
+            Message("Bir çözüm yolu bulunamadı.", 4);
+            return;
+        }
+        Select(piece);
+        HintTarget = target;
+        Notice = "";
+    }
+
+    public void ResetView()
+    {
+        Release();
+        Studio.ResetView();
+        if(Won)DisplayParts();
     }
 
     void Message(string text, float duration)
@@ -77,6 +137,7 @@ public sealed class InterlockGame : MonoBehaviour
 
     void Select(int i)
     {
+        if (Selected != i) HintTarget = null;
         Selected = i;
         Studio.Highlight(i);
     }
@@ -84,79 +145,115 @@ public sealed class InterlockGame : MonoBehaviour
     void Release()
     {
         if (held) slide.End(owner);
+        Feedback.Release();
         held = false;
         orbit = false;
         owner = -1;
+        deferredTap=-1;
     }
 
-    void Begin(int id, Vector2 point)
+    void Begin(int id, Vector2 point,bool orbitOnly=false)
     {
         if (held) return;
-        if (Hud.ActionAt(point)) return;
-        if (Won || exitAnim) return;
+        if (!orbitOnly && Hud.ActionAt(point)) return;
+        if (LevelMenu || !Hud.IsStage(point)) return;
         held = true;
         owner = id;
         previous = point;
-        int i = Studio.Pick(point);
-        orbit = i < 0;
-        if (orbit) return;
+        bool canPick=!orbitOnly && !Won && !exitAnim;
+        int exact=canPick?Studio.Pick(point):-1;
+        bool guide=canPick && Hud.GuideAt(point);
+        int hit=guide?Selected:exact;
+        // A drag belongs to the guide; a tap can select the visible piece beneath it.
+        deferredTap=guide && exact!=hit?exact:-1;
+        deferredPress=point;
+        if(hit>=0)Select(hit);
+        orbit=hit<0;
+        if(orbit)return;
         Notice = "";
-        Select(i);
-        Vector2 projected = Studio.AxisPixels(i);
-        slide.Begin(id, point.x, point.y, projected.x, projected.y, Mathf.Max(3f, Screen.height * .004f));
+        Vector2 projected = Studio.SlideAxisPixels(Selected);
+        slide.Begin(id, point.x, point.y, projected.x, projected.y, PointerSlop());
     }
+    static float PointerSlop() => Mathf.Max(3f,Mathf.Min(Screen.width,Screen.height)*.008f);
+
+    void FinishPointer(int id, Vector2 point)
+    {
+        if(!held || id!=owner)return;
+        Drag(id,point);
+        if(!held)return;
+        if(deferredTap>=0)Select(deferredTap);
+        Release();
+    }
+
 
     void Drag(int id, Vector2 point)
     {
         if (!held || id != owner) return;
-        Vector2 delta = point - previous;
-        previous = point;
+        Vector2 from=previous;
+        previous=point;
         if (orbit)
         {
-            Studio.Orbit(delta);
+            Studio.Orbit(from,point);
             return;
         }
         if (exitAnim) return;
+        if(deferredTap>=0)
+        {
+            float slop=PointerSlop();
+            if((point-deferredPress).sqrMagnitude>=slop*slop)deferredTap=-1;
+        }
         float distance = slide.Drag(id, point.x, point.y);
         if (Mathf.Abs(distance) < .00001f) return;
         int i = Selected;
         float before = Puzzle.Offset(i);
-        float targetDistance = distance;
-        // Prevent a large drag from jumping past the exit threshold in one step.
-        if (targetDistance > 0f && Puzzle.CanExit(i))
+        if (HintTarget.HasValue)
         {
-            float remaining = 1f - before;
-            if (remaining > 0f && targetDistance > remaining) targetDistance = remaining;
+            float remaining = HintTarget.Value - before;
+            if (distance * remaining > 0f)
+                distance = Mathf.Sign(distance) * Mathf.Min(Mathf.Abs(distance), Mathf.Abs(remaining));
+            else
+                HintTarget = null;
         }
-        float after = Puzzle.Move(i, targetDistance);
+        float after = Puzzle.Slide(i, distance, out bool autoExit,out Motion.Contact contact);
+        Feedback.Observe(contact);
         bool removed = Puzzle.Removed(i);
         Studio.Place(i, Level.pieces[i].axis.Vector * after, removed);
-        if (!removed && targetDistance > 0f && before < 1f && Puzzle.CanExit(i) && after >= 1f)
+        if (HintTarget.HasValue && Mathf.Abs(after - HintTarget.Value) < .00001f)
         {
-            StartExitAnimation(i, after);
+            HintTarget = null;
+            if (!autoExit)
+            {
+                Message("Hamle tamamlandı.", 1.5f);
+                Release();
+                return;
+            }
+        }
+        if (autoExit)
+        {
+            StartExitAnimation(i, after,distance>0?1:-1);
             return;
         }
         if (removed)
         {
             Freed++;
-            if (Won) DisplayParts();
+            if (Won) Win();
             Select(-1);
             Message(Level.pieces[i].name + " ayrıldı.", 1.5f);
             Release();
         }
-        else if (Mathf.Abs(after - before) < .00001f && Mathf.Abs(distance) > .008f)
-            Message(distance < 0 && before < .001f ? "Diğer yöne kaydır." : "Yolu başka bir parça tutuyor.", 1.2f);
+        else if (contact.Blockers!=0)
+            Message("Temas · Bir parça yolu tutuyor", .8f);
         else if (Mathf.Abs(after-before) > .0001f) Notice = "";
     }
 
-    void StartExitAnimation(int i, float from)
+    void StartExitAnimation(int i,float from,int direction)
     {
         exitAnim = true;
         exitIndex = i;
         exitFrom = from;
-        exitTo = 1f; // Motion.Exit is reached; animate toward the exit marker.
+        exitDirection=direction;
+        exitTo=from+direction*.65f;
         exitElapsed = 0f;
-        held = false; // block further drag movement on the piece/camera via orbit only
         Release();
         Studio.Highlight(i);
     }
@@ -169,27 +266,19 @@ public sealed class InterlockGame : MonoBehaviour
         float t = Mathf.Clamp01(exitElapsed / ExitDuration);
         // ease in-out over the 0.3s exit animation
         float eased = t < 0.5f ? 2f * t * t : 1f - Mathf.Pow(-2f * t + 2f, 2f) / 2f;
-        // Remaining physical travel from current offset to the exit threshold
-        float target = exitFrom + (exitTo - exitFrom) * eased;
-        float current = Puzzle.Offset(i);
-        float delta = target - current;
-        if (Mathf.Abs(delta) > .000001f)
+        // The physical piece already cleared the slab; only its visual
+        // position moves outward while the user sees the release.
+        float target=exitFrom+(exitTo-exitFrom)*eased;
+        Studio.Place(i,Level.pieces[i].axis.Vector*target,false);
+        if(t>=1f)
         {
-            Puzzle.Move(i, delta);
-        }
-        float after = Puzzle.Offset(i);
-        Studio.Place(i, Level.pieces[i].axis.Vector * after, false);
-        if (t >= 1f)
-        {
-            // Finish the exit through the motion model
-            float rest = 1f - Puzzle.Offset(i);
-            if (rest > 0f) Puzzle.Move(i, rest);
-            float final = Puzzle.Offset(i);
-            Studio.Place(i, Level.pieces[i].axis.Vector * final, true);
+            bool removed=Puzzle.FinishExit(i,exitDirection);
+            Studio.Place(i,Level.pieces[i].axis.Vector*(removed?exitTo:exitFrom),removed);
             exitAnim = false;
             exitIndex = -1;
+            if (!removed) return;
             Freed++;
-            if (Won) DisplayParts();
+            if (Won) Win();
             Select(-1);
             Message(Level.pieces[i].name + " ayrıldı.", 1.5f);
         }
@@ -197,26 +286,27 @@ public sealed class InterlockGame : MonoBehaviour
 
     void DisplayParts()
     {
-        Studio.ResetView();
-        // The three released bodies sit side by side on the original turntable.
+        Studio.FrameSolution();
+        // Lay the released bodies along the current view across the floating stage.
         Vector3 right=Studio.Lens.transform.right;
-        const float gap=.25f, width=5.75f;
-        var bounds = new Bounds[Level.pieces.Length];
-        var spans = new float[bounds.Length];
+        int count = Level.pieces.Length;
+        const float gap=.25f;
+        float width = Mathf.Min(5.75f, 1.2f * count + gap * (count - 1));
+        var bounds = new Bounds[count];
+        var spans = new float[count];
         float total=0;
-        for(int i=0;i<bounds.Length;i++)
+        for(int i=0;i<count;i++)
         {
             bounds[i]=Studio.Piece(i).GetComponent<MeshFilter>().sharedMesh.bounds;
-            spans[i]=Mathf.Abs(right.x)*bounds[i].size.x+Mathf.Abs(right.z)*bounds[i].size.z;
+            spans[i]=Vector3.Dot(new Vector3(Mathf.Abs(right.x),Mathf.Abs(right.y),Mathf.Abs(right.z)),bounds[i].size);
             total+=spans[i];
         }
-        float size=(width-gap*(bounds.Length-1))/total, cursor=-width/2;
-        for(int i=0;i<bounds.Length;i++)
+        float size=(width-gap*(count-1))/total, cursor=-width/2;
+        for(int i=0;i<count;i++)
         {
             Studio.Piece(i).localScale=Vector3.one*size;
             float span=spans[i]*size;
             Vector3 pos=right*(cursor+span/2)-bounds[i].center*size;
-            pos.y=-2.50f-bounds[i].min.y*size;
             Studio.Place(i,pos,false);
             cursor+=span+gap;
         }
@@ -226,31 +316,105 @@ public sealed class InterlockGame : MonoBehaviour
     {
         if (Notice.Length != 0 && Time.unscaledTime > noticeUntil) Notice = "";
         UpdateExitAnimation(Time.unscaledDeltaTime);
-        if (Input.touchCount > 0)
+        if (Input.touchCount>0)
         {
-            if (Input.touchCount > 1) { Release(); ignoringMulti = true; }
-            if (ignoringMulti) return;
-            Touch t = Input.GetTouch(0);
-            switch (t.phase)
-            {
-                case TouchPhase.Began: TouchStarts++; Begin(t.fingerId, t.position); break;
-                case TouchPhase.Moved: Drag(t.fingerId, t.position); break;
-                case TouchPhase.Ended:
-                    Drag(t.fingerId, t.position);
-                    if (held && owner == t.fingerId) Release();
-                    break;
-                case TouchPhase.Canceled: Release(); break;
-            }
+            if(!hadTouches) Release();
+            hadTouches=true;
+            ReadTouches();
             return;
         }
-        if (ignoringMulti) { ignoringMulti = false; Release(); }
-        if (held && owner != MouseId) Release();
-        Vector2 mouse = Input.mousePosition;
-        if (Input.GetMouseButtonDown(0)) Begin(MouseId, mouse);
-        if (Input.GetMouseButton(0)) Drag(MouseId, mouse);
-        if (Input.GetMouseButtonUp(0)) { Drag(MouseId, mouse); Release(); }
+        if(hadTouches)
+        {
+            hadTouches=false;
+            touchOwnership.Update(0,0,0);
+            Release();
+            return;
+        }
+
+        touchOwnership.Update(0,0,0);
+        Vector2 mouse=Input.mousePosition;
+        if(Input.GetMouseButtonDown(0))Begin(MouseId,mouse);
+        if(Input.GetMouseButtonDown(1))Begin(RightMouseId,mouse,true);
+        if(held && (owner==MouseId || owner==RightMouseId))
+        {
+            int button=owner==MouseId?0:1;
+            if(Input.GetMouseButton(button))Drag(owner,mouse);
+            else if(Input.GetMouseButtonUp(button)) FinishPointer(owner,mouse);
+        }
+        float wheel=Input.mouseScrollDelta.y;
+        if(!held && !LevelMenu && Hud.IsStage(mouse) && wheel!=0f)
+            Studio.Zoom(Mathf.Exp(wheel*.10f));
     }
 
-    void OnApplicationFocus(bool focus) { if (!focus) Release(); }
-    void OnApplicationPause(bool paused) { if (paused) Release(); }
+    void ReadTouches()
+    {
+        Touch first=default,second=default;
+        int active=0;
+        for(int i=0;i<Input.touchCount;i++)
+        {
+            Touch touch=Input.GetTouch(i);
+            if(touch.phase==TouchPhase.Began)TouchStarts++;
+            if(touch.phase==TouchPhase.Ended || touch.phase==TouchPhase.Canceled)continue;
+            if(active==0)first=touch;
+            else if(active==1)second=touch;
+            active++;
+        }
+
+        if(active==0 && held && Input.touchCount==1)
+        {
+            Touch ended=Input.GetTouch(0);
+            if(ended.phase==TouchPhase.Ended) FinishPointer(ended.fingerId,ended.position);
+        }
+
+        switch(touchOwnership.Update(active,first.fingerId,second.fingerId))
+        {
+            case 1:
+                if(first.phase==TouchPhase.Began)Begin(first.fingerId,first.position);
+                break;
+            case 2:
+                if(first.phase==TouchPhase.Moved)Drag(first.fingerId,first.position);
+                break;
+            case 3:
+                Release();
+                pairCenter=(first.position+second.position)*.5f;
+                pairSpan=Vector2.Distance(first.position,second.position);
+                pairMode=0;
+                // A wide pinch can straddle the stage while its midpoint still targets the puzzle.
+                pairInStage=!LevelMenu && Hud.IsStage(pairCenter);
+                break;
+            case 4:
+                if(pairInStage)UpdatePair(first.position,second.position);
+                break;
+            default:
+                Release();
+                break;
+        }
+    }
+
+    void UpdatePair(Vector2 first,Vector2 second)
+    {
+        Vector2 center=(first+second)*.5f;
+        float span=Vector2.Distance(first,second);
+        if(pairMode==0)
+        {
+            float centerTravel=Vector2.Distance(center,pairCenter);
+            float separation=Mathf.Abs(span-pairSpan)*.75f;
+            float slop=Mathf.Max(4f,Mathf.Min(Screen.width,Screen.height)*.012f);
+            if(Mathf.Max(centerTravel,separation)<slop)return;
+            pairMode=separation>centerTravel?2:1;
+        }
+        if(pairMode==1)Studio.Orbit(pairCenter,center);
+        else if(pairSpan>1f && span>1f)Studio.Zoom(span/pairSpan);
+        pairCenter=center;
+        pairSpan=span;
+    }
+
+    void Interrupt()
+    {
+        Release();
+        touchOwnership.Cancel();
+    }
+
+    void OnApplicationFocus(bool focus) { if (!focus) Interrupt(); }
+    void OnApplicationPause(bool paused) { if (paused) Interrupt(); }
 }

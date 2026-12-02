@@ -12,7 +12,7 @@ public sealed class PuzzleCell
 [Serializable]
 public sealed class PuzzlePart
 {
-    public string name;
+    public string name, color;
     public PuzzleCell axis;
     public PuzzleCell[] cells;
 }
@@ -20,6 +20,9 @@ public sealed class PuzzlePart
 [Serializable]
 public sealed class TableData
 {
+    public string id, title, lesson;
+    public int order;
+    public float yaw, pitch;
     public PuzzlePart[] pieces;
     public Motion StartMotion()
     {

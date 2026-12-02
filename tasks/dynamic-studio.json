@@ -1,0 +1,25 @@
+{
+  "id": "dynamic-studio",
+  "instructions": "\nGeneralize StudioArt.cs and StudioView.cs for variable piece counts.\nSupport at least 1 to 12 pieces.\nPreserve all existing public APIs and visual appearance.\nKeep the first three palette colors unchanged.\nExtend the palette with distinct complementary colors.\nAllocate piece arrays using level.pieces.Length.\nRemove hardcoded piece counts from StudioView.\nPreserve mesh loading, collision, highlighting and camera controls.\nGuard camera callbacks before camera initialization.\nHandle screen resizing without per-frame allocations.\nDo not modify gameplay mechanics or unrelated art.\nReturn complete source files.\n",
+  "context": [
+    "Game/Assets/Scripts/StudioArt.cs",
+    "Game/Assets/Scripts/StudioView.cs"
+  ],
+  "outputs": [
+    "StudioArt.cs",
+    "StudioView.cs"
+  ],
+  "install": {
+    "StudioArt.cs": "Game/Assets/Scripts/StudioArt.cs",
+    "StudioView.cs": "Game/Assets/Scripts/StudioView.cs"
+  },
+  "tests": [
+    "{python}",
+    "{root}/checks/interlock/compile_overlay.py"
+  ],
+  "verify": [
+    "{python}",
+    "{root}/checks/interlock/compile_overlay.py",
+    "qa"
+  ]
+}

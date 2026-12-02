@@ -9,6 +9,62 @@ final class DevicePlaytest: XCTestCase {
         var selected,count,touches: Int; var yaw: Double; var won: Bool
         var parts: [Part]; var reset,hint,replay: Point
     }
+    struct HintFrame: Decodable {
+        var selected,count,touches: Int; var won,hasHint: Bool
+        var yaw,hintTarget: Double; var parts: [Part]; var hint,guide,empty: Point
+    }
+    func hintState(_ ok: (HintFrame)->Bool) throws -> HintFrame {
+        let end=Date().addingTimeInterval(10)
+        repeat {
+            let url=URL(string:"http://127.0.0.1:41937/state?t=\(Date().timeIntervalSince1970)")!
+            if let data=try? Data(contentsOf:url),
+               let frame=try? JSONDecoder().decode(HintFrame.self,from:data),ok(frame) {return frame}
+            Thread.sleep(forTimeInterval:0.2)
+        } while Date()<end
+        throw NSError(domain:"No matching hint state",code:1)
+    }
+
+    func testSixPieceHintsAndEmptyDrag() throws {
+        continueAfterFailure=false
+        app.launchEnvironment["GECME_QA"]="1"
+        app.launchArguments=["-gecmeQA"]
+        app.launch()
+        var frame=try hintState{$0.parts.count==6 && $0.count==0}
+        let camera=frame
+        drag(point(0.12,0.51),point(0.42,0.54))
+        frame=try hintState{abs($0.yaw-camera.yaw)>2}
+        XCTAssertTrue(frame.parts.allSatisfy{$0.offset==0})
+        var usedReverse=false
+        for turn in 0..<32 {
+            if frame.won {break}
+            point(frame.hint.x,frame.hint.y).tap()
+            frame=try hintState{$0.hasHint}
+            let piece=frame.parts[frame.selected]
+            let delta=frame.hintTarget-piece.offset
+            usedReverse = usedReverse || delta < 0
+            XCTAssertGreaterThan(frame.guide.x,0)
+            if turn==0 {shot("six-piece-hint")}
+            let x=frame.guide.x,y=frame.guide.y
+            let dx=piece.dx*(delta + (delta>0 ? 0.13 : -0.13))
+            let dy=piece.dy*(delta + (delta>0 ? 0.13 : -0.13))
+            let signX=x+dx<0.02 || x+dx>0.98
+            if signX {
+                // A new hint can be dragged from a nearer grip when the empty anchor is at the edge.
+                XCTAssertTrue(piece.visible)
+                drag(point(piece.x,piece.y),point(max(0.02,min(0.98,piece.x+dx)),max(0.08,min(0.94,piece.y+dy))))
+            } else {
+                drag(point(x,y),point(x+dx,max(0.08,min(0.94,y+dy))))
+            }
+            let old=frame.touches
+            frame=try hintState{$0.touches>old}
+            Thread.sleep(forTimeInterval:0.45)
+            frame=try hintState{_ in true}
+        }
+        XCTAssertTrue(frame.won)
+        XCTAssertTrue(usedReverse)
+        shot("six-piece-solved")
+    }
+
     let app = XCUIApplication(bundleIdentifier: "studio.gecme.interlock")
 
     func state() throws -> Frame {
@@ -46,7 +102,9 @@ final class DevicePlaytest: XCTestCase {
         app.launchEnvironment["GECME_QA"]="1"
         app.launchArguments=["-gecmeQA"]
         app.launch()
-        let start=try waitState{$0.count==0 && $0.parts.allSatisfy{$0.visible}}
+        let initial=try waitState{$0.count==0}
+        try XCTSkipUnless(initial.parts.count == 3, "Three-piece regression fixture")
+        let start=try waitState{$0.parts.allSatisfy{$0.visible}}
         shot("assembled")
         try move(0,1.5)
         var f=try waitState{$0.selected==0 && $0.touches>0}

@@ -16,11 +16,13 @@ public class MotionTest
     {
         int[][][] cells = new int[][][] {
             new int[][] { new int[]{0,0,0} },
-            new int[][] { new int[]{2,0,0} }
+            new int[][] { new int[]{2,0,0} },
+            new int[][] { new int[]{6,2,1} }
         };
         int[][] axes = new int[][] {
             new int[]{1, 0, 0},
-            new int[]{0, 1, 0}
+            new int[]{0, 1, 0},
+            new int[]{0, 0, 1}
         };
 
         var m = new Motion(cells, axes);
@@ -34,12 +36,14 @@ public class MotionTest
         m = new Motion(cells, axes);
         m.Move(0, 1f);
         m.Move(1, 1f);
+        float exit = m.ExitTarget(0,1);
         offset = m.Move(0, 99f);
-        if (Math.Abs(offset - 5f) > 1e-6f) throw new Exception("Large input failed: " + offset);
+        if (Math.Abs(offset - exit) > 1e-6f) throw new Exception("Large input failed: " + offset);
         if (!m.Removed(0)) throw new Exception("Mover not removed");
         if (m.Won) throw new Exception("Won should be false");
 
         m.Move(1, 99f);
+        m.Move(2, 99f);
         if (!m.Won) throw new Exception("Won should be true");
 
         Console.WriteLine("Forward collision passed");
@@ -49,11 +53,13 @@ public class MotionTest
     {
         int[][][] cells = new int[][][] {
             new int[][] { new int[]{2,0,0} },
-            new int[][] { new int[]{1,0,0} }
+            new int[][] { new int[]{1,0,0} },
+            new int[][] { new int[]{5,2,1} }
         };
         int[][] axes = new int[][] {
             new int[]{1, 0, 0},
-            new int[]{0, 1, 0}
+            new int[]{0, 1, 0},
+            new int[]{0, 0, 1}
         };
 
         var m = new Motion(cells, axes);
@@ -77,7 +83,8 @@ public class MotionTest
 
         var m = new Motion(cells, axes);
         float offset = m.Move(0, 9f);
-        if (Math.Abs(offset - 5f) > 1e-6f) throw new Exception("Large input failed: " + offset);
+        if (Math.Abs(offset - 9f) > 1e-6f || m.Removed(0)) throw new Exception("Large input failed: " + offset);
+        if (m.Move(0,float.MaxValue)!=9f) throw new Exception("Tunneling");
 
         Console.WriteLine("Large input passed");
     }
@@ -111,7 +118,7 @@ public class MotionTest
 
         var m = new Motion(cells, axes);
         float offset = m.Move(0, 5f);
-        if (Math.Abs(offset - 5f) > 1e-6f) throw new Exception("Exit offset failed: " + offset);
+        if (Math.Abs(offset - .75f) > 1e-6f) throw new Exception("Exit offset failed: " + offset);
         if (!m.Removed(0)) throw new Exception("Exit removal failed");
         if (!m.Won) throw new Exception("Exit won failed");
 

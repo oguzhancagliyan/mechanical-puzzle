@@ -1,0 +1,19 @@
+{
+  "id": "signed-hint-coordinates",
+  "instructions": "Implement portable C#7 public static class HintCoordinates with public static IEnumerable<float> Targets(Motion state,int piece). Geometry engine provides float ExitTarget(int piece,int direction) with direction -1 or +1, int Count, float Offset(int), bool Removed(int), bool SharesLane(int,int). Yield both exact exit endpoints, all integer coordinates in their closed interval, and all coordinates in interval equal to other active same-lane offset plus an arbitrary integer. Skip same piece, removed peers and duplicate values. For a negative offset use offset - floor(offset), not truncation. Expected concise source only in requested mapping. No Unity, no tests in this file.",
+  "context": [],
+  "outputs": [
+    "HintCoordinates.cs"
+  ],
+  "install": {
+    "HintCoordinates.cs": "Game/Assets/Scripts/HintCoordinates.cs"
+  },
+  "tests": [
+    "{python}",
+    "{root}/checks/bidirectional/coordinates.py"
+  ],
+  "verify": [
+    "{python}",
+    "{root}/checks/bidirectional/coordinates.py"
+  ]
+}

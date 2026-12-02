@@ -15,6 +15,26 @@
             "chat_template_kwargs": {
               "enable_thinking": false
             }
+          },
+          "limit": {
+            "context": 32768,
+            "output": 4096
+          }
+        }
+      }
+    },
+    "llamacpp": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Llama.cpp",
+      "options": {
+        "baseURL": "http://127.0.0.1:8080/v1"
+      },
+      "models": {
+        "/Users/oguzhancagliyan/.ollama/models/blobs/sha256-78fcedcf93c5d1bfe83e225513b71392bb52259be0eaa5f8899c856a2e5834ae": {
+          "name": "Inkling 2 Mini",
+          "limit": {
+            "context": 16384,
+            "output": 4096
           }
         }
       }

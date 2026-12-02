@@ -8,7 +8,11 @@ public sealed class TableHud : MonoBehaviour
     static readonly Color ink=StudioArt.Hex("223F3D"), muted=StudioArt.Hex("526762");
     static readonly Color paper=StudioArt.Hex("F9F7F0"), snow=StudioArt.Hex("FAF8F1");
     float scale, left, right, top, bottom;
-    Rect reset, hint, replay;
+    Rect reset, hint, replay, viewButton, levelsButton, next;
+    int menuPage;
+    const int PageSize=5;
+    static readonly Color blocked=StudioArt.Hex("737C76"), guide=StudioArt.Hex("205C56"),
+        solution=StudioArt.Hex("AB6418");
 
     public void Attach(InterlockGame owner)
     {
@@ -27,15 +31,30 @@ public sealed class TableHud : MonoBehaviour
         top=(Screen.height-safe.yMax)/scale+18;
         bottom=(Screen.height-safe.yMin)/scale-21;
         reset=new Rect(right-46,top-2,46,44);
+        levelsButton=new Rect(left+36,top-2,96,44);
+        viewButton=new Rect(right-165,top-2,109,44);
         hint=new Rect(right-91,bottom-70,80,48);
-        replay=new Rect((left+right)/2-91,bottom-80,182,48);
+        float half=(right-left-36)*.5f;
+        replay=new Rect(left+12,bottom-80,game.HasNext?half:right-left-24,48);
+        next=new Rect(replay.xMax+12,replay.y,half,48);
     }
 
 #if INTERLOCK_QA
+    public int MenuPage => menuPage;
+
+    public Vector2 LevelRowCenter(int row)
+    {
+        Layout();
+        Vector2 p=LevelRow(row).center*scale;
+        return new Vector2(p.x/Screen.width,p.y/Screen.height);
+    }
+
     public Vector2 ActionCenter(string action)
     {
         Layout();
-        Vector2 p=(action=="reset"?reset:action=="hint"?hint:replay).center*scale;
+        Vector2 p=(action=="first"?LevelRow(0):action=="pageNext"?PageArrow(true):action=="pagePrev"?PageArrow(false):
+            action=="reset"?reset:action=="hint"?hint:action=="view"?viewButton:
+            action=="levels"?levelsButton:action=="next"?next:replay).center*scale;
         return new Vector2(p.x/Screen.width,p.y/Screen.height);
     }
 #endif
@@ -44,9 +63,50 @@ public sealed class TableHud : MonoBehaviour
     {
         Layout();
         var p=new Vector2(screenPoint.x, Screen.height-screenPoint.y)/scale;
+        if(levelsButton.Contains(p))
+        {
+            menuPage=game.LevelIndex/PageSize;
+            game.ToggleLevels();
+            return true;
+        }
+        if(game.LevelMenu)
+        {
+            if(PageArrow(false).Contains(p) && menuPage>0)menuPage--;
+            else if(PageArrow(true).Contains(p) && (menuPage+1)*PageSize<game.Levels.Length)menuPage++;
+            else for(int row=0;row<PageSize;row++)
+                if(LevelRow(row).Contains(p)) {game.LoadLevel(menuPage*PageSize+row);break;}
+            return true;
+        }
+        if(game.Won && game.HasNext && next.Contains(p)) {game.LoadLevel(game.LevelIndex+1);return true;}
         if(reset.Contains(p) || (game.Won && replay.Contains(p))) {game.Restart();return true;}
-        if(!game.Won && hint.Contains(p)) {game.Hint();return true;}
-        return p.y < top+44 || p.y > bottom-(game.Won?132:91);
+        if(viewButton.Contains(p)) {game.ResetView();return true;}
+        if(!game.Won && game.HintsAvailable && hint.Contains(p)) {game.Hint();return true;}
+        return !StageContains(p);
+    }
+
+    bool StageContains(Vector2 point) =>
+        point.x>=left-15 && point.x<=right+15 && point.y>=top+143 &&
+        point.y<=bottom-(game.Won?152:94);
+
+    public bool IsStage(Vector2 screenPoint)
+    {
+        Layout();
+        return StageContains(ToGui(screenPoint));
+    }
+
+    Vector2 ToGui(Vector2 point) => new Vector2(point.x,Screen.height-point.y)/scale;
+
+    public bool GuideAt(Vector2 screenPoint)
+    {
+        if(game.Selected<0 || game.Won)return false;
+        Layout();
+        GuideGeometry(game.Selected,out _,out Vector2 origin,out Vector2 direction);
+        Vector2 delta=ToGui(screenPoint)-origin;
+        float projected=Vector2.Dot(delta,direction);
+        float low=game.HintTarget.HasValue ? Mathf.Min(0,42*HintSign()) : -49;
+        float high=game.HintTarget.HasValue ? Mathf.Max(0,42*HintSign()) : 49;
+        Vector2 nearest=direction*Mathf.Clamp(projected,low,high);
+        return (delta-nearest).sqrMagnitude<=25f*25f;
     }
 
     static void Box(Rect r, Color c, float radius=0)
@@ -59,8 +119,9 @@ public sealed class TableHud : MonoBehaviour
         Vector2 d=b-a;
         if(d.sqrMagnitude<.001f)return;
         Matrix4x4 old=GUI.matrix;
-        GUIUtility.RotateAroundPivot(Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg,a);
-        Box(new Rect(a.x,a.y-weight/2,d.magnitude,weight),c,weight/2);
+        Quaternion rotation=Quaternion.Euler(0,0,Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg);
+        GUI.matrix=old*Matrix4x4.TRS(new Vector3(a.x,a.y,0),rotation,Vector3.one);
+        Box(new Rect(0,-weight/2,d.magnitude,weight),c,weight/2);
         GUI.matrix=old;
     }
 
@@ -97,67 +158,194 @@ public sealed class TableHud : MonoBehaviour
         Line(tip,tip+new Vector2(4.9f,.2f),ink,1.8f);
     }
 
+    void Arrow(Vector2 origin,Vector2 direction,float length,Color color,bool available)
+    {
+        Vector2 end=origin+direction*length;
+        Vector2 cross=new Vector2(-direction.y,direction.x);
+        if(available) Line(origin,end,color,3.5f);
+        else for(int i=0;i<3;i++)
+            Line(origin+direction*(3+i*9),origin+direction*(8+i*9),color,2f);
+        Line(end,end-direction*10+cross*7,color,3.3f);
+        Line(end,end-direction*10-cross*7,color,3.3f);
+        if(!available)Line(end-direction*11+cross*7,end-direction*11-cross*7,color,2.4f);
+    }
+
+    void GuideGeometry(int i,out Vector3 screen,out Vector2 origin,out Vector2 direction)
+    {
+        var center=game.Studio.PieceBounds(i).center;
+        screen=game.Studio.Lens.WorldToScreenPoint(center);
+        var axis=game.Studio.GuideAxis(i);
+        direction=new Vector2(axis.X,-axis.Y).normalized;
+        origin=ToGui(screen);
+        origin.x=Mathf.Clamp(origin.x,left+56,right-56);
+        origin.y=Mathf.Clamp(origin.y,top+204,bottom-160);
+    }
+
+    float HintSign() => Mathf.Sign(game.HintTarget.Value-game.Puzzle.Offset(game.Selected));
+
     void Direction()
     {
         int i=game.Selected;
         if(i<0 || game.Won)return;
-        var piece=game.Studio.Piece(i);
-        var center=piece.GetComponent<Renderer>().bounds.center;
-        Vector3 screen=game.Studio.Lens.WorldToScreenPoint(center);
-        Vector2 dir=game.Studio.AxisPixels(i);
-        dir=new Vector2(dir.x,-dir.y).normalized;
-        Vector2 start=new Vector2(screen.x, Screen.height-screen.y)/scale+dir*21;
-        Vector2 end=start+dir*42;
-        Vector2 normal=new Vector2(-dir.y,dir.x);
-        Line(start,end,ink,4.4f);Line(start,end,snow,2.1f);
-        Line(end,end-dir*9+normal*6,ink,4.4f);Line(end,end-dir*9-normal*6,ink,4.4f);
-        Line(end,end-dir*9+normal*6,snow,2.1f);Line(end,end-dir*9-normal*6,snow,2.1f);
+        GuideGeometry(i,out Vector3 screen,out Vector2 origin,out Vector2 direction);
+        if(game.HintTarget.HasValue)
+        {
+            float delta=game.HintTarget.Value-game.Puzzle.Offset(i);
+            Vector2 end=direction*HintSign();
+            Line(origin,end*42+origin,paper,9);
+            Arrow(origin,end,42,solution,true);
+            if (!game.Puzzle.CanExit(i,delta>0?1:-1))
+            {
+                Vector2 projected=game.Studio.AxisPixels(i);
+                Vector2 target=new Vector2(screen.x+projected.x*delta,
+                    Screen.height-screen.y-projected.y*delta)/scale;
+                if(target.x>=left && target.x<=right && target.y>=top+170 && target.y<bottom-120)
+                {
+                    Box(new Rect(target.x-7,target.y-7,14,14),paper,7);
+                    Box(new Rect(target.x-4,target.y-4,8,8),solution,4);
+                }
+            }
+            return;
+        }
+
+        Box(new Rect(origin.x-7,origin.y-7,14,14),paper,7);
+        for(int sign=-1;sign<=1;sign+=2)
+        {
+            Vector2 dir=direction*sign;
+            bool available=game.Puzzle.CanSlide(i,sign);
+            Line(origin+dir*10,origin+dir*49,paper,9);
+            Arrow(origin+dir*10,dir,39,available?guide:blocked,available);
+        }
+    }
+
+    void DrawContact()
+    {
+        float strength=game.Feedback.Strength;
+        if(strength<=0f)return;
+        Vector3 screen=game.Studio.Lens.WorldToScreenPoint(game.Feedback.Point);
+        Vector2 center=ToGui(screen);
+        if(screen.z<=0f || !StageContains(center))return;
+        float size=Mathf.Lerp(24f,12f,strength);
+        Color ring=new Color(.11f,.55f,.52f,strength);
+        Box(new Rect(center.x-size/2,center.y-size/2,size,size),ring,size/2);
+        float core=size-4;
+        Box(new Rect(center.x-core/2,center.y-core/2,core,core),new Color(.98f,1f,.98f,strength),core/2);
+    }
+
+#if INTERLOCK_QA
+    public Vector2 GuideCenter()
+    {
+        Layout();
+        GuideGeometry(game.Selected,out _,out Vector2 origin,out Vector2 direction);
+        Vector2 point=(origin+direction*(game.HintTarget.HasValue?HintSign()*32f:34f))*scale;
+        return new Vector2(point.x/Screen.width,point.y/Screen.height);
+    }
+#endif
+
+    Rect LevelRow(int row) => new Rect(left+14,top+123+row*56,right-left-28,48);
+    Rect PageArrow(bool forward) => new Rect(forward?right-58:left+14,top+414,44,40);
+
+    void LevelPicker()
+    {
+        Box(new Rect(left,top+55,right-left,411),paper,20);
+        Text(new Rect(left+15,top+65,right-left-30,48),"Bölümler",30,ink,true);
+        for(int row=0;row<PageSize;row++)
+        {
+            int index=menuPage*PageSize+row;
+            if(index>=game.Levels.Length)break;
+            Rect r=LevelRow(row);
+            Box(r,index==game.LevelIndex?ink:StudioArt.Hex("EBE9DE"),14);
+            Color c=index==game.LevelIndex?snow:ink;
+            Text(new Rect(r.x+13,r.y,r.width-78,r.height),(index+1)+"   "+game.Levels[index].title,18,c,true);
+            if(game.Completed(index))
+                Text(new Rect(r.xMax-66,r.y,60,r.height),"Bitti",15,c,true,TextAnchor.MiddleCenter);
+        }
+        if(menuPage>0)Button(PageArrow(false),"‹");
+        if((menuPage+1)*PageSize<game.Levels.Length)Button(PageArrow(true),"›");
+    }
+
+    void Button(Rect rect,string text)
+    {
+        Box(rect,paper,22);
+        Text(rect,text,16,ink,true,TextAnchor.MiddleCenter);
+    }
+
+    void Progress(int n)
+    {
+        float py=bottom-(game.Won?171:114);
+        float maxDots=Mathf.Min(n,12);
+        float dot=9f;
+        float gap=Mathf.Max(4f,Mathf.Min(6f,(right-left-51-maxDots*dot)/Mathf.Max(1,maxDots-1)));
+        float total=maxDots*dot+(maxDots-1)*gap;
+        float x=left+2;
+        for(int i=0;i<maxDots;i++){
+            float dx=x+i*(dot+gap);
+            Box(new Rect(dx,py-4,dot,dot),game.Puzzle.Removed(i)?ink:game.Studio.PieceColor(i),4.5f);
+            if(game.Puzzle.Removed(i)){
+                Line(new Vector2(dx+2,py),new Vector2(dx+4,py+2),snow,1.2f);
+                Line(new Vector2(dx+4,py+2),new Vector2(dx+7,py-2),snow,1.2f);
+            }
+        }
+        float textX=left+2+total+12;
+        float textW=Mathf.Max(0f,right-textX);
+        Text(new Rect(textX,py-13,textW,26),game.Freed+" / "+n+" ayrıldı",14,muted,true);
     }
 
     void OnGUI()
     {
         if(game==null || game.Puzzle==null || Event.current.type!=EventType.Repaint)return;
         Layout();
+        int n=game.Level.pieces.Length;
         var saved=GUI.matrix;
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         float width=right-left;
         Mark(left+2,top+9);
-        Text(new Rect(left+36,top,112,40),"GEÇME",17,ink,true);
+        Button(levelsButton,game.LevelMenu?"Kapat":"Bölümler");
         ResetIcon();
+        Button(viewButton,"Bakışı sıfırla");
         Box(new Rect(left,top+54,width,1),new Color(.12f,.21f,.2f,.19f));
-        Text(new Rect(left-1,top+61,width,65),"Üçlü kilit",47,ink,true);
-        Text(new Rect(left,top+121,width,26),"Üç parçayı birbirinden ayır.",17,muted);
-        Direction();
+        Text(new Rect(left-1,top+62,width,55),game.Level.title,40,ink,true);
+        Text(new Rect(left,top+118,width,26),game.Level.lesson,15,muted);
+        if(!game.LevelMenu){DrawContact();Direction();}
         if(game.Won)
         {
             Box(new Rect(left,bottom-150,width,150),ink,24);
             Text(new Rect(left,bottom-142,width,47),"Kilit açıldı",32,snow,true,TextAnchor.MiddleCenter);
             Box(replay,paper,24);
-            Text(replay,"Yeniden oyna",18,ink,true,TextAnchor.MiddleCenter);
+            Text(replay,"Yeniden oyna",16,ink,true,TextAnchor.MiddleCenter);
+            if(game.HasNext)Button(next,"Sonraki bölüm");
         }
         else
         {
             float y=bottom-91;
             Box(new Rect(left,y,width,91),ink,19);
-            string heading=game.Selected<0?"Bir parça seç":game.Level.pieces[game.Selected].name;
-            string detail=game.Selected<0?"Parçayı kaydır · Boş alanda döndür":"Ok yönünde kaydır";
-            if(game.Notice.Length>0)detail=game.Notice;
+            string heading=game.Selected<0?"Parçaya dokun":"Seçili: "+game.Level.pieces[game.Selected].name;
+            string detail=game.Selected<0?"Seçince parçayı veya oku sürükle":
+                game.Studio.GuideAxis(game.Selected).Depth?"Yukarı / aşağı sürükle":"Parçayı veya oku sürükle";
+            if(game.HintTarget.HasValue)
+            {
+                float remaining=game.HintTarget.Value-game.Puzzle.Offset(game.Selected);
+                string amount=Mathf.Abs(remaining).ToString("0.##",System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
+                detail=game.Puzzle.CanExit(game.Selected,remaining>0?1:-1)?"Çıkış · "+amount+" birim":
+                    "İpucu · "+(remaining<0?"Geri":"İleri")+" "+amount+" birim";
+            }
+            else if(game.Notice.Length>0)detail=game.Notice;
+
             float tx=left+16;
-            Text(new Rect(tx,y+7,width-120,34),heading,22,snow,true);
-            Text(new Rect(tx,y+44,width-112,38),detail,14,new Color(.82f,.88f,.85f));
-            Box(hint,new Color(.98f,.98f,.94f,.14f),22);
-            Text(hint,"İpucu",17,snow,true,TextAnchor.MiddleCenter);
-        }
-        float py=bottom-(game.Won?171:114);
-        for(int i=0;i<3;i++){
-            float x=left+2+i*15;
-            Box(new Rect(x,py-4,9,9),game.Puzzle.Removed(i)?ink:StudioArt.ColorOf(i),4.5f);
-            if(game.Puzzle.Removed(i)){
-                Line(new Vector2(x+2,py),new Vector2(x+4,py+2),snow,1.2f);
-                Line(new Vector2(x+4,py+2),new Vector2(x+7,py-2),snow,1.2f);
+            float swatchOffset=game.Selected>=0?22f:0f;
+            float textWidth=width-(game.HintsAvailable?112:32);
+            if(game.Selected>=0)
+                Box(new Rect(tx,y+17,14,14),game.Studio.PieceColor(game.Selected),7);
+            Text(new Rect(tx+swatchOffset,y+7,textWidth-swatchOffset,34),heading,22,snow,true);
+            Text(new Rect(tx,y+44,textWidth,38),detail,14,new Color(.82f,.88f,.85f));
+            if(game.HintsAvailable)
+            {
+                Box(hint,new Color(.98f,.98f,.94f,.14f),22);
+                Text(hint,"İpucu",17,snow,true,TextAnchor.MiddleCenter);
             }
         }
-        Text(new Rect(left+51,py-13,135,26),game.Freed+" / 3 ayrıldı",14,muted,true);
+        Progress(n);
+        if(game.LevelMenu)LevelPicker();
         GUI.matrix=saved;
     }
 }

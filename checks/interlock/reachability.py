@@ -6,24 +6,34 @@ import subprocess
 import tempfile
 
 ROOT=Path(__file__).resolve().parents[2]
-level=json.loads((ROOT/"Game/Assets/Resources/Interlock.json").read_text())["pieces"]
+level=json.loads(Path(__file__).with_name("three-piece.json").read_text())["pieces"]
 axes=[tuple(p["axis"][k] for k in "xyz") for p in level]
 cells=[[tuple(c[k] for k in "xyz") for c in p["cells"]] for p in level]
-EXIT=10 # half-cell coordinates
+EXIT=999 # detached sentinel, positions use half-cell units
 
 def solid(i,offset):
     return [tuple(2*c[k]+offset*axes[i][k] for k in range(3)) for c in cells[i]]
 
 def step(state,i,d):
     if state[i]==EXIT:return state
-    x=max(0,min(EXIT,state[i]+d))
+    lane=axes[i].index(1)
+    others=[p[lane] for j,off in enumerate(state) if i!=j and off!=EXIT for p in solid(j,off)]
+    current=state[i]
+    if others and d>0: edge=max(others)-min(p[lane]*2 for p in cells[i])+2
+    elif others: edge=min(others)-max(p[lane]*2 for p in cells[i])-2
+    else: edge=d*1.5
+    if (edge-current)*d<=0:
+        target=current+d*.25
+    else:
+        target=min(edge,current+d) if d>0 else max(edge,current+d)
+    x=target
     for j in range(3):
         if j==i or state[j]==EXIT:continue
         for a in solid(i,x):
             for b in solid(j,state[j]):
                 if all(abs(a[k]-b[k])<2 for k in range(3)):
                     return state
-    s=list(state);s[i]=x
+    s=list(state);s[i]=EXIT if (x-edge)*d>=0 else x
     return tuple(s)
 
 def array(vals):
@@ -59,7 +69,8 @@ class Replay {
  static Motion New(){return new Motion(CELLS,AXES);}
  static void Main(){string line;while((line=Console.ReadLine())!=null){var g=New();
  foreach(string word in line.Split(' ')){int v=int.Parse(word);g.Move(Math.Abs(v)-1,v>0?.5f:-.5f);}
- Console.WriteLine((int)(g.Offset(0)*2)+","+(int)(g.Offset(1)*2)+","+(int)(g.Offset(2)*2));}}
+ Console.WriteLine(Read(g,0)+","+Read(g,1)+","+Read(g,2));}}
+ static int Read(Motion g,int i)=>g.Removed(i)?999:(int)(g.Offset(i)*2);
 }""".replace("CELLS","new int[][][]{"+",".join(array(c) for c in cells)+"}").replace("AXES",array(axes)))
     subprocess.run(["mcs","-out:"+str(exe),str(ROOT/"Game/Assets/Scripts/Motion.cs"),str(driver)],check=True)
     moves=[" ".join(str((idx+1)*dr) for idx,dr in paths[s]+[(i,d)]) for s,i,d,_ in cases]

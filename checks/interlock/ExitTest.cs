@@ -15,14 +15,17 @@ class ExitTest
             });
 
         m.Move(0, .5f);
-        if (m.CanExit(0)) throw new Exception("Blocked exit");
+        if (m.CanExit(0,1)) throw new Exception("Blocked exit");
         m.Move(1, 1f);
-        if (!m.CanExit(0)) throw new Exception("Clear exit");
+        if (!m.CanExit(0,1)) throw new Exception("Clear exit");
         if (m.Offset(0) != .5f || m.Removed(0) || m.Won)
             throw new Exception("State mutated");
 
-        m.Move(0, 5f);
-        if (!m.Removed(0) || m.CanExit(0))
+        bool auto;
+        if (!m.CanExit(0,-1))throw new Exception("Back exit is clear");
+        m.Slide(0,-float.MaxValue,out auto);
+        if(!auto || m.Removed(0) || !m.FinishExit(0,-1))throw new Exception("Negative animated exit");
+        if (!m.Removed(0) || m.CanExit(0,1))
             throw new Exception("Removed piece");
 
         Console.WriteLine("Auto-exit tests passed");

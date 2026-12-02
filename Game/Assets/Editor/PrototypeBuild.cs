@@ -63,16 +63,25 @@ public static class PrototypeBuild
 
     public static void Simulator()
     {
+        var originalSdk=PlayerSettings.iOS.sdkVersion;
+        var originalArchitecture=PlayerSettings.iOS.simulatorSdkArchitecture;
         PlayerSettings.iOS.sdkVersion=iOSSdkVersion.SimulatorSDK;
         PlayerSettings.iOS.simulatorSdkArchitecture=AppleMobileArchitectureSimulator.ARM64;
         try {Build(BuildTarget.iOS,"iOS-Simulator");}
-        finally {PlayerSettings.iOS.sdkVersion=iOSSdkVersion.DeviceSDK;AssetDatabase.SaveAssets();}
+        finally
+        {
+            PlayerSettings.iOS.sdkVersion=originalSdk;
+            PlayerSettings.iOS.simulatorSdkArchitecture=originalArchitecture;
+            AssetDatabase.SaveAssets();
+        }
     }
 
     static void Build(BuildTarget target,string file)
     {
         Prepare();
         string dir=Path.GetFullPath(Path.Combine(Application.dataPath,"../../Builds"));
+        string overrideDir=Environment.GetEnvironmentVariable("GECME_BUILD_DIR");
+        if (!string.IsNullOrEmpty(overrideDir)) dir=Path.GetFullPath(overrideDir);
         Directory.CreateDirectory(dir);
         var options=new BuildPlayerOptions{scenes=new[]{ScenePath},target=target,
             locationPathName=Path.Combine(dir,file),options=BuildOptions.None};

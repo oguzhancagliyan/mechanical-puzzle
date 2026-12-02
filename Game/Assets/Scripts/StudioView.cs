@@ -3,40 +3,28 @@ using UnityEngine;
 public class StudioView : MonoBehaviour
 {
     Camera lens;
-    Transform[] pieces = new Transform[3];
-    MeshFilter[] meshFilters = new MeshFilter[3];
-    MeshRenderer[] renderers = new MeshRenderer[3];
-    MeshCollider[] colliders = new MeshCollider[3];
+    Transform[] pieces = new Transform[0];
+    MeshFilter[] meshFilters = new MeshFilter[0];
+    MeshRenderer[] renderers = new MeshRenderer[0];
+    Color[] colors = new Color[0];
     PuzzlePart[] parts;
     TableData level;
-    float yaw = -34f;
-    float pitch = 21f;
-    int highlighted = -1;
-    bool emissionEnabled;
+    Quaternion orientation=Quaternion.identity;
+    Vector3 pivot;
+    Bounds puzzleBounds;
+    float radius=1f, zoom=1f;
+    Rect viewport;
+    int highlighted=-1;
+    uint contact;
+    Vector2 trackballCenter;
+
+    public float ZoomFactor => zoom;
+    public Vector3 Pivot => pivot;
 
     public Camera Lens => lens;
 
-    public void Create(TableData level0)
+    public void Create()
     {
-        level = level0;
-        parts = level.pieces;
-        for (int i = 0; i < 3; i++)
-        {
-            var text = Resources.Load<TextAsset>("Piece" + i);
-            var mesh = JsonUtility.FromJson<SolidData>(text.text).MakeMesh(parts[i].name);
-            var go = new GameObject(parts[i].name);
-            go.layer = 8;
-            go.transform.SetParent(transform, false);
-            var mf = go.AddComponent<MeshFilter>();
-            mf.mesh = mesh;
-            var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = StudioArt.Enamel(i);
-            go.AddComponent<MeshCollider>().sharedMesh = mesh;
-            pieces[i] = go.transform;
-            meshFilters[i] = mf;
-            renderers[i] = mr;
-            colliders[i] = go.GetComponent<MeshCollider>();
-        }
         var camGo = new GameObject("StudioCamera");
         camGo.layer = 8;
         camGo.transform.SetParent(transform, false);
@@ -45,28 +33,102 @@ public class StudioView : MonoBehaviour
         lens.clearFlags = CameraClearFlags.SolidColor;
         lens.tag = "MainCamera";
         StudioArt.Build(lens);
-        ApplyCamera();
+
     }
 
+    public void LoadPieces(TableData level0)
+    {
+        Highlight(-1);
+        for(int i=0;i<pieces.Length;i++)
+        {
+            pieces[i].gameObject.SetActive(false);
+            Destroy(meshFilters[i].sharedMesh);
+            Destroy(renderers[i].sharedMaterial);
+            Destroy(pieces[i].gameObject);
+        }
+        level = level0;
+        parts = level.pieces;
+        int count = parts != null ? parts.Length : 0;
+        pieces = new Transform[count];
+        meshFilters = new MeshFilter[count];
+        renderers = new MeshRenderer[count];
+        colors = new Color[count];
+        highlighted=-1;
+        contact=0;
+        for (int i = 0; i < count; i++)
+        {
+            var text = Resources.Load<TextAsset>("Demo/" + level.id + "/Piece" + i);
+            var mesh = JsonUtility.FromJson<SolidData>(text.text).MakeMesh(parts[i].name);
+            var go = new GameObject(parts[i].name);
+            go.layer = 8;
+            go.transform.SetParent(transform, false);
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            var material=StudioArt.Enamel(i);
+            colors[i]=ColorUtility.TryParseHtmlString("#"+parts[i].color,out Color color)?color:StudioArt.ColorOf(i);
+            material.color=colors[i];
+            if(i==0)puzzleBounds=mesh.bounds;
+            else puzzleBounds.Encapsulate(mesh.bounds);
+            mr.sharedMaterial=material;
+            go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            pieces[i] = go.transform;
+            meshFilters[i] = mf;
+            renderers[i] = mr;
+
+        }
+        ResetView();
+    }
+
+    public Color PieceColor(int i) => colors[i];
+
     public Transform Piece(int i) => pieces[i];
+    public Bounds PieceBounds(int i) => renderers[i].bounds;
 
     public void ResetView()
     {
-        yaw = -34f;
-        pitch = 21f;
+        orientation=Quaternion.Euler(level.pitch,level.yaw,0f);
+        pivot=puzzleBounds.center;
+        radius=Mathf.Max(1f,puzzleBounds.extents.magnitude);
+        zoom=1f;
         ApplyCamera();
     }
 
-    public void Orbit(Vector2 screenDelta)
+    public void FrameSolution()
     {
-        float s = Mathf.Max(1f, Mathf.Min(Screen.width, Screen.height));
-        yaw -= (screenDelta.x / s) * 95f;
-        pitch = Mathf.Clamp(pitch + (screenDelta.y / s) * 70f, 7f, 72f);
+        pivot=Vector3.zero;
+        radius=3.4f;
+        ApplyCamera();
+    }
+
+    public void Orbit(Vector2 from,Vector2 to)
+    {
+        if (from==to) return;
+        Vector3 first=Trackball(from), last=Trackball(to);
+        orientation=(orientation*Quaternion.FromToRotation(last,first)).normalized;
+        ApplyCamera();
+    }
+
+    Vector3 Trackball(Vector2 point)
+    {
+        float size=Mathf.Max(1f,Mathf.Min(viewport.width,viewport.height)*.46f);
+        Vector2 plane=(point-trackballCenter)/size;
+        float distance=plane.sqrMagnitude;
+        // The hyperbolic rim keeps drags outside the sphere smooth.
+        float depth=distance<.5f ? Mathf.Sqrt(1f-distance) : .5f/Mathf.Sqrt(distance);
+        return new Vector3(plane.x,plane.y,-depth).normalized;
+    }
+
+    public void Zoom(float ratio)
+    {
+        if(ratio<=0f || float.IsNaN(ratio) || float.IsInfinity(ratio))return;
+        zoom=Mathf.Clamp(zoom*ratio,.72f,2.1f);
         ApplyCamera();
     }
 
     public int Pick(Vector2 screenPoint)
     {
+        if (lens == null || parts == null) return -1;
         var ray = lens.ScreenPointToRay(screenPoint);
         if (Physics.Raycast(ray, out var hit, 1000f, 1 << 8, QueryTriggerInteraction.Ignore))
         {
@@ -78,6 +140,8 @@ public class StudioView : MonoBehaviour
 
     public Vector2 AxisPixels(int i)
     {
+        if (lens == null || i < 0 || i >= pieces.Length || pieces[i] == null || parts == null || i >= parts.Length)
+            return Vector2.zero;
         var p = pieces[i].position;
         var a = parts[i].axis.Vector;
         var a2 = lens.WorldToScreenPoint(p + a);
@@ -85,45 +149,71 @@ public class StudioView : MonoBehaviour
         return new Vector2(a2.x - a1.x, a2.y - a1.y);
     }
 
+    public GuideMath.SlideAxis GuideAxis(int piece)
+    {
+        Vector2 projected=AxisPixels(piece);
+        float facing=Vector3.Dot(parts[piece].axis.Vector,lens.transform.forward);
+        return GuideMath.Axis(projected.x,projected.y,facing,Mathf.Min(Screen.width,Screen.height));
+    }
+
+    public Vector2 SlideAxisPixels(int piece)
+    {
+        var axis=GuideAxis(piece);
+        return new Vector2(axis.X,axis.Y);
+    }
+
     public void Place(int i, Vector3 offset, bool removed)
     {
+        if (i < 0 || i >= pieces.Length || pieces[i] == null) return;
         pieces[i].position = offset;
         pieces[i].gameObject.SetActive(!removed);
         Physics.SyncTransforms();
     }
 
-    public void Highlight(int i)
+    public void Highlight(int piece)
     {
-        if (highlighted >= 0 && highlighted < renderers.Length && renderers[highlighted] != null && renderers[highlighted].sharedMaterial != null)
-            SetEmission(renderers[highlighted], Color.black);
-        highlighted = i;
-        if (i >= 0 && i < renderers.Length && renderers[i] != null && renderers[i].sharedMaterial != null)
-            SetEmission(renderers[i], StudioArt.ColorOf(i) * 0.12f);
+        if(piece==highlighted) return;
+        highlighted=piece;
+        for(int i=0;i<renderers.Length;i++) UpdateEmission(i);
     }
 
-    void SetEmission(MeshRenderer r, Color c)
+    public void ShowContact(uint blockedBy)
     {
-        var m = r.sharedMaterial;
-        if (!emissionEnabled)
-        {
-            m.EnableKeyword("_EMISSION");
-            emissionEnabled = true;
-        }
-        m.SetColor("_EmissionColor", c);
+        uint changed=contact^blockedBy;
+        contact=blockedBy;
+        for(int i=0;i<renderers.Length;i++)
+            if((changed & (1u<<i))!=0)UpdateEmission(i);
+    }
+
+    void UpdateEmission(int i)
+    {
+        Color color=Color.black;
+        if(i==highlighted)color=colors[i]*.18f;
+        if((contact & (1u<<i))!=0)color+=StudioArt.Hex("83DBD5")*.45f;
+        var material=renderers[i].sharedMaterial;
+        material.SetColor("_EmissionColor",color);
+        material.color=highlighted>=0 && i!=highlighted?Color.Lerp(colors[i],Color.black,.25f):colors[i];
     }
 
     void ApplyCamera()
     {
-        var orbitRotation = Quaternion.Euler(pitch, yaw, 0f);
-        var center = new Vector3(0f, -0.1f, 0f);
-        lens.transform.rotation = orbitRotation;
-        lens.transform.position = center + orbitRotation * Vector3.back * 17f;
-        lens.orthographicSize = Mathf.Max(4.8f, 3.5f / lens.aspect);
-        lens.nearClipPlane = 0.1f;
-        lens.farClipPlane = 65f;
+        if(lens==null)return;
+        viewport=Screen.safeArea;
+        float width=Mathf.Max(1f,Screen.width),height=Mathf.Max(1f,Screen.height);
+        float aspect=width/height;
+        float usableWidth=Mathf.Max(.1f,viewport.width/width*.91f);
+        float usableHeight=Mathf.Max(.1f,viewport.height/height*.61f);
+        lens.orthographicSize=Mathf.Max(radius/(aspect*usableWidth),radius/usableHeight)/zoom;
+        trackballCenter=new Vector2(viewport.center.x,viewport.yMin+viewport.height*.47f);
+        float units=2f*lens.orthographicSize/height;
+        Vector2 shift=(trackballCenter-new Vector2(width,height)*.5f)*units;
+        lens.transform.SetPositionAndRotation(pivot-orientation*new Vector3(shift.x,shift.y,22),orientation);
+        lens.nearClipPlane=.1f;
+        lens.farClipPlane=65f;
     }
 
-    void OnEnable() => ApplyCamera();
-    void OnDisable() => emissionEnabled = false;
-    void OnRenderImage(RenderTexture src, RenderTexture dst) => Graphics.Blit(src, dst);
+    void LateUpdate()
+    {
+        if(viewport!=Screen.safeArea)ApplyCamera();
+    }
 }

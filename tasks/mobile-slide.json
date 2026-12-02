@@ -1,0 +1,25 @@
+{
+  "id": "mobile-slide",
+  "instructions": "Implement SlideGesture.cs preserving its public interface and owner, slop, signed incremental projection, reversal and invalid-axis behavior. Use the axis vector as provided; the Unity caller will stabilize the vector before Begin. Apply slop along the projected movement axis, not Euclidean movement, so a perpendicular swipe cannot arm the gesture. Honor the whole displacement on first crossing; allow a negative owner ID using a separate active bool. Include small executable SlideGestureTests.cs with Main, no Unity deps, Mono-compatible.",
+  "context": [
+    "Game/Assets/Scripts/SlideGesture.cs"
+  ],
+  "outputs": [
+    "SlideGesture.cs",
+    "SlideGestureTests.cs"
+  ],
+  "install": {
+    "SlideGesture.cs": "Game/Assets/Scripts/SlideGesture.cs",
+    "SlideGestureTests.cs": "checks/interlock/SlideGestureTests.cs"
+  },
+  "tests": [
+    "{python}",
+    "{root}/checks/interlock/mobile_slide.py",
+    "model"
+  ],
+  "verify": [
+    "{python}",
+    "{root}/checks/interlock/mobile_slide.py",
+    "verify"
+  ]
+}

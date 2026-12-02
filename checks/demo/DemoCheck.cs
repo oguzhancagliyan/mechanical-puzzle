@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+partial class DemoCheck
+{
+    static string Key(Motion motion)
+    {
+        var offsets = new string[motion.Count];
+        for (int i=0;i<motion.Count;i++) offsets[i]=motion.Removed(i)?"x":motion.Offset(i).ToString("R",CultureInfo.InvariantCulture);
+        return string.Join(",",offsets);
+    }
+
+    static void VerifyTravel(Motion state,int p,double target,int[][][] cells,int[][] axes)
+    {
+        double start=state.Offset(p);
+        for(int q=0;q<state.Count;q++)
+        {
+            if(p==q || state.Removed(q))continue;
+            foreach(var a in cells[p]) foreach(var b in cells[q])
+            {
+                double lo=0,hi=1;
+                for(int k=0;k<3 && lo<hi;k++)
+                {
+                    double gap=a[k]+axes[p][k]*start-b[k]-axes[q][k]*(double)state.Offset(q);
+                    double d=axes[p][k]*(target-start);
+                    const double inside=.99999;
+                    if(d==0) { if(Math.Abs(gap)>=inside) hi=lo; continue; }
+                    double t0=(-inside-gap)/d,t1=(inside-gap)/d;
+                    lo=Math.Max(lo,Math.Min(t0,t1));hi=Math.Min(hi,Math.Max(t0,t1));
+                }
+                if(lo<hi)throw new Exception("Swept volumes intersect: piece "+p+" vs "+q+" "+Key(state)+" -> "+target+" cells "+string.Join(",",a)+"/"+string.Join(",",b));
+            }
+        }
+    }
+
+    static Motion Step(Motion start,int i,float delta,out float reached)
+    {
+        Motion next=start.Copy();
+        reached=next.Slide(i,delta,out bool auto);
+        if(auto && !next.FinishExit(i,delta>0?1:-1))throw new Exception("Invalid separation");
+        return next;
+    }
+
+    static void SameRailContact()
+    {
+        var motion=new Motion(new[]{new[]{new[]{0,-2,0}},new[]{new[]{0,-1,0}},new[]{new[]{2,3,0}}},
+                              new[]{new[]{0,1,0},new[]{0,1,0},new[]{0,0,1}});
+        const float contact=.9948395f;
+        motion.Move(1,contact);
+        motion.Move(0,2f);
+        if(motion.Offset(0)!=motion.Offset(1) || motion.CanExit(0,1) ||
+           motion.Slide(0,2f,out bool auto)!=contact || auto)
+            throw new Exception("Co-linear fractional contact was lost");
+    }
+
+    static void Run(string title,int[][][] cells,int[][] axes,string[] names)
+    {
+        SameRailContact();
+        var start=new Motion(cells,axes);
+        var reduced=Peel(start);
+        var all=new Dictionary<string,Motion>{{Key(reduced),reduced}};
+        var pending=new Queue<string>();pending.Enqueue(Key(reduced));
+        var parents=new Dictionary<string,HashSet<string>>();
+        var depths=new Dictionary<string,int>{{Key(reduced),0}};
+        var finish=new HashSet<string>();
+        while(pending.Count>0)
+        {
+            string key=pending.Dequeue();var state=all[key];
+            if(state.Won){finish.Add(key);continue;}
+            for(int i=0;i<state.Count;i++)
+            {
+                if(state.Removed(i))continue;
+                foreach(float target in GraphTargets(state,i))
+                {
+                    var next=Step(state,i,target-state.Offset(i),out _);
+                    if(Key(next)==key)continue;
+                    next=Peel(next);
+                    string dest=Key(next);
+                    if(dest==key)continue;
+                    if(!parents.TryGetValue(dest,out var upstream))parents[dest]=upstream=new HashSet<string>();
+                    upstream.Add(key);
+                    if(all.ContainsKey(dest))continue;
+                    if(all.Count>250000)throw new Exception("Graph limit");
+                    all.Add(dest,next);depths.Add(dest,depths[key]+1);pending.Enqueue(dest);
+                }
+            }
+        }
+
+        if(finish.Count!=1)throw new Exception(title+": no win");
+        int shortest=0;
+        foreach(string goal in finish){pending.Enqueue(goal);shortest=depths[goal]+start.Count;}
+        while(pending.Count>0)
+        {
+            if(!parents.TryGetValue(pending.Dequeue(),out var upstream))continue;
+            foreach(string key in upstream)if(finish.Add(key))pending.Enqueue(key);
+        }
+        if(finish.Count!=all.Count)throw new Exception(title+": "+(all.Count-finish.Count)+" irreversible states");
+
+        FollowHints(title,start,cells,axes,names,true,all.Count,shortest);
+        var random=new Random(83);
+        for(int sample=0;sample<20;sample++)
+        {
+            var current=start;
+            for(int turn=0;turn<18 && !current.Won;turn++)
+            {
+                int selected=random.Next(current.Count);
+                float delta=(float)(random.NextDouble()*3.7-1.85);
+                var next=Step(current,selected,delta,out float reached);
+                if(!current.Removed(selected))
+                    VerifyTravel(current,selected,reached,cells,axes);
+                current=next;
+            }
+            FollowHints(title,current,cells,axes,names,false);
+        }
+        Console.WriteLine(title+": 20 seeded fractional starts replayed");
+        if(title=="return" || title=="master")
+            Console.WriteLine(title+": direction changes "+(CanSolveWithoutReversal(start)?"can be avoided on the sampled grid":"required on the sampled grid"));
+    }
+
+    static bool CanSolveWithoutReversal(Motion start)
+    {
+        var pending=new Queue<(Motion State,int Positive,int Negative)>();
+        var seen=new HashSet<string>();
+        pending.Enqueue((start,0,0));
+        while(pending.Count>0)
+        {
+            var entry=pending.Dequeue();
+            var state=entry.State.Copy();
+            int positive=entry.Positive,negative=entry.Negative;
+            // A removal in a still-allowed direction cannot obstruct another rail.
+            for(int i=0;i<state.Count;i++)
+            {
+                if(state.Removed(i))continue;
+                int bit=1<<i;
+                int sign=(positive&bit)==0 && state.CanExit(i,-1)?-1:
+                    (negative&bit)==0 && state.CanExit(i,1)?1:0;
+                if(sign==0)continue;
+                state=Step(state,i,sign*float.MaxValue,out _);
+                positive &= ~bit; negative &= ~bit;
+                i=-1;
+            }
+            if(state.Won)return true;
+            if(!seen.Add(Key(state)+":"+positive+":"+negative))continue;
+            if(seen.Count>250000)throw new Exception("Signed direction graph limit");
+            for(int i=0;i<state.Count;i++)
+            {
+                if(state.Removed(i))continue;
+                int bit=1<<i;
+                foreach(float target in GraphTargets(state,i))
+                {
+                    float delta=target-state.Offset(i);
+                    if(delta==0f || (delta>0?(negative&bit)!=0:(positive&bit)!=0))continue;
+                    var next=Step(state,i,delta,out float reached);
+                    if(reached==state.Offset(i))continue;
+                    pending.Enqueue((next,positive|(delta>0?bit:0),negative|(delta<0?bit:0)));
+                }
+            }
+        }
+        return false;
+    }
+
+    static Motion Peel(Motion state)
+    {
+        var copy=state.Copy();
+        for(int i=0;i<copy.Count;i++)
+        {
+            if(copy.Removed(i))continue;
+            int direction=copy.CanExit(i,-1)?-1:copy.CanExit(i,1)?1:0;
+            if(direction==0)continue;
+            copy=Step(copy,i,direction*float.MaxValue,out _);
+            if(!copy.Removed(i))throw new Exception("Clear rail did not detach");
+            i=-1;
+        }
+        return copy;
+    }
+
+    static IEnumerable<float> GraphTargets(Motion state,int piece)
+    {
+        float lo=state.ExitTarget(piece,-1),hi=state.ExitTarget(piece,1);
+        yield return lo-1;yield return hi+1;
+        for(int step=(int)Math.Ceiling(lo*4);step<=Math.Floor(hi*4);step++)
+            yield return step*.25f;
+    }
+
+    static void FollowHints(string title,Motion start,int[][][] cells,int[][] axes,string[] names,
+                            bool print,int stateCount=0,int shortest=0)
+    {
+        var m=start;
+        var route=new List<string>();int partial=0,reverse=0;var directions=new int[m.Count];
+        for(int count=0;count<65 && !m.Won;count++)
+        {
+            if(!HintSolver.TryNext(m,out int i,out float target))throw new Exception(title+": no hint at "+Key(m));
+            float delta=target-m.Offset(i);
+            var next=Step(m,i,delta,out float reached);
+            VerifyTravel(m,i,reached,cells,axes);
+            if(Key(m)==Key(next) || Math.Abs(reached-target)>.00001f)throw new Exception("Hint cannot be replayed");
+            if(!next.Removed(i))partial++;
+            int sign=delta>0?1:-1;
+            if(directions[i]!=0 && directions[i]!=sign)reverse++;
+            directions[i]=sign;
+            route.Add(names[i]+" "+delta.ToString("+0.###;-0.###",CultureInfo.InvariantCulture)+(next.Removed(i)?" çıkış":""));
+            m=next;
+        }
+        if(!m.Won)throw new Exception(title+": cyclic hint");
+        if(print)
+        {
+            Console.WriteLine($"{title}: {stateCount} reduced states, 0 dead ends, {shortest} minimum, {partial} partial, {reverse} reverse");
+            Console.WriteLine(string.Join(" → ",route));
+        }
+    }
+}

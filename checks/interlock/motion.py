@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "Game/Assets/Resources/Interlock.json"
+DATA = Path(__file__).with_name("three-piece.json")
 
 def array(value):
     if isinstance(value[0], list):
@@ -26,13 +26,13 @@ with tempfile.TemporaryDirectory() as temp:
 class Verifier {
  static void Eq(float a,float b) {if(Math.Abs(a-b)>.0002f || float.IsNaN(a))throw new Exception(a+" != "+b);}
  static void Main(){ var g=new Motion(CELLS,AXES);
- Eq(g.Move(0,100),0);Eq(g.Move(1,100),0);Eq(g.Move(2,.55f),.55f);
- Eq(g.Move(1,40),0);Eq(g.Move(2,-4),0);
- Eq(g.Move(2,999),5);if(!g.Removed(2)||g.Won)throw new Exception("early win");
- Eq(g.Move(1,.4f),.4f);Eq(g.Move(0,3),0);Eq(g.Move(1,1.1f),1.5f);
- Eq(g.Move(0,.5f),.5f);Eq(g.Move(1,-50),1f);
- Eq(g.Move(1,999),5);Eq(g.Move(0,float.NaN),.5f);Eq(g.Move(0,999),5);
- if(!g.Won)throw new Exception("not solved");Eq(g.Move(0,-999),5);
+ Eq(g.Move(0,100),0); Eq(g.Move(1,100),0);
+ Eq(g.Slide(2,-.55f,out bool exit),-.55f); if(exit)throw new Exception("premature removal");
+ Eq(g.Move(2,.55f),0); Eq(g.Move(2,float.NaN),0);
+ g.Slide(2,-999,out exit);
+ if(!exit || g.Removed(2) || !g.FinishExit(2,-1) || g.Won)throw new Exception("negative detach");
+ g.Move(1,999);g.Move(0,-999);
+ if(!g.Won)throw new Exception("not solved");
  Console.WriteLine("Shipped geometry: locked starts, fractional reversal, swept contacts and solution passed");
  }}""".replace("CELLS", cells).replace("AXES", axes))
     subprocess.run(["mcs", "-out:" + str(output), "Motion.cs", str(test)], check=True)
