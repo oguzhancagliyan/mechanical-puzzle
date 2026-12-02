@@ -55,8 +55,8 @@ public sealed class TableHud : MonoBehaviour
     {
         Layout();
         Vector2 p=(action=="first"?LevelRow(0):action=="pageNext"?PageArrow(true):action=="pagePrev"?PageArrow(false):
-            action=="reset"?reset:action=="hint"?hint:action=="undo"?undo:action=="view"?viewButton:action=="mute"?muteButton:
-            action=="levels"?levelsButton:action=="next"?next:replay).center*scale;
+            action=="lang"?LangToggle():action=="reset"?reset:action=="hint"?hint:action=="undo"?undo:action=="view"?viewButton:
+            action=="mute"?muteButton:action=="levels"?levelsButton:action=="next"?next:replay).center*scale;
         return new Vector2(p.x/Screen.width,p.y/Screen.height);
     }
 #endif
@@ -74,7 +74,8 @@ public sealed class TableHud : MonoBehaviour
         if(muteButton.Contains(p)) { game.ToggleMute(); return true; }
         if(game.LevelMenu)
         {
-            if(PageArrow(false).Contains(p) && menuPage>0)menuPage--;
+            if(LangToggle().Contains(p)) game.ToggleLanguage();
+            else if(PageArrow(false).Contains(p) && menuPage>0)menuPage--;
             else if(PageArrow(true).Contains(p) && (menuPage+1)*PageSize<game.Levels.Length)menuPage++;
             else for(int row=0;row<PageSize;row++)
                 if(LevelRow(row).Contains(p)) {game.LoadLevel(menuPage*PageSize+row);break;}
@@ -296,11 +297,19 @@ public sealed class TableHud : MonoBehaviour
 
     Rect LevelRow(int row) => new Rect(left+14,top+123+row*56,right-left-28,48);
     Rect PageArrow(bool forward) => new Rect(forward?right-58:left+14,top+414,44,40);
+    Rect LangToggle() => new Rect(right-90,top+72,76,34);
 
     void LevelPicker()
     {
         Box(new Rect(left,top+55,right-left,411),paper,20);
-        Text(new Rect(left+15,top+65,right-left-30,48),"Bölümler",30,ink,true);
+        Text(new Rect(left+15,top+65,right-left-114,48),GameLocale.T("levels"),30,ink,true);
+        Rect langRect=LangToggle();
+        Box(langRect,StudioArt.Hex("EBE9DE"),17);
+        bool tr=GameLocale.IsTurkish;
+        float halfW=langRect.width*.5f;
+        Box(new Rect(tr?langRect.x+2:langRect.x+halfW,langRect.y+2,halfW-2,langRect.height-4),ink,15);
+        Text(new Rect(langRect.x,langRect.y,halfW,langRect.height),"TR",13,tr?snow:ink,true,TextAnchor.MiddleCenter);
+        Text(new Rect(langRect.x+halfW,langRect.y,halfW,langRect.height),"EN",13,tr?ink:snow,true,TextAnchor.MiddleCenter);
         for(int row=0;row<PageSize;row++)
         {
             int index=menuPage*PageSize+row;
@@ -308,9 +317,9 @@ public sealed class TableHud : MonoBehaviour
             Rect r=LevelRow(row);
             Box(r,index==game.LevelIndex?ink:StudioArt.Hex("EBE9DE"),14);
             Color c=index==game.LevelIndex?snow:ink;
-            Text(new Rect(r.x+13,r.y,r.width-78,r.height),(index+1)+"   "+game.Levels[index].title,18,c,true);
+            Text(new Rect(r.x+13,r.y,r.width-78,r.height),(index+1)+"   "+GameLocale.LevelTitle(game.Levels[index]),18,c,true);
             if(game.Completed(index))
-                Text(new Rect(r.xMax-66,r.y,60,r.height),"Bitti",15,c,true,TextAnchor.MiddleCenter);
+                Text(new Rect(r.xMax-66,r.y,60,r.height),GameLocale.T("done"),15,c,true,TextAnchor.MiddleCenter);
         }
         if(menuPage>0)Button(PageArrow(false),"‹");
         if((menuPage+1)*PageSize<game.Levels.Length)Button(PageArrow(true),"›");
@@ -340,7 +349,7 @@ public sealed class TableHud : MonoBehaviour
         }
         float textX=left+2+total+12;
         float textW=Mathf.Max(0f,right-textX);
-        Text(new Rect(textX,py-13,textW,26),game.Freed+" / "+n+" ayrıldı",14,muted,true);
+        Text(new Rect(textX,py-13,textW,26),GameLocale.F("freed_fmt",game.Freed,n),14,muted,true);
     }
 
     void OnGUI()
@@ -352,35 +361,33 @@ public sealed class TableHud : MonoBehaviour
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         float width=right-left;
         Mark(left+2,top+9);
-        Button(levelsButton,game.LevelMenu?"Kapat":"Bölümler");
+        Button(levelsButton,GameLocale.T(game.LevelMenu?"close":"levels"));
         MuteIcon();
         ResetIcon();
-        Button(viewButton,"Bakışı sıfırla");
+        Button(viewButton,GameLocale.T("reset_view"));
         Box(new Rect(left,top+54,width,1),new Color(.12f,.21f,.2f,.19f));
-        Text(new Rect(left-1,top+62,width,55),game.Level.title,40,ink,true);
-        Text(new Rect(left,top+118,width,26),game.Level.lesson,15,muted);
+        Text(new Rect(left-1,top+62,width,55),GameLocale.LevelTitle(game.Level),40,ink,true);
+        Text(new Rect(left,top+118,width,26),GameLocale.LevelLesson(game.Level),15,muted);
         if(!game.LevelMenu){DrawContact();Direction();}
         if(game.Won)
         {
             Box(new Rect(left,bottom-150,width,150),ink,24);
-            Text(new Rect(left,bottom-142,width,47),"Kilit açıldı",32,snow,true,TextAnchor.MiddleCenter);
+            Text(new Rect(left,bottom-142,width,47),GameLocale.T("unlocked"),32,snow,true,TextAnchor.MiddleCenter);
             Box(replay,paper,24);
-            Text(replay,"Yeniden oyna",16,ink,true,TextAnchor.MiddleCenter);
-            if(game.HasNext)Button(next,"Sonraki bölüm");
+            Text(replay,GameLocale.T("replay"),16,ink,true,TextAnchor.MiddleCenter);
+            if(game.HasNext)Button(next,GameLocale.T("next_level"));
         }
         else
         {
             float y=bottom-91;
             Box(new Rect(left,y,width,91),ink,19);
-            string heading=game.Selected<0?"Parçaya dokun":"Seçili: "+game.Level.pieces[game.Selected].name;
-            string detail=game.Selected<0?"Seçince parçayı veya oku sürükle":
-                game.Studio.GuideAxis(game.Selected).Depth?"Yukarı / aşağı sürükle":"Parçayı veya oku sürükle";
+            string heading=game.Selected<0?GameLocale.T("tap_piece"):GameLocale.F("selected_fmt",GameLocale.PieceName(game.Level.pieces[game.Selected].name));
+            string detail=game.Selected<0?GameLocale.T("drag_prompt"):
+                game.Studio.GuideAxis(game.Selected).Depth?GameLocale.T("drag_depth"):GameLocale.T("drag_piece");
             if(game.HintTarget.HasValue)
             {
                 float remaining=game.HintTarget.Value-game.Puzzle.Offset(game.Selected);
-                string amount=Mathf.Abs(remaining).ToString("0.##",System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
-                detail=game.Puzzle.CanExit(game.Selected,remaining>0?1:-1)?"Çıkış · "+amount+" birim":
-                    "İpucu · "+(remaining<0?"Geri":"İleri")+" "+amount+" birim";
+                detail=GameLocale.HintDetail(game.Puzzle.CanExit(game.Selected,remaining>0?1:-1),remaining);
             }
             else if(game.Notice.Length>0)detail=game.Notice;
 
@@ -395,7 +402,7 @@ public sealed class TableHud : MonoBehaviour
             if(game.HintsAvailable)
             {
                 Box(hint,new Color(.98f,.98f,.94f,.14f),22);
-                Text(hint,"İpucu",17,snow,true,TextAnchor.MiddleCenter);
+                Text(hint,GameLocale.T("hint"),17,snow,true,TextAnchor.MiddleCenter);
             }
         }
         Progress(n);

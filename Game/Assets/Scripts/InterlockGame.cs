@@ -26,6 +26,8 @@ public sealed class InterlockGame : MonoBehaviour
     public float? HintTarget { get; private set; }
     public bool Muted => Feedback != null && Feedback.Muted;
     public void ToggleMute() => Feedback?.ToggleMute();
+    public string Language => GameLocale.Code;
+    public void ToggleLanguage() { GameLocale.Toggle(); Notice = ""; Feedback?.PlaySelect(); }
 
     readonly SlideGesture slide = new SlideGesture();
     const int MouseId = int.MaxValue;
@@ -180,7 +182,7 @@ public sealed class InterlockGame : MonoBehaviour
         Selected = nextSelected;
         Studio.Highlight(nextSelected);
         Feedback.PlaySelect();
-        Message("Geri alındı.", 1.2f);
+        Message(GameLocale.T("undone"), 1.2f);
     }
 
     void CommitPendingUndo()
@@ -199,7 +201,7 @@ public sealed class InterlockGame : MonoBehaviour
         HintTarget = null;
         if (!HintSolver.TryNext(Puzzle, out int piece, out float target))
         {
-            Message("Bir çözüm yolu bulunamadı.", 4);
+            Message(GameLocale.T("no_path"), 4);
             return;
         }
         Select(piece);
@@ -317,7 +319,7 @@ public sealed class InterlockGame : MonoBehaviour
             HintTarget = null;
             if (!autoExit)
             {
-                Message("Hamle tamamlandı.", 1.5f);
+                Message(GameLocale.T("move_done"), 1.5f);
                 Release();
                 return;
             }
@@ -333,11 +335,11 @@ public sealed class InterlockGame : MonoBehaviour
             Freed++;
             if (Won) Win();
             Select(-1);
-            Message(Level.pieces[i].name + " ayrıldı.", 1.5f);
+            Message(GameLocale.F("piece_freed", GameLocale.PieceName(Level.pieces[i].name)), 1.5f);
             Release();
         }
         else if (contact.Blockers!=0)
-            Message("Temas · Bir parça yolu tutuyor", .8f);
+            Message(GameLocale.T("blocked"), .8f);
         else if (Mathf.Abs(after-before) > .0001f) Notice = "";
     }
 
@@ -391,7 +393,7 @@ public sealed class InterlockGame : MonoBehaviour
             Freed++;
             if (Won) Win();
             Select(-1);
-            Message(Level.pieces[i].name + " ayrıldı.", 1.5f);
+            Message(GameLocale.F("piece_freed", GameLocale.PieceName(Level.pieces[i].name)), 1.5f);
         }
     }
 

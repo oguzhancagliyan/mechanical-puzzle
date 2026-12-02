@@ -8,9 +8,10 @@ final class DemoPlaytest: XCTestCase {
         let won,hasHint,canUndo,menuOpen: Bool
         let menuPage: Int
         let hintTarget,yaw,pitch,zoom: Double
+        let lang: String
         let completed:[Bool]
         let parts:[Part]
-        let levels,first,next,hint,undo,view,guide,reset,pageNext,pagePrev: Point
+        let levels,first,next,hint,undo,view,guide,reset,pageNext,pagePrev,langButton: Point
         let emptyPoints,levelRows: [Point]
     }
     let app = XCUIApplication(bundleIdentifier:"studio.gecme.interlock")
@@ -42,6 +43,13 @@ final class DemoPlaytest: XCTestCase {
         var f=try frame{_ in true}
         tap(f.levels)
         f=try frame{$0.menuOpen}
+        capture("menu-initial-lang-\(f.lang)")
+        let firstLang=f.lang
+        tap(f.langButton)
+        f=try frame{$0.menuOpen && $0.lang != firstLang}
+        capture("menu-switched-lang-\(f.lang)")
+        tap(f.langButton)
+        f=try frame{$0.menuOpen && $0.lang == firstLang}
         f=try turnPage(f,to:0)
         tap(f.first)
         f=try frame{$0.level==0 && $0.count==0}
