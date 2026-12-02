@@ -1,0 +1,22 @@
+{
+  "id": "dynamic-playtestprobe",
+  "instructions": "\nSupport variable piece counts from 1 to 12.\nReplace fixed three-piece arrays and loops.\nPreserve the existing observation protocol.\nKeep INTERLOCK_QA conditional compilation.\n\nPreserve existing public APIs and unrelated behavior.\nReturn the complete modified source file only.\n",
+  "context": [
+    "Game/Assets/Scripts/PlaytestProbe.cs"
+  ],
+  "outputs": [
+    "PlaytestProbe.cs"
+  ],
+  "install": {
+    "PlaytestProbe.cs": "Game/Assets/Scripts/PlaytestProbe.cs"
+  },
+  "tests": [
+    "{python}",
+    "{root}/checks/interlock/compile_overlay.py"
+  ],
+  "verify": [
+    "{python}",
+    "{root}/checks/interlock/compile_overlay.py",
+    "qa"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "interlock-pointer",
+  "instructions": "Two small plain C#7 source files, no Unity dependencies. public sealed class SlideGesture owns a single active mouse/finger drag. public bool Active {get;}. public void Begin(int id,float startX,float startY,float axisX,float axisY,float slopPixels) sets owner and last/start screen position; axisX,axisY are projected screen vector per ONE world unit. public float Drag(int id,float x,float y) returns incremental WORLD units = dot(pointerDelta, projectedAxis)/dot(projectedAxis, projectedAxis), signed. Ignore all nonowner events; before Euclidean displacement from original start reaches slop return zero without advancing last position. On first drag crossing slop apply whole displacement from start. Once unlocked slop stays disabled until End. If squared axis length below .0001 ignore. public void End(int id) clears active only if owner matches; reset via Begin allowed. Write GestureTest.cs with Main containing executable assertions. Keep concise, avoid dependencies, no other files. Return exact JSON mapping. Respond in EXACTLY this shape with actual code in place of ellipses: {\"SlideGesture.cs\":\"using System;\\n...\",\"GestureTest.cs\":\"using System;\\n...\"}. Keep all code under 80 lines. No reasoning, no code fences or design comments.",
+  "context": [],
+  "outputs": [
+    "SlideGesture.cs",
+    "GestureTest.cs"
+  ],
+  "tests": [
+    "{python}",
+    "{root}/checks/interlock/gesture.py",
+    "tests"
+  ],
+  "verify": [
+    "{python}",
+    "{root}/checks/interlock/gesture.py",
+    "verify"
+  ]
+}

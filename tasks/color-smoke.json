@@ -1,0 +1,8 @@
+{
+  "id": "color-smoke",
+  "instructions": "Implement an infrastructure-only Python 3.11 smoke fixture. color.py accepts exactly one argument in #RRGGBB format (ASCII hex, case-insensitive). On valid input print the decimal red, green and blue separated by single spaces and one newline, exit 0 and emit no stderr. Otherwise exit 2 with empty stdout and a helpful message on stderr. Write test_color.py with real unittest CLI subprocess tests for valid, invalid and missing input. Include unittest.main(). No dependencies or game assets. Return both complete files.",
+  "context": [],
+  "outputs": ["color.py", "test_color.py"],
+  "tests": ["{python}", "{root}/checks/color_smoke.py", "tests"],
+  "verify": ["{python}", "{root}/checks/color_smoke.py", "acceptance"]
+}

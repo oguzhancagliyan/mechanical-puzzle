@@ -1,0 +1,22 @@
+{
+  "id": "dynamic-tablehud",
+  "instructions": "\nSupport variable piece counts from 1 to 12.\nMake progress indicators and counters dynamic.\nAdapt the title and subtitle to the piece count.\nKeep the existing visual identity and safe area layout.\nEnsure progress indicators do not overlap text.\n\nPreserve existing public APIs and unrelated behavior.\nReturn the complete modified source file only.\n",
+  "context": [
+    "Game/Assets/Scripts/TableHud.cs"
+  ],
+  "outputs": [
+    "TableHud.cs"
+  ],
+  "install": {
+    "TableHud.cs": "Game/Assets/Scripts/TableHud.cs"
+  },
+  "tests": [
+    "{python}",
+    "{root}/checks/interlock/compile_overlay.py"
+  ],
+  "verify": [
+    "{python}",
+    "{root}/checks/interlock/compile_overlay.py",
+    "qa"
+  ]
+}

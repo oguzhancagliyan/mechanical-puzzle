@@ -1,0 +1,19 @@
+{
+  "id": "hybrid-touch-ownership",
+  "instructions": "Implement one short portable C#7 class public sealed class TouchOwnership. API int Update(int count,int first,int second), void Cancel(). Return codes: 0 ignore, 1 single begins, 2 same single continues, 3 two-finger baseline/rebase, 4 same unordered pair continues. count is number of active fingers, IDs may be any int. At zero clear all locks/state. Single can begin only after zero (initial device state is zero). After single you may transition to two, requiring fresh two-finger baseline. After any two-finger session, one remaining must be ignored until all lift. Replacement single finger with different ID without zero must be ignored until zero. At 3+ ignore until at most two, invalidate pair baseline, and suppress single until zero; two may rebase. Cancel suppresses every nonzero count until zero. No allocations in Update. Exact signatures. JSON mapping only.",
+  "context": [],
+  "outputs": [
+    "TouchOwnership.cs"
+  ],
+  "install": {
+    "TouchOwnership.cs": "Game/Assets/Scripts/TouchOwnership.cs"
+  },
+  "tests": [
+    "{python}",
+    "{root}/checks/handling/ownership.py"
+  ],
+  "verify": [
+    "{python}",
+    "{root}/checks/handling/ownership.py"
+  ]
+}

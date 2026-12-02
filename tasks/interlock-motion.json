@@ -1,0 +1,19 @@
+{
+  "id": "interlock-motion",
+  "instructions": "Implement two portable C# files (Mono C# 7, no Unity dependency). Motion.cs: public sealed class Motion with public const float Exit=5f; public Motion(int[][][] cells,int[][] axes); public float Offset(int piece); public bool Removed(int piece); public bool Won {get;} and public float Move(int piece,float delta), returning NEW absolute offset. Reset via a new instance. 3 pieces translate only along their given positive unit basis axis, permit backward motion down to zero. Offsets continuous. On reaching Exit piece is permanently removed. Move must analytically sweep each unit cube against every cube of every other active piece at its current offset, clamp to nearest contact and endpoints; mere face contact on transverse axes is allowed. No microstepping, rounding, arbitrary state-based locks or tunneling. Reject nonfinite delta without changing position. MotionTest.cs contains executable Main testing forward and backward collision, large input, fractional moves and exit with small fixtures of your choice. Class names and methods exact. Return complete source for both requested files.",
+  "context": [],
+  "outputs": [
+    "Motion.cs",
+    "MotionTest.cs"
+  ],
+  "tests": [
+    "{python}",
+    "{root}/checks/interlock/motion.py",
+    "tests"
+  ],
+  "verify": [
+    "{python}",
+    "{root}/checks/interlock/motion.py",
+    "acceptance"
+  ]
+}

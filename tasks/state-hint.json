@@ -1,0 +1,23 @@
+{
+  "id": "state-hint",
+  "instructions": "Implement HintSolver.cs dependency-free Mono C#7. API public static class HintSolver, public static bool TryNext(Motion start,out int piece,out float target). Motion contract: int Count, float Offset(int), bool Removed(int), bool Won, Motion Copy(), float Slide(int piece,float delta,out bool autoExit). Slide changes offset using real swept collision and flags automatic exit when appropriate but does not finish animation; if autoExit call state.Move(piece,Motion.Exit) on that copy. Public Move is raw collision-safe. Find path to a WON clone without altering start. BFS, exact float keys with stable invariant formatting (or value equality), store first move at each node. Try every integer absolute target 0..5 for every active piece, in forward then backward order; retain actual clamped states and use ACTUAL reached offset before simulated removal as returned target (e.g. 1, not 5). For parallel axes, also consider other active offset fractional part plus integers 0..5 only if public bool SharesLane(int,int) is true; avoid extra gratuitous moves. Cache route tails for sequential hints only if trivial, otherwise omit caching. Cap explored states at 20000 and return false when no solution. Compact clear code. Include HintSolverTests.cs Main with portable assertions using Motion fixture. No UI or Unity.",
+  "context": [],
+  "outputs": [
+    "HintSolver.cs",
+    "HintSolverTests.cs"
+  ],
+  "install": {
+    "HintSolver.cs": "Game/Assets/Scripts/HintSolver.cs",
+    "HintSolverTests.cs": "checks/interlock/HintSolverTests.cs"
+  },
+  "tests": [
+    "{python}",
+    "{root}/checks/interlock/state_hint.py",
+    "model"
+  ],
+  "verify": [
+    "{python}",
+    "{root}/checks/interlock/state_hint.py",
+    "verify"
+  ]
+}
