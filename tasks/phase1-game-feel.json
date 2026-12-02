@@ -1,0 +1,22 @@
+{
+  "id": "phase1-game-feel",
+  "instructions": "Repair four specific details in InterlockGame.cs while keeping all other logic unchanged:\n\n1. In Win(): when placing each piece initially at scale winScale * 0.2f, adjust its initial position around its centroid: Studio.Place(i, winStartPos[i] + Studio.PieceCenter(i) * (winScale * 0.8f), false);.\n2. In UpdateWinAnimation(float dt):\n   - Guard: if (!Won || winEndPos == null) return;\n   - Use Mathf.LerpUnclamped(0.2f * winScale, winScale, EaseOutBack(p)) so the EaseOutBack overshoot is NOT clamped to 1.\n   - Replace GetComponent<MeshFilter>().sharedMesh.bounds.center with Studio.PieceCenter(i) (no GetComponent calls inside UpdateWinAnimation).\n   - Fix the centroid scaling offset math to: pos += Studio.PieceCenter(i) * (winScale - scale); (because winEndPos already has -center * winScale).\n\nKeep all existing public APIs, exit animation, layout math, Restart, ResetView, and touch/hint handling unchanged. Return the complete InterlockGame.cs source file.",
+  "context": [
+    "Game/Assets/Scripts/InterlockGame.cs"
+  ],
+  "outputs": [
+    "InterlockGame.cs"
+  ],
+  "install": {
+    "InterlockGame.cs": "Game/Assets/Scripts/InterlockGame.cs"
+  },
+  "tests": [
+    "{python}",
+    "{root}/checks/interlock/game_feel.py"
+  ],
+  "verify": [
+    "{python}",
+    "{root}/checks/interlock/game_feel.py",
+    "qa"
+  ]
+}

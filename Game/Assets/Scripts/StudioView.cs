@@ -7,6 +7,8 @@ public class StudioView : MonoBehaviour
     MeshFilter[] meshFilters = new MeshFilter[0];
     MeshRenderer[] renderers = new MeshRenderer[0];
     Color[] colors = new Color[0];
+    float[] releaseFlash = new float[0];
+    Vector3[] centers = new Vector3[0];
     PuzzlePart[] parts;
     TableData level;
     Quaternion orientation=Quaternion.identity;
@@ -53,6 +55,8 @@ public class StudioView : MonoBehaviour
         meshFilters = new MeshFilter[count];
         renderers = new MeshRenderer[count];
         colors = new Color[count];
+        releaseFlash = new float[count];
+        centers = new Vector3[count];
         highlighted=-1;
         contact=0;
         for (int i = 0; i < count; i++)
@@ -71,10 +75,14 @@ public class StudioView : MonoBehaviour
             if(i==0)puzzleBounds=mesh.bounds;
             else puzzleBounds.Encapsulate(mesh.bounds);
             mr.sharedMaterial=material;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            mr.receiveShadows = true;
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
             pieces[i] = go.transform;
             meshFilters[i] = mf;
             renderers[i] = mr;
+            releaseFlash[i] = 0f;
+            centers[i] = mesh.bounds.center;
 
         }
         ResetView();
@@ -84,6 +92,17 @@ public class StudioView : MonoBehaviour
 
     public Transform Piece(int i) => pieces[i];
     public Bounds PieceBounds(int i) => renderers[i].bounds;
+
+    public Vector3 PieceCenter(int i) => i >= 0 && i < centers.Length ? centers[i] : Vector3.zero;
+
+    public void SetPieceVisual(int i, float scale, float flash, bool castShadows = true)
+    {
+        if (i < 0 || i >= pieces.Length || pieces[i] == null) return;
+        pieces[i].localScale = Vector3.one * Mathf.Max(0.001f, scale);
+        renderers[i].shadowCastingMode = castShadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+        releaseFlash[i] = Mathf.Clamp01(flash);
+        UpdateEmission(i);
+    }
 
     public void ResetView()
     {
@@ -167,6 +186,11 @@ public class StudioView : MonoBehaviour
         if (i < 0 || i >= pieces.Length || pieces[i] == null) return;
         pieces[i].position = offset;
         pieces[i].gameObject.SetActive(!removed);
+        if (removed)
+        {
+            releaseFlash[i] = 0f;
+            renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        }
         Physics.SyncTransforms();
     }
 
@@ -190,6 +214,7 @@ public class StudioView : MonoBehaviour
         Color color=Color.black;
         if(i==highlighted)color=colors[i]*.18f;
         if((contact & (1u<<i))!=0)color+=StudioArt.Hex("83DBD5")*.45f;
+        color += StudioArt.Hex("FFF6E5") * (releaseFlash[i] * 0.42f);
         var material=renderers[i].sharedMaterial;
         material.SetColor("_EmissionColor",color);
         material.color=highlighted>=0 && i!=highlighted?Color.Lerp(colors[i],Color.black,.25f):colors[i];

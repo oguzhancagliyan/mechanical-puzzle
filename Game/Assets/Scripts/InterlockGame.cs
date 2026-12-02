@@ -40,6 +40,10 @@ public sealed class InterlockGame : MonoBehaviour
     int exitIndex = -1, exitDirection;
     float exitFrom, exitTo, exitElapsed;
     const float ExitDuration = 0.3f;
+    bool winAnim;
+    float winElapsed, winFloatTime, winScale;
+    Vector3[] winStartPos, winEndPos;
+    const float WinDuration = 0.55f;
 
     void Awake()
     {
@@ -82,7 +86,26 @@ public sealed class InterlockGame : MonoBehaviour
     {
         PlayerPrefs.SetInt("gecme.done."+Level.id,1);
         PlayerPrefs.Save();
-        DisplayParts();
+        Feedback.Clear();
+        Studio.Highlight(-1);
+        Studio.FrameSolution();
+        ComputeDisplayLayout(out Vector3[] targets, out float scale);
+        int count = Level.pieces.Length;
+        winStartPos = new Vector3[count];
+        winEndPos = new Vector3[count];
+        winScale = scale;
+        Vector3 right = Studio.Lens.transform.right;
+        Vector3 up = Studio.Lens.transform.up;
+        for (int i = 0; i < count; i++)
+        {
+            winEndPos[i] = targets[i];
+            winStartPos[i] = targets[i] + up * -0.85f + right * (i - (count - 1) * 0.5f) * 0.35f;
+            Studio.Place(i, winStartPos[i] + Studio.PieceCenter(i) * (winScale * 0.8f), false);
+            Studio.SetPieceVisual(i, winScale * 0.2f, 0.8f, true);
+        }
+        winAnim = true;
+        winElapsed = 0f;
+        winFloatTime = 0f;
     }
 
     public void Restart()
@@ -90,6 +113,9 @@ public sealed class InterlockGame : MonoBehaviour
         Release();
         exitAnim = false;
         exitIndex = -1;
+        winAnim = false;
+        winStartPos = null;
+        winEndPos = null;
         LevelMenu = false;
         Feedback.Clear();
         HintTarget = null;
@@ -102,6 +128,7 @@ public sealed class InterlockGame : MonoBehaviour
         {
             Studio.Piece(i).localScale=Vector3.one;
             Studio.Piece(i).localRotation=Quaternion.identity;
+            Studio.SetPieceVisual(i, 1f, 0f, true);
             Studio.Place(i, Vector3.zero, false);
         }
         Studio.Highlight(-1);
@@ -252,7 +279,7 @@ public sealed class InterlockGame : MonoBehaviour
         exitIndex = i;
         exitFrom = from;
         exitDirection=direction;
-        exitTo=from+direction*.65f;
+        exitTo=from+direction*1.35f;
         exitElapsed = 0f;
         Release();
         Studio.Highlight(i);
@@ -264,14 +291,29 @@ public sealed class InterlockGame : MonoBehaviour
         int i = exitIndex;
         exitElapsed += dt;
         float t = Mathf.Clamp01(exitElapsed / ExitDuration);
-        // ease in-out over the 0.3s exit animation
-        float eased = t < 0.5f ? 2f * t * t : 1f - Mathf.Pow(-2f * t + 2f, 2f) / 2f;
-        // The physical piece already cleared the slab; only its visual
-        // position moves outward while the user sees the release.
-        float target=exitFrom+(exitTo-exitFrom)*eased;
-        Studio.Place(i,Level.pieces[i].axis.Vector*target,false);
+        float travel = 1f - Mathf.Pow(1f - t, 3f);
+        float target=Mathf.Lerp(exitFrom, exitTo, travel);
+        float scale, flash;
+        bool castShadows = true;
+        if (t < 0.25f)
+        {
+            float pop = t / 0.25f;
+            scale = Mathf.Lerp(1f, 1.06f, pop);
+            flash = Mathf.Lerp(1f, 0.35f, pop);
+        }
+        else
+        {
+            float u = (t - 0.25f) / 0.75f;
+            scale = Mathf.Lerp(1.06f, 0.02f, u * u * (3f - 2f * u));
+            flash = Mathf.Lerp(0.35f, 0f, u);
+            castShadows = u < 0.45f;
+        }
+        Vector3 offset = Level.pieces[i].axis.Vector * target + Studio.PieceCenter(i) * (1f - scale);
+        Studio.Place(i, offset, false);
+        Studio.SetPieceVisual(i, scale, flash, castShadows);
         if(t>=1f)
         {
+            Studio.SetPieceVisual(i, 1f, 0f, true);
             bool removed=Puzzle.FinishExit(i,exitDirection);
             Studio.Place(i,Level.pieces[i].axis.Vector*(removed?exitTo:exitFrom),removed);
             exitAnim = false;
@@ -284,10 +326,8 @@ public sealed class InterlockGame : MonoBehaviour
         }
     }
 
-    void DisplayParts()
+    void ComputeDisplayLayout(out Vector3[] targets, out float scale)
     {
-        Studio.FrameSolution();
-        // Lay the released bodies along the current view across the floating stage.
         Vector3 right=Studio.Lens.transform.right;
         int count = Level.pieces.Length;
         const float gap=.25f;
@@ -301,14 +341,76 @@ public sealed class InterlockGame : MonoBehaviour
             spans[i]=Vector3.Dot(new Vector3(Mathf.Abs(right.x),Mathf.Abs(right.y),Mathf.Abs(right.z)),bounds[i].size);
             total+=spans[i];
         }
-        float size=(width-gap*(count-1))/total, cursor=-width/2;
+        scale=(width-gap*(count-1))/total;
+        targets = new Vector3[count];
+        float cursor=-width/2;
         for(int i=0;i<count;i++)
         {
-            Studio.Piece(i).localScale=Vector3.one*size;
-            float span=spans[i]*size;
-            Vector3 pos=right*(cursor+span/2)-bounds[i].center*size;
-            Studio.Place(i,pos,false);
+            float span=spans[i]*scale;
+            targets[i]=right*(cursor+span/2)-bounds[i].center*scale;
             cursor+=span+gap;
+        }
+    }
+
+    void DisplayParts()
+    {
+        winAnim = false;
+        Studio.FrameSolution();
+        ComputeDisplayLayout(out Vector3[] targets, out float scale);
+        winEndPos = targets;
+        winScale = scale;
+        for(int i=0;i<Level.pieces.Length;i++)
+        {
+            Studio.Place(i, winEndPos[i], false);
+            Studio.SetPieceVisual(i, winScale, 0f, true);
+        }
+    }
+
+    static float EaseOutBack(float p)
+    {
+        const float c1 = 1.35f;
+        const float c3 = c1 + 1f;
+        return 1f + c3 * Mathf.Pow(p - 1f, 3f) + c1 * Mathf.Pow(p - 1f, 2f);
+    }
+
+    void UpdateWinAnimation(float dt)
+    {
+        if (!Won || winEndPos == null) return;
+        int count = Level.pieces.Length;
+        if (winAnim)
+        {
+            winElapsed += dt;
+            float pieceDur = WinDuration - 0.16f;
+            for (int i = 0; i < count; i++)
+            {
+                float startDelay = i * (0.16f / Mathf.Max(1, count - 1));
+                float p = Mathf.Clamp01((winElapsed - startDelay) / pieceDur);
+                float scale = Mathf.LerpUnclamped(0.2f * winScale, winScale, EaseOutBack(p));
+                float travel = 1f - Mathf.Pow(1f - p, 3f);
+                Vector3 pos = Vector3.Lerp(winStartPos[i], winEndPos[i], travel);
+                Vector3 center = Studio.PieceCenter(i);
+                pos += center * (winScale - scale);
+                float flash = Mathf.Lerp(0.75f, 0f, p);
+                Studio.Place(i, pos, false);
+                Studio.SetPieceVisual(i, scale, flash, true);
+            }
+            if (winElapsed >= WinDuration)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    Studio.Place(i, winEndPos[i], false);
+                    Studio.SetPieceVisual(i, winScale, 0f, true);
+                }
+                winAnim = false;
+            }
+            return;
+        }
+        winFloatTime += dt;
+        Vector3 up = Studio.Lens.transform.up;
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 pos = winEndPos[i] + up * (Mathf.Sin(winFloatTime * 1.8f + i * 0.75f) * 0.03f);
+            Studio.Place(i, pos, false);
         }
     }
 
@@ -316,6 +418,7 @@ public sealed class InterlockGame : MonoBehaviour
     {
         if (Notice.Length != 0 && Time.unscaledTime > noticeUntil) Notice = "";
         UpdateExitAnimation(Time.unscaledDeltaTime);
+        UpdateWinAnimation(Time.unscaledDeltaTime);
         if (Input.touchCount>0)
         {
             if(!hadTouches) Release();
