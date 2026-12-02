@@ -8,7 +8,7 @@ public sealed class TableHud : MonoBehaviour
     static readonly Color ink=StudioArt.Hex("223F3D"), muted=StudioArt.Hex("526762");
     static readonly Color paper=StudioArt.Hex("F9F7F0"), snow=StudioArt.Hex("FAF8F1");
     float scale, left, right, top, bottom;
-    Rect reset, hint, replay, viewButton, levelsButton, next, muteButton;
+    Rect reset, hint, undo, replay, viewButton, levelsButton, next, muteButton;
     int menuPage;
     const int PageSize=5;
     static readonly Color blocked=StudioArt.Hex("737C76"), guide=StudioArt.Hex("205C56"),
@@ -35,6 +35,7 @@ public sealed class TableHud : MonoBehaviour
         viewButton=new Rect(right-165,top-2,109,44);
         muteButton=new Rect(viewButton.x-54,top-2,44,44);
         hint=new Rect(right-91,bottom-70,80,48);
+        undo=new Rect(hint.x-56,bottom-70,48,48);
         float half=(right-left-36)*.5f;
         replay=new Rect(left+12,bottom-80,game.HasNext?half:right-left-24,48);
         next=new Rect(replay.xMax+12,replay.y,half,48);
@@ -54,7 +55,7 @@ public sealed class TableHud : MonoBehaviour
     {
         Layout();
         Vector2 p=(action=="first"?LevelRow(0):action=="pageNext"?PageArrow(true):action=="pagePrev"?PageArrow(false):
-            action=="reset"?reset:action=="hint"?hint:action=="view"?viewButton:action=="mute"?muteButton:
+            action=="reset"?reset:action=="hint"?hint:action=="undo"?undo:action=="view"?viewButton:action=="mute"?muteButton:
             action=="levels"?levelsButton:action=="next"?next:replay).center*scale;
         return new Vector2(p.x/Screen.width,p.y/Screen.height);
     }
@@ -82,6 +83,7 @@ public sealed class TableHud : MonoBehaviour
         if(game.Won && game.HasNext && next.Contains(p)) {game.LoadLevel(game.LevelIndex+1);return true;}
         if(reset.Contains(p) || (game.Won && replay.Contains(p))) {game.Restart();return true;}
         if(viewButton.Contains(p)) {game.ResetView();return true;}
+        if(!game.Won && game.CanUndo && undo.Contains(p)) {game.Undo();return true;}
         if(!game.Won && game.HintsAvailable && hint.Contains(p)) {game.Hint();return true;}
         return !StageContains(p);
     }
@@ -186,6 +188,27 @@ public sealed class TableHud : MonoBehaviour
     }
 
     static Color mutedColor() => StudioArt.Hex("7A8884");
+
+    void UndoButton()
+    {
+        bool active = game.CanUndo;
+        Box(undo, new Color(.98f, .98f, .94f, active ? .14f : .06f), 22);
+        Color fg = active ? snow : new Color(.82f, .88f, .85f, .38f);
+        var c = undo.center;
+        // Clean left-curving undo arrow
+        Line(new Vector2(c.x - 6.5f, c.y - 2.5f), new Vector2(c.x + 3f, c.y - 2.5f), fg, 2f);
+        Line(new Vector2(c.x - 6.5f, c.y - 2.5f), new Vector2(c.x - 2.5f, c.y - 6.5f), fg, 2f);
+        Line(new Vector2(c.x - 6.5f, c.y - 2.5f), new Vector2(c.x - 2.5f, c.y + 1.5f), fg, 2f);
+        Vector2 last = new Vector2(c.x + 3f, c.y - 2.5f);
+        for (int j = 1; j <= 8; j++)
+        {
+            float a = (-90f + j * (180f / 8f)) * Mathf.Deg2Rad;
+            Vector2 pt = new Vector2(c.x + 3f, c.y + 2f) + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 4.5f;
+            Line(last, pt, fg, 2f);
+            last = pt;
+        }
+        Line(last, new Vector2(c.x - 3.5f, c.y + 6.5f), fg, 2f);
+    }
 
     void Arrow(Vector2 origin,Vector2 direction,float length,Color color,bool available)
     {
@@ -363,11 +386,12 @@ public sealed class TableHud : MonoBehaviour
 
             float tx=left+16;
             float swatchOffset=game.Selected>=0?22f:0f;
-            float textWidth=width-(game.HintsAvailable?112:32);
+            float textWidth=width-(game.HintsAvailable?168:88);
             if(game.Selected>=0)
                 Box(new Rect(tx,y+17,14,14),game.Studio.PieceColor(game.Selected),7);
             Text(new Rect(tx+swatchOffset,y+7,textWidth-swatchOffset,34),heading,22,snow,true);
             Text(new Rect(tx,y+44,textWidth,38),detail,14,new Color(.82f,.88f,.85f));
+            UndoButton();
             if(game.HintsAvailable)
             {
                 Box(hint,new Color(.98f,.98f,.94f,.14f),22);

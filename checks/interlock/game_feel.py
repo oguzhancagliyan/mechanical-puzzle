@@ -22,7 +22,7 @@ for token in (
     "public Motion Puzzle",
     "public StudioView Studio",
     "public bool Won => Freed == Level.pieces.Length;",
-    "public bool HintsAvailable => Level.order <= 5;",
+    "public bool HintsAvailable =>",
     "public void LoadLevel(int index)",
     "public void Restart()",
     "public void Hint()",

@@ -16,7 +16,9 @@ public sealed class InterlockGame : MonoBehaviour
     public TableData[] Levels { get; private set; }
     public int LevelIndex { get; private set; }
     public bool LevelMenu { get; private set; }
-    public bool HintsAvailable => Level.order <= 5;
+    public bool HintsAvailable => true;
+    public bool CanUndo => history.Count > 0 && !exitAnim && !LevelMenu;
+    public int UndoCount => history.Count;
     public bool HasNext => LevelIndex+1 < Levels.Length;
     public bool Completed(int index) => PlayerPrefs.GetInt("gecme.done."+Levels[index].id)==1;
 
@@ -38,6 +40,18 @@ public sealed class InterlockGame : MonoBehaviour
     Vector2 previous, deferredPress;
     int deferredTap=-1;
     float noticeUntil;
+    sealed class UndoSnapshot
+    {
+        public Motion Puzzle;
+        public int Freed;
+        public int Selected;
+    }
+
+    readonly System.Collections.Generic.List<UndoSnapshot> history = new System.Collections.Generic.List<UndoSnapshot>();
+    const int MaxUndoSteps = 64;
+    UndoSnapshot pendingUndo;
+    bool dragMoved;
+
     bool exitAnim;
     int exitIndex = -1, exitDirection;
     float exitFrom, exitTo, exitElapsed;
@@ -114,6 +128,9 @@ public sealed class InterlockGame : MonoBehaviour
     public void Restart()
     {
         Release();
+        history.Clear();
+        pendingUndo = null;
+        dragMoved = false;
         exitAnim = false;
         exitIndex = -1;
         winAnim = false;
@@ -135,6 +152,44 @@ public sealed class InterlockGame : MonoBehaviour
             Studio.Place(i, Vector3.zero, false);
         }
         Studio.Highlight(-1);
+    }
+
+    public void Undo()
+    {
+        if (!CanUndo) return;
+        Release();
+        winAnim = false;
+        winStartPos = null;
+        winEndPos = null;
+        Feedback.Clear();
+        HintTarget = null;
+        int last = history.Count - 1;
+        var snap = history[last];
+        history.RemoveAt(last);
+        Puzzle = snap.Puzzle.Copy();
+        Freed = snap.Freed;
+        for (int i = 0; i < Level.pieces.Length; i++)
+        {
+            Studio.Piece(i).localRotation = Quaternion.identity;
+            Studio.SetPieceVisual(i, 1f, 0f, true);
+            bool removed = Puzzle.Removed(i);
+            Studio.Place(i, Level.pieces[i].axis.Vector * Puzzle.Offset(i), removed);
+        }
+        int nextSelected = snap.Selected >= 0 && snap.Selected < Level.pieces.Length && !Puzzle.Removed(snap.Selected)
+            ? snap.Selected : -1;
+        Selected = nextSelected;
+        Studio.Highlight(nextSelected);
+        Feedback.PlaySelect();
+        Message("Geri alındı.", 1.2f);
+    }
+
+    void CommitPendingUndo()
+    {
+        if (dragMoved || pendingUndo == null) return;
+        dragMoved = true;
+        if (history.Count >= MaxUndoSteps) history.RemoveAt(0);
+        history.Add(pendingUndo);
+        pendingUndo = null;
     }
 
     public void Hint()
@@ -182,6 +237,8 @@ public sealed class InterlockGame : MonoBehaviour
         orbit = false;
         owner = -1;
         deferredTap=-1;
+        pendingUndo = null;
+        dragMoved = false;
     }
 
     void Begin(int id, Vector2 point,bool orbitOnly=false)
@@ -203,6 +260,8 @@ public sealed class InterlockGame : MonoBehaviour
         orbit=hit<0;
         if(orbit)return;
         Notice = "";
+        pendingUndo = new UndoSnapshot { Puzzle = Puzzle.Copy(), Freed = Freed, Selected = Selected };
+        dragMoved = false;
         Vector2 projected = Studio.SlideAxisPixels(Selected);
         slide.Begin(id, point.x, point.y, projected.x, projected.y, PointerSlop());
     }
@@ -247,10 +306,11 @@ public sealed class InterlockGame : MonoBehaviour
                 HintTarget = null;
         }
         float after = Puzzle.Slide(i, distance, out bool autoExit,out Motion.Contact contact);
+        bool removed = Puzzle.Removed(i);
+        if (autoExit || removed || Mathf.Abs(after - before) > .005f) CommitPendingUndo();
         Feedback.Observe(contact);
         if (contact.Blockers == 0 && Mathf.Abs(after - before) > .0001f)
             Feedback.UpdateSlide(after - before, Time.unscaledDeltaTime);
-        bool removed = Puzzle.Removed(i);
         Studio.Place(i, Level.pieces[i].axis.Vector * after, removed);
         if (HintTarget.HasValue && Mathf.Abs(after - HintTarget.Value) < .00001f)
         {

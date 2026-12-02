@@ -5,12 +5,12 @@ final class DemoPlaytest: XCTestCase {
     struct Part: Decodable { let x,y,dx,dy,offset: Double; let visible,removed: Bool }
     struct Frame: Decodable {
         let level,selected,count,touches,blockers: Int
-        let won,hasHint,menuOpen: Bool
+        let won,hasHint,canUndo,menuOpen: Bool
         let menuPage: Int
         let hintTarget,yaw,pitch,zoom: Double
         let completed:[Bool]
         let parts:[Part]
-        let levels,first,next,hint,view,guide,reset,pageNext,pagePrev: Point
+        let levels,first,next,hint,undo,view,guide,reset,pageNext,pagePrev: Point
         let emptyPoints,levelRows: [Point]
     }
     let app = XCUIApplication(bundleIdentifier:"studio.gecme.interlock")
@@ -116,18 +116,32 @@ final class DemoPlaytest: XCTestCase {
         f=try frame{$0.level==4 && $0.completed.count==20}
         XCTAssertTrue(f.completed.prefix(5).allSatisfy{$0})
         // Reopening reloads the solved level at its initial position. Select
-        // the second catalog page to check level six without solving it again.
+        // the second catalog page to verify live hints and Undo on level six.
         tap(f.levels)
         f=try frame{$0.menuOpen && $0.menuPage==0}
         tap(f.pageNext)
         f=try frame{$0.menuPage==1}
         tap(f.first)
-        f=try frame{$0.level==5 && !$0.menuOpen}
+        f=try frame{$0.level==5 && !$0.menuOpen && !$0.canUndo}
         tap(f.hint)
-        f=try frame{$0.level==5}
-        XCTAssertFalse(f.hasHint)
-        XCTAssertEqual(f.selected,-1)
-        capture("level-six-no-hint")
+        f=try frame{$0.level==5 && $0.hasHint && $0.selected>=0}
+        capture("level-six-live-hint")
+        let hPiece=f.parts[f.selected]
+        let hDelta=f.hintTarget-hPiece.offset
+        let hExtra=(hDelta>0 ? 0.18 : -0.18)
+        let hdx=hPiece.dx*(hDelta+hExtra),hdy=hPiece.dy*(hDelta+hExtra)
+        let hx=f.guide.x,hy=f.guide.y
+        let hLast=f.touches
+        drag(hx,hy,max(0.025,min(0.975,hx+hdx)),max(0.15,min(0.87,hy+hdy)))
+        _=try frame{$0.touches>hLast}
+        Thread.sleep(forTimeInterval:0.35)
+        f=try frame{$0.canUndo}
+        XCTAssertTrue(f.count>0 || f.parts.contains{abs($0.offset)>0.05})
+        capture("level-six-before-undo")
+        tap(f.undo)
+        f=try frame{!$0.canUndo && $0.count==0}
+        XCTAssertTrue(f.parts.allSatisfy{!$0.removed && abs($0.offset)<0.001})
+        capture("level-six-after-undo")
     }
 
     func turnPage(_ current:Frame,to target:Int) throws -> Frame {

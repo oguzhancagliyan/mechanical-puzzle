@@ -9,7 +9,7 @@ public sealed class PlaytestProbe : MonoBehaviour
 {
     [Serializable] public class Target {public float x,y,dx,dy,offset;public bool visible,removed;}
     [Serializable] public class Frame
-    { public int selected,count,touches,w,h,level,menuPage; public bool[] completed; public bool won,hasHint,menuOpen; public uint blockers; public float zoom; public Vector2 guide,view; public float hintTarget; public float yaw,pitch; public string notice; public Target[] parts; public Vector2 reset,hint,replay,empty,levels,next,first,pageNext,pagePrev; public Vector2[] emptyPoints,levelRows; }
+    { public int selected,count,touches,w,h,level,menuPage; public bool[] completed; public bool won,hasHint,canUndo,menuOpen; public uint blockers; public float zoom; public Vector2 guide,view; public float hintTarget; public float yaw,pitch; public string notice; public Target[] parts; public Vector2 reset,hint,undo,replay,empty,levels,next,first,pageNext,pagePrev; public Vector2[] emptyPoints,levelRows; }
     InterlockGame game;
     string directory;
     uint lastBlockers;
@@ -42,9 +42,9 @@ public sealed class PlaytestProbe : MonoBehaviour
                 levelRows=System.Array.ConvertAll(new[]{0,1,2,3,4},game.Hud.LevelRowCenter),completed=System.Array.ConvertAll(game.Levels,l=>PlayerPrefs.GetInt("gecme.done."+l.id)==1),
                 levels=game.Hud.ActionCenter("levels"),next=game.Hud.ActionCenter("next"),first=game.Hud.ActionCenter("first"),
                 won=game.Won,zoom=game.Studio.ZoomFactor,blockers=lastBlockers,view=game.Hud.ActionCenter("view"),
-                guide=game.Selected>=0?game.Hud.GuideCenter():Vector2.zero,hasHint=game.HintTarget.HasValue,
+                guide=game.Selected>=0?game.Hud.GuideCenter():Vector2.zero,hasHint=game.HintTarget.HasValue,canUndo=game.CanUndo,
                 hintTarget=game.HintTarget.GetValueOrDefault(),notice=game.Notice,w=Screen.width,h=Screen.height,
-                reset=game.Hud.ActionCenter("reset"),hint=game.Hud.ActionCenter("hint"),replay=game.Hud.ActionCenter("replay"),
+                reset=game.Hud.ActionCenter("reset"),hint=game.Hud.ActionCenter("hint"),undo=game.Hud.ActionCenter("undo"),replay=game.Hud.ActionCenter("replay"),
                 yaw=game.Studio.Lens.transform.eulerAngles.y,pitch=game.Studio.Lens.transform.eulerAngles.x,parts=new Target[pieceCount]};
             var emptyPoints=new System.Collections.Generic.List<Vector2>();
             foreach(var y in new[]{.53f,.43f,.36f,.64f,.30f})
