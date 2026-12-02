@@ -46,7 +46,7 @@ public static class HintSolver
 
             for(int i=0;i<state.Count;i++)
             {
-                if(state.Removed(i))continue;
+                if(state.Removed(i) || state.Fixed(i))continue;
                 float current=state.Offset(i);
                 foreach(float destination in HintCoordinates.Targets(state,i))
                 {
@@ -80,7 +80,7 @@ public static class HintSolver
             float travel=float.PositiveInfinity;
             for(int i=0;i<state.Count;i++)
             {
-                if(state.Removed(i))continue;
+                if(state.Removed(i) || state.Fixed(i))continue;
                 for(int sign=1;sign>=-1;sign-=2)
                 {
                     float distance=Math.Abs(state.ExitTarget(i,sign)-state.Offset(i));

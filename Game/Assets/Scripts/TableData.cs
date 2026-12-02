@@ -13,6 +13,7 @@ public sealed class PuzzleCell
 public sealed class PuzzlePart
 {
     public string name, color;
+    public bool anchor;
     public PuzzleCell axis;
     public PuzzleCell[] cells;
 }
@@ -20,7 +21,7 @@ public sealed class PuzzlePart
 [Serializable]
 public sealed class TableData
 {
-    public string id, title, lesson;
+    public string id, title, lesson, collection;
     public int order;
     public float yaw, pitch;
     public PuzzlePart[] pieces;
@@ -28,7 +29,8 @@ public sealed class TableData
     {
         var axes = Array.ConvertAll(pieces, p => p.axis.Array());
         var cells = Array.ConvertAll(pieces, p => Array.ConvertAll(p.cells, c => c.Array()));
-        return new Motion(cells, axes);
+        var anchors = Array.ConvertAll(pieces, p => p.anchor);
+        return new Motion(cells, axes, anchors);
     }
 }
 

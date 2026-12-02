@@ -9,20 +9,27 @@ public sealed class Motion
     private readonly int[] lane;
     private readonly float[] offsets;
     private readonly bool[] removed;
+    private readonly bool[] anchors;
+    public int MovableCount { get; private set; }
     public bool Won { get; private set; }
 
-    public Motion(int[][][] cells, int[][] axes)
+    public Motion(int[][][] cells, int[][] axes) : this(cells, axes, null) { }
+
+    public Motion(int[][][] cells, int[][] axes, bool[] anchors)
     {
         this.cells = cells;
         this.axes = axes;
         int n = cells.Length;
         offsets = new float[n];
         removed = new bool[n];
+        this.anchors = anchors != null ? (bool[])anchors.Clone() : null;
         min = new int[n][];
         max = new int[n][];
         lane = new int[n];
+        int movable = 0;
         for(int i=0;i<n;i++)
         {
+            if (this.anchors == null || !this.anchors[i]) movable++;
             lane[i]=Array.IndexOf(axes[i],1);
             min[i]=(int[])cells[i][0].Clone();
             max[i]=(int[])cells[i][0].Clone();
@@ -33,9 +40,12 @@ public sealed class Motion
                     max[i][k]=Math.Max(max[i][k],cell[k]);
                 }
         }
+        MovableCount = movable;
+        Won = movable == 0;
     }
 
     public int Count => offsets.Length;
+    public bool Fixed(int piece) => anchors != null && anchors[piece];
 
     private Motion(Motion source)
     {
@@ -44,6 +54,8 @@ public sealed class Motion
         min=source.min; max=source.max; lane=source.lane;
         offsets = (float[])source.offsets.Clone();
         removed = (bool[])source.removed.Clone();
+        anchors = source.anchors;
+        MovableCount = source.MovableCount;
         Won = source.Won;
     }
 
@@ -78,7 +90,7 @@ public sealed class Motion
         autoExit=false;
         contact=default(Contact);
         float current=offsets[piece];
-        if(removed[piece] || delta==0f || float.IsNaN(delta) || float.IsInfinity(delta))
+        if(removed[piece] || Fixed(piece) || delta==0f || float.IsNaN(delta) || float.IsInfinity(delta))
             return current;
 
         int direction=delta>0f?1:-1;
@@ -103,10 +115,13 @@ public sealed class Motion
 
     public bool FinishExit(int piece,int direction)
     {
-        if(removed[piece] || direction==0 || (direction>0?
+        if(removed[piece] || Fixed(piece) || direction==0 || (direction>0?
             offsets[piece]<Separation(piece,1):offsets[piece]>Separation(piece,-1)))return false;
         removed[piece]=true;
-        Won=Array.TrueForAll(removed,r=>r);
+        bool allFreed = true;
+        for (int i = 0; i < removed.Length; i++)
+            if (!Fixed(i) && !removed[i]) { allFreed = false; break; }
+        Won = allFreed;
         return true;
     }
 
@@ -139,14 +154,14 @@ public sealed class Motion
 
     public bool CanSlide(int piece,int direction)
     {
-        if(removed[piece] || direction==0)return false;
+        if(removed[piece] || Fixed(piece) || direction==0)return false;
         float current=offsets[piece],target=ExitTarget(piece,direction);
         return Math.Abs(SweepTarget(piece,current,target,out _)-current)>.00001f;
     }
 
     public bool CanExit(int piece,int direction)
     {
-        if(removed[piece] || direction==0)return false;
+        if(removed[piece] || Fixed(piece) || direction==0)return false;
         float current=offsets[piece],target=ExitTarget(piece,direction);
         return SweepTarget(piece,current,target,out _)==target;
     }

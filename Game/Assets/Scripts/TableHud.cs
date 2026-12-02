@@ -8,7 +8,7 @@ public sealed class TableHud : MonoBehaviour
     static readonly Color ink=StudioArt.Hex("223F3D"), muted=StudioArt.Hex("526762");
     static readonly Color paper=StudioArt.Hex("F9F7F0"), snow=StudioArt.Hex("FAF8F1");
     float scale, left, right, top, bottom;
-    Rect reset, hint, undo, replay, viewButton, levelsButton, next, muteButton;
+    Rect reset, hint, undo, replay, viewButton, levelsButton, next, muteButton, reassemble;
     int menuPage;
     const int PageSize=5;
     static readonly Color blocked=StudioArt.Hex("737C76"), guide=StudioArt.Hex("205C56"),
@@ -39,6 +39,7 @@ public sealed class TableHud : MonoBehaviour
         float half=(right-left-36)*.5f;
         replay=new Rect(left+12,bottom-80,game.HasNext?half:right-left-24,48);
         next=new Rect(replay.xMax+12,replay.y,half,48);
+        reassemble=new Rect(right-118,bottom-138,106,36);
     }
 
 #if INTERLOCK_QA
@@ -75,12 +76,14 @@ public sealed class TableHud : MonoBehaviour
         if(game.LevelMenu)
         {
             if(LangToggle().Contains(p)) game.ToggleLanguage();
+            else if(CopyLogButton().Contains(p)) game.CopyAnalyticsLog();
             else if(PageArrow(false).Contains(p) && menuPage>0)menuPage--;
             else if(PageArrow(true).Contains(p) && (menuPage+1)*PageSize<game.Levels.Length)menuPage++;
             else for(int row=0;row<PageSize;row++)
                 if(LevelRow(row).Contains(p)) {game.LoadLevel(menuPage*PageSize+row);break;}
             return true;
         }
+        if(game.Won && game.CanReassemble && reassemble.Contains(p)) {game.Reassemble();return true;}
         if(game.Won && game.HasNext && next.Contains(p)) {game.LoadLevel(game.LevelIndex+1);return true;}
         if(reset.Contains(p) || (game.Won && replay.Contains(p))) {game.Restart();return true;}
         if(viewButton.Contains(p)) {game.ResetView();return true;}
@@ -348,7 +351,8 @@ public sealed class TableHud : MonoBehaviour
 
     Rect LevelRow(int row) => new Rect(left+14,top+123+row*56,right-left-28,48);
     Rect PageArrow(bool forward) => new Rect(forward?right-66:left+14,top+414,52,38);
-    Rect LangToggle() => new Rect(right-90,top+72,76,34);
+    Rect LangToggle() => new Rect(right-90,top+70,76,34);
+    Rect CopyLogButton() => new Rect(right-148,top+70,50,34);
 
     void PageNavButton(Rect rect, string symbol, bool enabled)
     {
@@ -361,7 +365,13 @@ public sealed class TableHud : MonoBehaviour
     void LevelPicker()
     {
         Box(new Rect(left,top+55,right-left,411),paper,20);
-        Text(new Rect(left+15,top+65,right-left-114,48),GameLocale.T("levels"),30,ink,true);
+        int pageStart=menuPage*PageSize;
+        string collId=pageStart<game.Levels.Length ? game.Levels[pageStart].collection : "flow";
+        Text(new Rect(left+15,top+60,right-left-170,34),GameLocale.T("levels"),26,ink,true);
+        Text(new Rect(left+15,top+93,right-left-170,22),GameLocale.CollectionName(collId),13,muted,true);
+        Rect logRect=CopyLogButton();
+        Box(logRect,StudioArt.Hex("EBE9DE"),17);
+        Text(logRect,GameLocale.T("copy_log"),13,muted,true,TextAnchor.MiddleCenter);
         Rect langRect=LangToggle();
         Box(langRect,StudioArt.Hex("EBE9DE"),17);
         bool tr=GameLocale.IsTurkish;
@@ -395,22 +405,26 @@ public sealed class TableHud : MonoBehaviour
     void Progress(int n)
     {
         float py=bottom-(game.Won?171:114);
-        float maxDots=Mathf.Min(n,12);
+        int movable=game.MovableCount;
+        float maxDots=Mathf.Min(movable,12);
         float dot=9f;
         float gap=Mathf.Max(4f,Mathf.Min(6f,(right-left-51-maxDots*dot)/Mathf.Max(1,maxDots-1)));
         float total=maxDots*dot+(maxDots-1)*gap;
         float x=left+2;
-        for(int i=0;i<maxDots;i++){
-            float dx=x+i*(dot+gap);
+        int drawn=0;
+        for(int i=0;i<n && drawn<maxDots;i++){
+            if(game.Puzzle.Fixed(i))continue;
+            float dx=x+drawn*(dot+gap);
             Box(new Rect(dx,py-4,dot,dot),game.Puzzle.Removed(i)?ink:game.Studio.PieceColor(i),4.5f);
             if(game.Puzzle.Removed(i)){
                 Line(new Vector2(dx+2,py),new Vector2(dx+4,py+2),snow,1.2f);
                 Line(new Vector2(dx+4,py+2),new Vector2(dx+7,py-2),snow,1.2f);
             }
+            drawn++;
         }
         float textX=left+2+total+12;
         float textW=Mathf.Max(0f,right-textX);
-        Text(new Rect(textX,py-13,textW,26),GameLocale.F("freed_fmt",game.Freed,n),14,muted,true);
+        Text(new Rect(textX,py-13,textW,26),GameLocale.F("freed_fmt",game.Freed,movable),14,muted,true);
     }
 
     void OnGUI()
@@ -433,7 +447,17 @@ public sealed class TableHud : MonoBehaviour
         if(game.Won)
         {
             Box(new Rect(left,bottom-150,width,150),ink,24);
-            Text(new Rect(left,bottom-142,width,47),GameLocale.T("unlocked"),32,snow,true,TextAnchor.MiddleCenter);
+            bool showReassemble = game.CanReassemble || game.Reassembling;
+            if (showReassemble)
+            {
+                Text(new Rect(left+18,bottom-142,width-142,47),GameLocale.T("unlocked"),28,snow,true,TextAnchor.MiddleLeft);
+                Box(reassemble,new Color(.98f,.98f,.94f,game.Reassembling?.08f:.16f),18);
+                Text(reassemble,GameLocale.T(game.Reassembling?"reassembling":"reassemble"),13,snow,true,TextAnchor.MiddleCenter);
+            }
+            else
+            {
+                Text(new Rect(left,bottom-142,width,47),GameLocale.T("unlocked"),32,snow,true,TextAnchor.MiddleCenter);
+            }
             Box(replay,paper,24);
             Text(replay,GameLocale.T("replay"),16,ink,true,TextAnchor.MiddleCenter);
             if(game.HasNext)Button(next,GameLocale.T("next_level"));

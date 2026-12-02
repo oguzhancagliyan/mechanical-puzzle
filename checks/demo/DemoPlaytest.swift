@@ -178,7 +178,7 @@ final class DemoPlaytest: XCTestCase {
             XCTAssertFalse(f.hasHint)
             XCTAssertGreaterThanOrEqual(f.parts.count,3)
             XCTAssertTrue(f.parts.allSatisfy{!$0.removed && $0.offset==0})
-            if level==5 || level==14 || level==19 {capture("catalog-level-\(level+1)")}
+            if level==5 || level==10 || level==14 || level==19 {capture("catalog-level-\(level+1)")}
         }
     }
 }

@@ -69,8 +69,8 @@ public class StudioView : MonoBehaviour
             var mf = go.AddComponent<MeshFilter>();
             mf.sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
-            var material=StudioArt.Enamel(i);
             colors[i]=ColorUtility.TryParseHtmlString("#"+parts[i].color,out Color color)?color:StudioArt.ColorOf(i);
+            var material=parts[i].anchor ? StudioArt.Anchor(colors[i]) : StudioArt.Enamel(i);
             material.color=colors[i];
             if(i==0)puzzleBounds=mesh.bounds;
             else puzzleBounds.Encapsulate(mesh.bounds);
@@ -217,7 +217,8 @@ public class StudioView : MonoBehaviour
         color += StudioArt.Hex("FFF6E5") * (releaseFlash[i] * 0.42f);
         var material=renderers[i].sharedMaterial;
         material.SetColor("_EmissionColor",color);
-        material.color=highlighted>=0 && i!=highlighted?Color.Lerp(colors[i],Color.black,.25f):colors[i];
+        float dim = parts != null && i < parts.Length && parts[i].anchor ? .10f : .25f;
+        material.color=highlighted>=0 && i!=highlighted?Color.Lerp(colors[i],Color.black,dim):colors[i];
     }
 
     void ApplyCamera()

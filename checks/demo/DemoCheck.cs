@@ -54,10 +54,10 @@ partial class DemoCheck
             throw new Exception("Co-linear fractional contact was lost");
     }
 
-    static void Run(string title,int[][][] cells,int[][] axes,string[] names)
+    static void Run(string title,int[][][] cells,int[][] axes,string[] names,bool[] anchors=null)
     {
         SameRailContact();
-        var start=new Motion(cells,axes);
+        var start=new Motion(cells,axes,anchors);
         var reduced=Peel(start);
         var all=new Dictionary<string,Motion>{{Key(reduced),reduced}};
         var pending=new Queue<string>();pending.Enqueue(Key(reduced));
@@ -70,7 +70,7 @@ partial class DemoCheck
             if(state.Won){finish.Add(key);continue;}
             for(int i=0;i<state.Count;i++)
             {
-                if(state.Removed(i))continue;
+                if(state.Removed(i) || state.Fixed(i))continue;
                 foreach(float target in GraphTargets(state,i))
                 {
                     var next=Step(state,i,target-state.Offset(i),out _);
@@ -89,7 +89,7 @@ partial class DemoCheck
 
         if(finish.Count!=1)throw new Exception(title+": no win");
         int shortest=0;
-        foreach(string goal in finish){pending.Enqueue(goal);shortest=depths[goal]+start.Count;}
+        foreach(string goal in finish){pending.Enqueue(goal);shortest=depths[goal]+start.MovableCount;}
         while(pending.Count>0)
         {
             if(!parents.TryGetValue(pending.Dequeue(),out var upstream))continue;
@@ -105,6 +105,7 @@ partial class DemoCheck
             for(int turn=0;turn<18 && !current.Won;turn++)
             {
                 int selected=random.Next(current.Count);
+                if(current.Fixed(selected))continue;
                 float delta=(float)(random.NextDouble()*3.7-1.85);
                 var next=Step(current,selected,delta,out float reached);
                 if(!current.Removed(selected))
@@ -131,7 +132,7 @@ partial class DemoCheck
             // A removal in a still-allowed direction cannot obstruct another rail.
             for(int i=0;i<state.Count;i++)
             {
-                if(state.Removed(i))continue;
+                if(state.Removed(i) || state.Fixed(i))continue;
                 int bit=1<<i;
                 int sign=(positive&bit)==0 && state.CanExit(i,-1)?-1:
                     (negative&bit)==0 && state.CanExit(i,1)?1:0;
@@ -145,7 +146,7 @@ partial class DemoCheck
             if(seen.Count>250000)throw new Exception("Signed direction graph limit");
             for(int i=0;i<state.Count;i++)
             {
-                if(state.Removed(i))continue;
+                if(state.Removed(i) || state.Fixed(i))continue;
                 int bit=1<<i;
                 foreach(float target in GraphTargets(state,i))
                 {
@@ -165,7 +166,7 @@ partial class DemoCheck
         var copy=state.Copy();
         for(int i=0;i<copy.Count;i++)
         {
-            if(copy.Removed(i))continue;
+            if(copy.Removed(i) || copy.Fixed(i))continue;
             int direction=copy.CanExit(i,-1)?-1:copy.CanExit(i,1)?1:0;
             if(direction==0)continue;
             copy=Step(copy,i,direction*float.MaxValue,out _);

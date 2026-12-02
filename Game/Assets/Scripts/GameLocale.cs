@@ -47,6 +47,8 @@ public static class GameLocale
         { "unlocked",       ("Kilit açıldı",                      "Unlocked") },
         { "replay",         ("Yeniden oyna",                      "Play again") },
         { "next_level",     ("Sonraki bölüm",                     "Next level") },
+        { "reassemble",     ("Birleştir",                         "Reassemble") },
+        { "reassembling",   ("Birleştiriliyor…",                  "Reassembling…") },
         { "tap_piece",      ("Parçaya dokun",                     "Tap a piece") },
         { "selected_fmt",   ("Seçili: {0}",                       "Selected: {0}") },
         { "drag_prompt",    ("Seçince parçayı veya oku sürükle",  "Drag piece or arrow to slide") },
@@ -63,48 +65,58 @@ public static class GameLocale
         { "move_done",      ("Hamle tamamlandı.",                 "Move complete.") },
         { "piece_freed",    ("{0} ayrıldı.",                      "{0} freed.") },
         { "blocked",        ("Temas · Bir parça yolu tutuyor",    "Blocked · Piece in the way") },
+        { "fixed_notice",   ("Sabit gövde hareket etmez",         "Fixed frame does not move") },
         { "onboard_orbit",  ("360° döndür",                       "Rotate 360°") },
+        { "coll_flow",      ("01 · Akış",                         "01 · Flow") },
+        { "coll_captive",   ("02 · Esaret",                       "02 · Captive") },
+        { "copy_log",       ("Veri",                              "Data") },
+        { "log_copied",     ("Test verisi kopyalandı.",           "Test data copied.") },
     };
 
     static readonly Dictionary<string, string> ColorEn = new Dictionary<string, string>
     {
-        { "Turuncu", "Orange" },
-        { "Yeşil",   "Green" },
-        { "Sarı",    "Yellow" },
-        { "Mor",     "Purple" },
-        { "Mavi",    "Blue" },
-        { "Pembe",   "Pink" },
+        { "Turuncu",      "Orange" },
+        { "Yeşil",        "Green" },
+        { "Sarı",         "Yellow" },
+        { "Mor",          "Purple" },
+        { "Mavi",         "Blue" },
+        { "Pembe",        "Pink" },
+        { "Taş Gövde",    "Stone Frame" },
+        { "Ahşap Gövde",  "Wood Frame" },
     };
 
     static readonly Dictionary<string, string> TitleEn = new Dictionary<string, string>
     {
+        // Collection 01: Flow (1-10)
         { "first-touch",    "First Touch" },
-        { "hidden-key",     "Hidden Key" },
-        { "gece-yuruyusu",  "Night Walk" },
-        { "ay-yansimasi",   "Moon Reflection" },
-        { "sessiz-bahce",   "Quiet Garden" },
-        { "sisli-tepe",     "Misty Hill" },
-        { "half-step",      "Half Step" },
-        { "kum-saati",      "Hourglass" },
-        { "yagmur-izleri",  "Rain Trails" },
-        { "dar-kavsak",     "Tight Crossing" },
-        { "ince-gecit",     "Narrow Pass" },
-        { "kesisen-raylar", "Crossing Rails" },
-        { "yan-kapi",       "Side Gate" },
-        { "sisli-yol",      "Foggy Path" },
-        { "katman",         "Layers" },
-        { "cift-surgu",     "Twin Bolt" },
-        { "dolambac",       "Labyrinth" },
-        { "return",         "Reversal" },
-        { "master",         "Master Lock" },
-        { "son-gecit",      "Final Pass" },
+        { "hidden-key",     "Separation" },
+        { "gece-yuruyusu",  "Your Turn" },
+        { "ay-yansimasi",   "Crosswise" },
+        { "sessiz-bahce",   "Breather" },
+        { "sisli-tepe",     "Passage" },
+        { "half-step",      "Balance" },
+        { "kum-saati",      "Release" },
+        { "yagmur-izleri",  "Hidden Path" },
+        { "dar-kavsak",     "Harmony" },
+        // Collection 02: Captive (11-20)
+        { "ince-gecit",     "Stone Gate" },
+        { "kesisen-raylar", "Window" },
+        { "yan-kapi",       "Wooden Cage" },
+        { "sisli-yol",      "Captive" },
+        { "katman",         "Freedom" },
+        { "cift-surgu",     "Pocket" },
+        { "dolambac",       "Latch" },
+        { "son-gecit",      "Sanctuary" },
+        { "return",         "Counterlock" },
+        { "master",         "Citadel" },
     };
 
     static readonly Dictionary<string, string> LessonEn = new Dictionary<string, string>
     {
         { "first-touch", "Drag empty space to rotate 360°." },
         { "hidden-key",  "Find which rail is free." },
-        { "half-step",   "Some pieces must slide halfway first." },
+        { "ince-gecit",  "Stone frame is fixed; free the colored pieces." },
+        { "sisli-yol",   "Some pieces must park aside first." },
     };
 
     public static string T(string key)
@@ -133,6 +145,12 @@ public static class GameLocale
         if (level == null || string.IsNullOrEmpty(level.lesson)) return "";
         if (IsTurkish) return level.lesson;
         return LessonEn.TryGetValue(level.id, out string en) ? en : level.lesson;
+    }
+
+    public static string CollectionName(string collectionId)
+    {
+        if (collectionId == "captive") return T("coll_captive");
+        return T("coll_flow");
     }
 
     public static string HintDetail(bool canExit, float remaining)

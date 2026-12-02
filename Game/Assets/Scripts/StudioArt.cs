@@ -31,6 +31,13 @@ public static class StudioArt
         return m;
     }
 
+    public static Material Anchor(Color color)
+    {
+        var m = Finish("Sabit gövde", color, .08f, 0f);
+        m.EnableKeyword("_EMISSION");
+        return m;
+    }
+
     public static void Build(Camera lens)
     {
         lens.backgroundColor = Hex("F1EDE5");

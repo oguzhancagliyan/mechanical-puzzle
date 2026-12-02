@@ -21,7 +21,7 @@ for token in (
     "public TableData Level",
     "public Motion Puzzle",
     "public StudioView Studio",
-    "public bool Won => Freed == Level.pieces.Length;",
+    "public bool Won => Puzzle != null && Freed == MovableCount;",
     "public bool HintsAvailable =>",
     "public void LoadLevel(int index)",
     "public void Restart()",

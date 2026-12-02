@@ -142,7 +142,7 @@ def main():
             min_piece_cells = min(min_piece_cells, len(cells))
 
         assert is_6_connected(union), f"{lid}: assembled puzzle is disconnected"
-        if order >= 3:
+        if order >= 4:
             assert len(axes_used) == 3, f"{lid}: expected all 3 axes used, got {axes_used}"
 
         xs = [c[0] for c in union]

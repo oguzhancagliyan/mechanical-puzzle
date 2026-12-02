@@ -10,7 +10,8 @@ public sealed class InterlockGame : MonoBehaviour
     public int Freed { get; private set; }
     public string Notice { get; private set; } = "";
     public int TouchStarts { get; private set; }
-    public bool Won => Freed == Level.pieces.Length;
+    public int MovableCount => Puzzle != null ? Puzzle.MovableCount : (Level != null ? Level.pieces.Length : 0);
+    public bool Won => Puzzle != null && Freed == MovableCount;
     public TableHud Hud { get; private set; }
 
     public TableData[] Levels { get; private set; }
@@ -30,6 +31,8 @@ public sealed class InterlockGame : MonoBehaviour
     public string Language => GameLocale.Code;
     public void ToggleLanguage() { GameLocale.Toggle(); Notice = ""; Feedback?.PlaySelect(); }
     public bool HasOrbited { get; private set; }
+    public bool Reassembling { get; private set; }
+    public bool CanReassemble => Won && solveSteps.Count > 0 && !Reassembling;
     public int OnboardingStage
     {
         get
@@ -67,6 +70,14 @@ public sealed class InterlockGame : MonoBehaviour
     const int MaxUndoSteps = 64;
     UndoSnapshot pendingUndo;
     bool dragMoved;
+
+    struct SolveStep { public int Piece; public float From, To; public bool Exited; }
+    readonly System.Collections.Generic.List<SolveStep> solveSteps = new System.Collections.Generic.List<SolveStep>();
+    int activeStepPiece = -1;
+    float activeStepFrom;
+    int reassembleStep;
+    float reassembleElapsed;
+    const float ReassembleStepDuration = 0.34f;
 
     bool exitAnim;
     int exitIndex = -1, exitDirection;
@@ -157,6 +168,9 @@ public sealed class InterlockGame : MonoBehaviour
     {
         Release();
         history.Clear();
+        solveSteps.Clear();
+        activeStepPiece = -1;
+        Reassembling = false;
         pendingUndo = null;
         dragMoved = false;
         contactCounted = false;
@@ -195,6 +209,7 @@ public sealed class InterlockGame : MonoBehaviour
         int last = history.Count - 1;
         var snap = history[last];
         history.RemoveAt(last);
+        if (solveSteps.Count > 0) solveSteps.RemoveAt(solveSteps.Count - 1);
         Puzzle = snap.Puzzle.Copy();
         Freed = snap.Freed;
         for (int i = 0; i < Level.pieces.Length; i++)
@@ -217,10 +232,48 @@ public sealed class InterlockGame : MonoBehaviour
     {
         if (dragMoved || pendingUndo == null) return;
         dragMoved = true;
+        activeStepPiece = Selected;
+        activeStepFrom = pendingUndo.Puzzle.Offset(Selected);
         if (history.Count >= MaxUndoSteps) history.RemoveAt(0);
         history.Add(pendingUndo);
         pendingUndo = null;
         Analytics?.TrackMove(false);
+    }
+
+    void FinalizeActiveStep(float toOffset, bool exited)
+    {
+        if (activeStepPiece >= 0 && (exited || Mathf.Abs(toOffset - activeStepFrom) > 0.01f))
+            solveSteps.Add(new SolveStep { Piece = activeStepPiece, From = activeStepFrom, To = toOffset, Exited = exited });
+        activeStepPiece = -1;
+    }
+
+    public void Reassemble()
+    {
+        if (!CanReassemble) return;
+        Release();
+        winAnim = false;
+        winEndPos = null;
+        Reassembling = true;
+        reassembleStep = solveSteps.Count - 1;
+        reassembleElapsed = 0f;
+        Studio.ResetView();
+        Studio.Highlight(-1);
+        for (int i = 0; i < Level.pieces.Length; i++)
+        {
+            Studio.Piece(i).localRotation = Quaternion.identity;
+            Studio.SetPieceVisual(i, 1f, 0f, true);
+            bool hide = !Puzzle.Fixed(i);
+            Studio.Place(i, Vector3.zero, hide);
+        }
+        Feedback.PlaySelect();
+    }
+
+    public void CopyAnalyticsLog()
+    {
+        if (Analytics == null) return;
+        GUIUtility.systemCopyBuffer = Analytics.ExportLogText();
+        Feedback?.PlaySelect();
+        Message(GameLocale.T("log_copied"), 1.8f);
     }
 
     public void Hint()
@@ -263,6 +316,7 @@ public sealed class InterlockGame : MonoBehaviour
 
     void Release()
     {
+        if (activeStepPiece >= 0 && Puzzle != null) FinalizeActiveStep(Puzzle.Offset(activeStepPiece), false);
         if (held) slide.End(owner);
         Feedback.Release();
         held = false;
@@ -286,6 +340,13 @@ public sealed class InterlockGame : MonoBehaviour
         int exact=canPick?Studio.Pick(point):-1;
         bool guide=canPick && Hud.GuideAt(point);
         int hit=guide?Selected:exact;
+        if (hit >= 0 && Puzzle.Fixed(hit))
+        {
+            Feedback.PlaySelect();
+            Message(GameLocale.T("fixed_notice"), 1.2f);
+            orbit = true;
+            return;
+        }
         // A drag belongs to the guide; a tap can select the visible piece beneath it.
         deferredTap=guide && exact!=hit?exact:-1;
         deferredPress=point;
@@ -367,6 +428,7 @@ public sealed class InterlockGame : MonoBehaviour
         }
         if (removed)
         {
+            FinalizeActiveStep(after, true);
             Feedback.PlayRelease();
             Freed++;
             if (Won) Win();
@@ -390,6 +452,7 @@ public sealed class InterlockGame : MonoBehaviour
         exitDirection=direction;
         exitTo=from+direction*1.35f;
         exitElapsed = 0f;
+        FinalizeActiveStep(exitTo, true);
         Release();
         Feedback.PlayRelease();
         Studio.Highlight(i);
@@ -524,10 +587,44 @@ public sealed class InterlockGame : MonoBehaviour
         }
     }
 
+    void UpdateReassembleAnimation(float dt)
+    {
+        if (!Reassembling) return;
+        if (reassembleStep < 0 || reassembleStep >= solveSteps.Count)
+        {
+            Reassembling = false;
+            return;
+        }
+        var step = solveSteps[reassembleStep];
+        reassembleElapsed += dt;
+        float t = Mathf.Clamp01(reassembleElapsed / ReassembleStepDuration);
+        float ease = 1f - Mathf.Pow(1f - t, 3f);
+        float offsetVal = Mathf.Lerp(step.To, step.From, ease);
+        float scale = step.Exited ? Mathf.Lerp(0.18f, 1f, Mathf.Clamp01(t * 1.5f)) : 1f;
+        float flash = step.Exited ? Mathf.Lerp(0.55f, 0f, t) : 0f;
+        Vector3 pos = Level.pieces[step.Piece].axis.Vector * offsetVal + Studio.PieceCenter(step.Piece) * (1f - scale);
+        Studio.Place(step.Piece, pos, false);
+        Studio.SetPieceVisual(step.Piece, scale, flash, true);
+        if (t >= 1f)
+        {
+            Studio.Place(step.Piece, Level.pieces[step.Piece].axis.Vector * step.From, false);
+            Studio.SetPieceVisual(step.Piece, 1f, 0f, true);
+            Feedback.PlaySelect();
+            reassembleStep--;
+            reassembleElapsed = 0f;
+            if (reassembleStep < 0)
+            {
+                Reassembling = false;
+                Feedback.PlayRelease();
+            }
+        }
+    }
+
     void Update()
     {
         if (Notice.Length != 0 && Time.unscaledTime > noticeUntil) Notice = "";
         UpdateExitAnimation(Time.unscaledDeltaTime);
+        UpdateReassembleAnimation(Time.unscaledDeltaTime);
         UpdateWinAnimation(Time.unscaledDeltaTime);
         if (Input.touchCount>0)
         {

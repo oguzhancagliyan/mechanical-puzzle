@@ -18,7 +18,8 @@ with tempfile.TemporaryDirectory() as tmp:
         solids = 'new int[][][]{' + ','.join('new[]{'+','.join(map(xyz,p['cells']))+'}' for p in parts) + '}'
         axes = 'new[]{' + ','.join(xyz(p['axis']) for p in parts) + '}'
         names = 'new[]{'+','.join(json.dumps(p['name'],ensure_ascii=False) for p in parts)+'}'
-        cases.append(f'Run("{level["id"]}",{solids},{axes},{names});')
+        anchors = 'new[]{'+','.join('true' if p.get('anchor') else 'false' for p in parts)+'}'
+        cases.append(f'Run("{level["id"]}",{solids},{axes},{names},{anchors});')
     data = tmp/'Cases.cs'
     data.write_text('partial class DemoCheck {static void Main() {' + ''.join(cases) + '}}')
     exe = tmp/'demo.exe'

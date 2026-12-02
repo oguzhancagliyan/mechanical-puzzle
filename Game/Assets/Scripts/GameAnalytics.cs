@@ -128,6 +128,19 @@ public sealed class GameAnalytics
         catch { }
     }
 
+    public string ExportLogText(int maxLines = 200)
+    {
+        Flush();
+        if (string.IsNullOrEmpty(logPath) || !File.Exists(logPath)) return "{}";
+        try
+        {
+            var lines = File.ReadAllLines(logPath);
+            int start = Math.Max(0, lines.Length - maxLines);
+            return string.Join("\n", lines, start, lines.Length - start);
+        }
+        catch { return "{}"; }
+    }
+
     void Record(string name, string fields)
     {
         string ts = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);

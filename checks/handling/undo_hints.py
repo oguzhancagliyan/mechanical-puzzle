@@ -48,7 +48,8 @@ with tempfile.TemporaryDirectory() as tmp:
         for pc in lv["pieces"]:
             ax = f"{pc['axis']['x']},{pc['axis']['y']},{pc['axis']['z']}"
             cs = ";".join(f"{c['x']},{c['y']},{c['z']}" for c in pc["cells"])
-            parts.append(ax + "|" + cs)
+            anc = "1" if pc.get("anchor") else "0"
+            parts.append(ax + "|" + cs + "|" + anc)
         lines.append(lv["id"] + "::" + "#".join(parts))
     payload.write_text("\n".join(lines), encoding="utf-8")
 
@@ -70,14 +71,16 @@ class VerifyUndoHints {
             var pStrs = top[1].Split('#');
             var axes = new int[pStrs.Length][];
             var cells = new int[pStrs.Length][][];
+            var anchors = new bool[pStrs.Length];
             for (int i = 0; i < pStrs.Length; i++) {
                 var kv = pStrs[i].Split('|');
                 axes[i] = Vec(kv[0]);
                 var cStrs = kv[1].Split(';');
                 cells[i] = new int[cStrs.Length][];
                 for (int j = 0; j < cStrs.Length; j++) cells[i][j] = Vec(cStrs[j]);
+                anchors[i] = kv.Length > 2 && kv[2] == "1";
             }
-            var m = new Motion(cells, axes);
+            var m = new Motion(cells, axes, anchors);
             var stack = new Stack<Motion>();
             // Verify HintSolver produces a valid move on every single level (1..20)
             Need(HintSolver.TryNext(m, out int piece, out float target), id + ": HintSolver failed from start");
