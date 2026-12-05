@@ -51,6 +51,7 @@ public sealed class InterlockGame : MonoBehaviour
 
     public ContactFeedback Feedback { get; private set; }
     public GameAnalytics Analytics { get; private set; }
+    public CinematicMode Cinematic { get; private set; }
     public float? HintTarget { get; private set; }
     public int HintAxisSlot { get; private set; }
     public bool Muted => Feedback != null && Feedback.Muted;
@@ -58,15 +59,26 @@ public sealed class InterlockGame : MonoBehaviour
     public string Language => GameLocale.Code;
     public void ToggleLanguage() { GameLocale.Toggle(); Notice = ""; Feedback?.PlaySelect(); }
     public bool HasOrbited { get; private set; }
+    public bool WonFirstTime { get; private set; }
     public bool Reassembling { get; private set; }
     public bool CanReassemble => Won && solveSteps.Count > 0 && !Reassembling;
-        public int OnboardingStage
+    public bool IsDragging => held;
+    public bool IsExitAnimating => exitAnim;
+    public int OnboardingStage
     {
         get
         {
-            if (Level == null || Level.id != "first-touch" || Won || LevelMenu || ShowcaseMode || Freed > 0 || Selected >= 0 || HintTarget.HasValue)
+            if (Level == null || Won || LevelMenu || ShowcaseMode || (Cinematic != null && Cinematic.Active) || HintTarget.HasValue)
                 return 0;
-            return HasOrbited ? 2 : 1;
+            if (Level.id == "first-touch" && Freed == 0 && Selected < 0)
+                return HasOrbited ? 2 : 1;
+            if (Level.id == "ince-gecit" && Freed == 0 && Selected < 0 && !Completed(LevelIndex))
+                return 11;
+            if (Level.id == "sisli-yol" && Freed == 0 && UndoCount == 0 && Selected < 0 && !Completed(LevelIndex))
+                return 14;
+            if (Level.id == "kose" && Freed == 0 && UndoCount == 0 && Selected < 0 && !Completed(LevelIndex))
+                return 21;
+            return 0;
         }
     }
 
@@ -130,6 +142,8 @@ public sealed class InterlockGame : MonoBehaviour
         Feedback=gameObject.AddComponent<ContactFeedback>();
         Feedback.Setup(Studio);
         Analytics=new GameAnalytics();
+        Cinematic=gameObject.AddComponent<CinematicMode>();
+        Cinematic.Attach(this);
         Hud = gameObject.AddComponent<TableHud>();
         Hud.Attach(this);
         int resume=Array.FindIndex(Levels,l=>l.id==PlayerPrefs.GetString("gecme.level"));
@@ -212,14 +226,26 @@ public sealed class InterlockGame : MonoBehaviour
 
     void Win()
     {
+        WonFirstTime = !Completed(LevelIndex);
         PlayerPrefs.SetInt("gecme.done."+Level.id,1);
         if (PlayingDaily || LevelIndex == DailyLevelIndex)
             PlayerPrefs.SetInt("gecme.daily." + DailyDateKey, 1);
         PlayerPrefs.Save();
-        Analytics?.TrackComplete();
+        if (Level.id == "first-touch") Analytics?.TrackTutorialComplete("orbit_basics");
+        else if (Level.id == "ince-gecit") Analytics?.TrackTutorialComplete("fixed_anchor");
+        else if (Level.id == "sisli-yol") Analytics?.TrackTutorialComplete("captive_key");
+        else if (Level.id == "kose") Analytics?.TrackTutorialComplete("corner_slide");
+        if (Cinematic == null || !Cinematic.Active) Analytics?.TrackComplete();
         Feedback.Clear();
         Feedback.PlayWin();
         Studio.Highlight(-1);
+        if (Cinematic != null && Cinematic.Active)
+        {
+            // In Cinematic Mode keep clean stage ready for seamless Reverse Assembly loop
+            winAnim = false;
+            winEndPos = null;
+            return;
+        }
         Studio.FrameSolution();
         ComputeDisplayLayout(out Vector3[] targets, out float scale);
         int count = Level.pieces.Length;
@@ -254,6 +280,7 @@ public sealed class InterlockGame : MonoBehaviour
         solveSteps.Clear();
         activeStepPiece = -1;
         Reassembling = false;
+        WonFirstTime = false;
         pendingUndo = null;
         dragMoved = false;
         contactCounted = false;
@@ -374,6 +401,31 @@ public sealed class InterlockGame : MonoBehaviour
         Message(GameLocale.T("log_copied"), 1.8f);
     }
 
+    public void ApplyCinematicPreview(int piece, int axisSlot, float offset, float otherOffset)
+    {
+        Studio.Place(piece, PieceWorldOffset(piece, axisSlot, offset, otherOffset), false);
+    }
+
+    public void CommitCinematicStep(int piece, int axisSlot, float from, float to, float otherOffset, bool willExit, int exitDir)
+    {
+        float delta = to - Puzzle.Offset(piece, axisSlot);
+        float reached = Puzzle.Slide(piece, axisSlot, delta, out bool autoExit);
+        Studio.Place(piece, PieceWorldOffset(piece), Puzzle.Removed(piece));
+        if (autoExit || willExit)
+        {
+            activeStepPiece = piece;
+            activeStepSlot = axisSlot;
+            activeStepFrom = from;
+            activeStepOther = otherOffset;
+            StartExitAnimation(piece, axisSlot, reached, exitDir);
+        }
+        else
+        {
+            solveSteps.Add(new SolveStep { Piece = piece, AxisSlot = axisSlot, From = from, To = reached, OtherOffset = otherOffset, Exited = false });
+            Feedback.PlaySelect();
+        }
+    }
+
     public void Hint()
     {
         if (!HintsAvailable || Won || exitAnim || LevelMenu) return;
@@ -436,7 +488,7 @@ public sealed class InterlockGame : MonoBehaviour
         held = true;
         owner = id;
         previous = point;
-        bool canPick=!orbitOnly && !Won && !exitAnim && !ShowcaseMode;
+        bool canPick=!orbitOnly && !Won && !exitAnim && !ShowcaseMode && (Cinematic == null || !Cinematic.Active);
         int exact=canPick?Studio.Pick(point):-1;
         int guideSlot = 0;
         bool guide=canPick && Hud.GuideAt(point, out guideSlot);
@@ -881,6 +933,25 @@ public sealed class InterlockGame : MonoBehaviour
     }
 
     void OnApplicationFocus(bool focus) { if (!focus) { Interrupt(); Analytics?.Flush(); } }
-    void OnApplicationPause(bool paused) { if (paused) { Interrupt(); Analytics?.Flush(); } }
-    void OnApplicationQuit() { Analytics?.Flush(); }
+    void OnApplicationPause(bool paused)
+    {
+        if (paused)
+        {
+            Interrupt();
+            if (Puzzle != null && !Won && (Cinematic == null || !Cinematic.Active))
+                Analytics?.TrackLevelLeave("background", Freed);
+            Analytics?.TrackSessionEnd();
+        }
+        else
+        {
+            if (Puzzle != null && !Won && (Cinematic == null || !Cinematic.Active))
+                Analytics?.TrackLevelResume("foreground");
+        }
+    }
+    void OnApplicationQuit()
+    {
+        if (Puzzle != null && !Won && (Cinematic == null || !Cinematic.Active))
+            Analytics?.TrackLevelLeave("quit", Freed);
+        Analytics?.TrackSessionEnd();
+    }
 }

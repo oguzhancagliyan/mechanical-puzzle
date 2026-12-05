@@ -66,6 +66,10 @@ public sealed class TableHud : MonoBehaviour
     {
         Layout();
         var p=new Vector2(screenPoint.x, Screen.height-screenPoint.y)/scale;
+        if (game.Cinematic != null && game.Cinematic.Active)
+            return game.Cinematic.HandleTouch(p, left, right, bottom);
+        if (new Rect(left - 4, top - 2, 36, 40).Contains(p) && game.Cinematic != null && game.Cinematic.HandleLogoTap())
+            return true;
         if(levelsButton.Contains(p))
         {
             menuPage=game.LevelIndex/PageSize;
@@ -103,9 +107,13 @@ public sealed class TableHud : MonoBehaviour
         return !StageContains(p);
     }
 
-    bool StageContains(Vector2 point) =>
-        point.x>=left-15 && point.x<=right+15 && point.y>=top+143 &&
-        point.y<=bottom-(game.Won?152:94);
+    bool StageContains(Vector2 point)
+    {
+        if (game.Cinematic != null && game.Cinematic.Active)
+            return game.Cinematic.PanelHidden || point.y < bottom - 96f;
+        return point.x>=left-15 && point.x<=right+15 && point.y>=top+143 &&
+            point.y<=bottom-(game.Won?152:94);
+    }
 
     public bool IsStage(Vector2 screenPoint)
     {
@@ -368,6 +376,52 @@ public sealed class TableHud : MonoBehaviour
             Box(new Rect(center.x - size * .5f, center.y - size * .5f, size, size), new Color(.67f, .39f, .09f, alpha), size * .5f);
             float inner = size - 6f;
             Box(new Rect(center.x - inner * .5f, center.y - inner * .5f, inner, inner), new Color(.99f, .985f, .96f, alpha * .75f), inner * .5f);
+            return;
+        }
+        if (stage == 11)
+        {
+            // L11 Stone Gate: subtle non-blocking matte fixed-frame pill (does not spoil solution)
+            Rect pill = new Rect(right - 134f, top + 156f, 134f, 36f);
+            Box(pill, new Color(.99f, .985f, .96f, .88f), 18f);
+            // Minimal padlock/anchor icon
+            Vector2 ic = new Vector2(pill.x + 20f, pill.center.y);
+            Box(new Rect(ic.x - 6f, ic.y - 1f, 12f, 9f), StudioArt.Hex("8C8476"), 2f);
+            Line(new Vector2(ic.x - 3.5f, ic.y - 1f), new Vector2(ic.x - 3.5f, ic.y - 6f), StudioArt.Hex("8C8476"), 2f);
+            Line(new Vector2(ic.x + 3.5f, ic.y - 1f), new Vector2(ic.x + 3.5f, ic.y - 6f), StudioArt.Hex("8C8476"), 2f);
+            Line(new Vector2(ic.x - 3.5f, ic.y - 6f), new Vector2(ic.x + 3.5f, ic.y - 6f), StudioArt.Hex("8C8476"), 2f);
+            Text(new Rect(pill.x + 34f, pill.y, pill.width - 40f, pill.height), GameLocale.T("onboard_anchor"), 13, ink, true);
+            return;
+        }
+        if (stage == 14)
+        {
+            // L14 Captive: animated half-slide stop ghost pill (teaches park-halfway concept without spoiling piece)
+            Rect pill = new Rect(right - 150f, top + 156f, 150f, 36f);
+            Box(pill, new Color(.99f, .985f, .96f, .88f), 18f);
+            float railX = pill.x + 12f, railY = pill.center.y;
+            Line(new Vector2(railX, railY), new Vector2(railX + 24f, railY), new Color(.13f, .25f, .24f, .32f), 2f);
+            Line(new Vector2(railX + 14f, railY - 5f), new Vector2(railX + 14f, railY + 5f), solution, 2f);
+            float cycle = Mathf.PingPong(t * 0.9f, 1f);
+            float ease = cycle * cycle * (3f - 2f * cycle);
+            float dotX = Mathf.Lerp(railX + 1f, railX + 14f, ease);
+            Box(new Rect(dotX - 3.5f, railY - 3.5f, 7f, 7f), guide, 3.5f);
+            Text(new Rect(pill.x + 42f, pill.y, pill.width - 48f, pill.height), GameLocale.T("onboard_captive"), 13, ink, true);
+            return;
+        }
+        if (stage == 21)
+        {
+            // L21 Corner: animated 2-axis L-corner ghost pill (teaches right-angle slide without spoiling solution)
+            Rect pill = new Rect(right - 166f, top + 156f, 166f, 36f);
+            Box(pill, new Color(.99f, .985f, .96f, .88f), 18f);
+            Vector2 p0 = new Vector2(pill.x + 14f, pill.center.y - 6f);
+            Vector2 p1 = new Vector2(pill.x + 28f, pill.center.y - 6f);
+            Vector2 p2 = new Vector2(pill.x + 28f, pill.center.y + 7f);
+            Line(p0, p1, new Color(.13f, .25f, .24f, .35f), 2f);
+            Line(p1, p2, new Color(.13f, .25f, .24f, .35f), 2f);
+            float cyc = (t * 0.65f) % 1.3f;
+            Vector2 dot = cyc < 0.5f ? Vector2.Lerp(p0, p1, cyc / 0.5f) :
+                          cyc < 1.0f ? Vector2.Lerp(p1, p2, (cyc - 0.5f) / 0.5f) : p2;
+            Box(new Rect(dot.x - 3.5f, dot.y - 3.5f, 7f, 7f), guide, 3.5f);
+            Text(new Rect(pill.x + 38f, pill.y, pill.width - 44f, pill.height), GameLocale.T("onboard_corner"), 13, ink, true);
         }
     }
 
@@ -499,6 +553,12 @@ public sealed class TableHud : MonoBehaviour
         int n=game.Level.pieces.Length;
         var saved=GUI.matrix;
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        if (game.Cinematic != null && game.Cinematic.Active)
+        {
+            game.Cinematic.DrawOverlay(left, right, bottom, Box, Text);
+            GUI.matrix = saved;
+            return;
+        }
         float width=right-left;
         Mark(left+2,top+9);
         Button(levelsButton,GameLocale.T(game.LevelMenu?"close":"levels"));
@@ -525,19 +585,34 @@ public sealed class TableHud : MonoBehaviour
         {
             Box(new Rect(left,bottom-150,width,150),ink,24);
             bool showReassemble = game.CanReassemble || game.Reassembling;
+            bool firstClear = game.WonFirstTime;
+            float titleTop = firstClear ? bottom - 144 : bottom - 138;
             if (showReassemble)
             {
-                Text(new Rect(left+18,bottom-142,width-142,47),GameLocale.T("unlocked"),28,snow,true,TextAnchor.MiddleLeft);
-                Box(reassemble,new Color(.98f,.98f,.94f,game.Reassembling?.08f:.16f),18);
+                Text(new Rect(left+18,titleTop,width-142,36),GameLocale.T("unlocked"),26,snow,true,TextAnchor.MiddleLeft);
+                if (firstClear)
+                    Text(new Rect(left+18,bottom-109,width-142,20),GameLocale.F("added_collection",game.CompletedCount,game.Levels.Length),13,new Color(.82f,.90f,.86f),true,TextAnchor.MiddleLeft);
+                Box(reassemble,new Color(.98f,.98f,.94f,game.Reassembling?.08f:.15f),18);
                 Text(reassemble,GameLocale.T(game.Reassembling?"reassembling":"reassemble"),13,snow,true,TextAnchor.MiddleCenter);
             }
             else
             {
-                Text(new Rect(left,bottom-142,width,47),GameLocale.T("unlocked"),32,snow,true,TextAnchor.MiddleCenter);
+                Text(new Rect(left,titleTop,width,36),GameLocale.T("unlocked"),28,snow,true,TextAnchor.MiddleCenter);
+                if (firstClear)
+                    Text(new Rect(left,bottom-109,width,20),GameLocale.F("added_collection",game.CompletedCount,game.Levels.Length),13,new Color(.82f,.90f,.86f),true,TextAnchor.MiddleCenter);
             }
-            Box(replay,paper,24);
-            Text(replay,GameLocale.T("replay"),16,ink,true,TextAnchor.MiddleCenter);
-            if(game.HasNext)Button(next,GameLocale.T("next_level"));
+            if (game.HasNext)
+            {
+                // Secondary: Play again (calm translucent), Primary: Next level (bright paper)
+                Box(replay,new Color(.98f,.98f,.94f,.15f),24);
+                Text(replay,GameLocale.T("replay"),16,snow,true,TextAnchor.MiddleCenter);
+                Button(next,GameLocale.T("next_level"));
+            }
+            else
+            {
+                Box(replay,paper,24);
+                Text(replay,GameLocale.T("replay"),16,ink,true,TextAnchor.MiddleCenter);
+            }
         }
         else
         {
