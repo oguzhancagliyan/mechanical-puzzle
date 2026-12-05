@@ -4,33 +4,43 @@ public sealed class Motion
 {
     private readonly int[][][] cells;
     private readonly int[][] axes;
+    private readonly int[][] axes2;
     private readonly int[][] min;
     private readonly int[][] max;
     private readonly int[] lane;
+    private readonly int[] lane2;
     private readonly float[] offsets;
+    private readonly float[] offsets2;
     private readonly bool[] removed;
     private readonly bool[] anchors;
     public int MovableCount { get; private set; }
     public bool Won { get; private set; }
 
-    public Motion(int[][][] cells, int[][] axes) : this(cells, axes, null) { }
+    public Motion(int[][][] cells, int[][] axes) : this(cells, axes, null, null) { }
 
-    public Motion(int[][][] cells, int[][] axes, bool[] anchors)
+    public Motion(int[][][] cells, int[][] axes, bool[] anchors) : this(cells, axes, anchors, null) { }
+
+    public Motion(int[][][] cells, int[][] axes, bool[] anchors, int[][] axes2)
     {
         this.cells = cells;
         this.axes = axes;
+        this.axes2 = axes2;
         int n = cells.Length;
         offsets = new float[n];
+        offsets2 = new float[n];
         removed = new bool[n];
         this.anchors = anchors != null ? (bool[])anchors.Clone() : null;
         min = new int[n][];
         max = new int[n][];
         lane = new int[n];
+        lane2 = new int[n];
         int movable = 0;
         for(int i=0;i<n;i++)
         {
             if (this.anchors == null || !this.anchors[i]) movable++;
             lane[i]=Array.IndexOf(axes[i],1);
+            int l2 = (axes2 != null && i < axes2.Length && axes2[i] != null) ? Array.IndexOf(axes2[i], 1) : -1;
+            lane2[i] = (l2 >= 0 && l2 != lane[i]) ? l2 : -1;
             min[i]=(int[])cells[i][0].Clone();
             max[i]=(int[])cells[i][0].Clone();
             foreach(int[] cell in cells[i])
@@ -46,13 +56,17 @@ public sealed class Motion
 
     public int Count => offsets.Length;
     public bool Fixed(int piece) => anchors != null && anchors[piece];
+    public int AxisCount(int piece) => lane2[piece] >= 0 ? 2 : 1;
+    public int AxisLane(int piece, int axisSlot) => axisSlot == 0 ? lane[piece] : lane2[piece];
 
     private Motion(Motion source)
     {
         cells = source.cells;
         axes = source.axes;
-        min=source.min; max=source.max; lane=source.lane;
+        axes2 = source.axes2;
+        min=source.min; max=source.max; lane=source.lane; lane2=source.lane2;
         offsets = (float[])source.offsets.Clone();
+        offsets2 = (float[])source.offsets2.Clone();
         removed = (bool[])source.removed.Clone();
         anchors = source.anchors;
         MovableCount = source.MovableCount;
@@ -61,14 +75,27 @@ public sealed class Motion
 
     public Motion Copy() => new Motion(this);
 
-    public bool SharesLane(int piece, int other)
+    double Shift(int piece, int dim)
     {
-        int k = lane[piece];
-        if (axes[other][k] != 1) return false;
+        if (lane[piece] == dim) return offsets[piece];
+        if (lane2[piece] == dim) return offsets2[piece];
+        return 0.0;
+    }
+
+    public bool SharesLane(int piece, int other) => SharesLane(piece, 0, other);
+
+    public bool SharesLane(int piece, int axisSlot, int other)
+    {
+        int k = AxisLane(piece, axisSlot);
+        if (k < 0) return false;
+        if (lane[other] != k && lane2[other] != k) return false;
         int u = (k + 1) % 3, v = (k + 2) % 3;
+        double pu = Shift(piece, u), pv = Shift(piece, v);
+        double qu = Shift(other, u), qv = Shift(other, v);
         foreach (var a in cells[piece])
             foreach (var b in cells[other])
-                if (a[u] == b[u] && a[v] == b[v]) return true;
+                if (Math.Abs((b[u] + qu) - (a[u] + pu)) < 1.0 && Math.Abs((b[v] + qv) - (a[v] + pv)) < 1.0)
+                    return true;
         return false;
     }
 
@@ -83,40 +110,55 @@ public sealed class Motion
     }
 
     public float Slide(int piece, float delta, out bool autoExit) =>
-        Slide(piece,delta,out autoExit,out _);
+        Slide(piece, 0, delta, out autoExit, out _);
 
-    public float Slide(int piece, float delta, out bool autoExit,out Contact contact)
+    public float Slide(int piece, float delta, out bool autoExit, out Contact contact) =>
+        Slide(piece, 0, delta, out autoExit, out contact);
+
+    public float Slide(int piece, int axisSlot, float delta, out bool autoExit) =>
+        Slide(piece, axisSlot, delta, out autoExit, out _);
+
+    public float Slide(int piece, int axisSlot, float delta, out bool autoExit, out Contact contact)
     {
         autoExit=false;
         contact=default(Contact);
-        float current=offsets[piece];
+        if (axisSlot < 0 || axisSlot >= AxisCount(piece)) return 0f;
+        float current = Offset(piece, axisSlot);
         if(removed[piece] || Fixed(piece) || delta==0f || float.IsNaN(delta) || float.IsInfinity(delta))
             return current;
 
         int direction=delta>0f?1:-1;
-        float exit=ExitTarget(piece,direction);
+        float exit=ExitTarget(piece,axisSlot,direction);
         float target=direction>0?Math.Min(exit,current+delta):Math.Max(exit,current+delta);
-        float reached=SweepTarget(piece,current,target,out contact);
-        offsets[piece]=reached;
-        bool alreadyClear=direction>0?current>=Separation(piece,1):current<=Separation(piece,-1);
+        float reached=SweepTarget(piece,axisSlot,current,target,out contact);
+        if (axisSlot == 0) offsets[piece] = reached;
+        else offsets2[piece] = reached;
+        bool alreadyClear=direction>0?current>=Separation(piece,axisSlot,1):current<=Separation(piece,axisSlot,-1);
         autoExit=reached==exit || (alreadyClear && reached!=current);
         return reached;
     }
 
     public float Offset(int piece) => offsets[piece];
+    public float Offset(int piece, int axisSlot) => axisSlot == 0 ? offsets[piece] : offsets2[piece];
     public bool Removed(int piece) => removed[piece];
 
-    public float Move(int piece,float delta)
+    public float Move(int piece, float delta) => Move(piece, 0, delta);
+
+    public float Move(int piece, int axisSlot, float delta)
     {
-        float reached=Slide(piece,delta,out bool autoExit);
-        if(autoExit) FinishExit(piece,delta>0f?1:-1);
+        float reached=Slide(piece,axisSlot,delta,out bool autoExit);
+        if(autoExit) FinishExit(piece,axisSlot,delta>0f?1:-1);
         return reached;
     }
 
-    public bool FinishExit(int piece,int direction)
+    public bool FinishExit(int piece, int direction) => FinishExit(piece, 0, direction);
+
+    public bool FinishExit(int piece, int axisSlot, int direction)
     {
+        if(axisSlot < 0 || axisSlot >= AxisCount(piece)) return false;
+        float current = Offset(piece, axisSlot);
         if(removed[piece] || Fixed(piece) || direction==0 || (direction>0?
-            offsets[piece]<Separation(piece,1):offsets[piece]>Separation(piece,-1)))return false;
+            current<Separation(piece,axisSlot,1):current>Separation(piece,axisSlot,-1)))return false;
         removed[piece]=true;
         bool allFreed = true;
         for (int i = 0; i < removed.Length; i++)
@@ -127,46 +169,52 @@ public sealed class Motion
 
     // The trailing face must clear the occupied axial slab. There's no stop at
     // the assembled position, and a nearer obstruction is handled by the sweep.
-    double Separation(int piece,int direction)
+    double Separation(int piece, int axisSlot, int direction)
     {
-        int k=lane[piece];
+        int k=AxisLane(piece,axisSlot);
         bool hasOther=false;
         double extreme=direction>0?double.NegativeInfinity:double.PositiveInfinity;
         for(int q=0;q<Count;q++)
         {
             if(q==piece || removed[q])continue;
             hasOther=true;
-            double shift=lane[q]==k?offsets[q]:0.0;
+            double shift=Shift(q,k);
             extreme=direction>0?Math.Max(extreme,max[q][k]+shift):Math.Min(extreme,min[q][k]+shift);
         }
         if(!hasOther)return direction*.75;
         return direction>0?extreme-min[piece][k]+1.0:extreme-max[piece][k]-1.0;
     }
 
-    public float ExitTarget(int piece,int direction)
+    public float ExitTarget(int piece, int direction) => ExitTarget(piece, 0, direction);
+
+    public float ExitTarget(int piece, int axisSlot, int direction)
     {
-        double boundary=Separation(piece,direction);
-        float current=offsets[piece];
+        double boundary=Separation(piece,axisSlot,direction);
+        float current=Offset(piece,axisSlot);
         if(direction>0 && boundary<=current)boundary=current+.125;
         if(direction<0 && boundary>=current)boundary=current-.125;
         return DirectedFloat(boundary,direction>0);
     }
 
-    public bool CanSlide(int piece,int direction)
+    public bool CanSlide(int piece, int direction) => CanSlide(piece, 0, direction);
+
+    public bool CanSlide(int piece, int axisSlot, int direction)
     {
-        if(removed[piece] || Fixed(piece) || direction==0)return false;
-        float current=offsets[piece],target=ExitTarget(piece,direction);
-        return Math.Abs(SweepTarget(piece,current,target,out _)-current)>.00001f;
+        if(axisSlot < 0 || axisSlot >= AxisCount(piece) || removed[piece] || Fixed(piece) || direction==0)return false;
+        float current=Offset(piece,axisSlot),target=ExitTarget(piece,axisSlot,direction);
+        return Math.Abs(SweepTarget(piece,axisSlot,current,target,out _)-current)>.00001f;
     }
 
-    public bool CanExit(int piece,int direction)
+    public bool CanExit(int piece, int direction) => CanExit(piece, 0, direction);
+
+    public bool CanExit(int piece, int axisSlot, int direction)
     {
-        if(removed[piece] || Fixed(piece) || direction==0)return false;
-        float current=offsets[piece],target=ExitTarget(piece,direction);
-        return SweepTarget(piece,current,target,out _)==target;
+        if(axisSlot < 0 || axisSlot >= AxisCount(piece) || removed[piece] || Fixed(piece) || direction==0)return false;
+        float current=Offset(piece,axisSlot),target=ExitTarget(piece,axisSlot,direction);
+        return SweepTarget(piece,axisSlot,current,target,out _)==target;
     }
 
-    private float SweepTarget(int piece, float cur, float target,out Contact contact)
+    private float SweepTarget(int piece, int axisSlot, float cur, float target, out Contact contact)
     {
         contact=default(Contact);
         if (target == cur) return cur;
@@ -175,23 +223,27 @@ public sealed class Motion
         uint blockers=0;
         double x=0,y=0,z=0;
 
-        int k = lane[piece];
+        int k = AxisLane(piece, axisSlot);
         int u = (k + 1) % 3;
         int v = (k + 2) % 3;
+        double pu = Shift(piece, u);
+        double pv = Shift(piece, v);
 
         for (int q = 0; q < cells.Length; q++)
         {
             if (q == piece || removed[q]) continue;
+            double qu = Shift(q, u);
+            double qv = Shift(q, v);
+            double qk = Shift(q, k);
             foreach (int[] a in cells[piece])
             {
                 foreach (int[] b in cells[q])
                 {
-                    double otherOffset = offsets[q];
-                    double gu = (b[u] - a[u]) + axes[q][u] * otherOffset;
-                    double gv = (b[v] - a[v]) + axes[q][v] * otherOffset;
+                    double gu = (b[u] + qu) - (a[u] + pu);
+                    double gv = (b[v] + qv) - (a[v] + pv);
                     if (Math.Abs(gu) >= 1.0 || Math.Abs(gv) >= 1.0) continue;
 
-                    double center = (b[k] - a[k]) + axes[q][k] * otherOffset;
+                    double center = (b[k] + qk) - a[k];
                     if (forward ? center < cur : center > cur) continue;
                     double face = forward ? Math.Max(cur,center-1.0) : Math.Min(cur,center+1.0);
                     bool closer = forward ? face < limit : face > limit;
@@ -199,9 +251,9 @@ public sealed class Motion
                     {
                         limit=face;
                         blockers=0;
-                        x=ContactCoordinate(0,k,a,b,axes[q],otherOffset,forward);
-                        y=ContactCoordinate(1,k,a,b,axes[q],otherOffset,forward);
-                        z=ContactCoordinate(2,k,a,b,axes[q],otherOffset,forward);
+                        x=ContactCoordinate(0,k,a,b,piece,q,forward);
+                        y=ContactCoordinate(1,k,a,b,piece,q,forward);
+                        z=ContactCoordinate(2,k,a,b,piece,q,forward);
                     }
                     if (face==limit && limit!=(double)target && q<32) blockers|=1u<<q;
                 }
@@ -223,11 +275,10 @@ public sealed class Motion
         return BitConverter.Int32BitsToSingle(bits+((result>0f)==up?1:-1));
     }
 
-    static double ContactCoordinate(int dimension,int moveAxis,int[] a,int[] b,int[] blockerAxis,
-                                    double offset,bool forward)
+    double ContactCoordinate(int dimension,int moveAxis,int[] a,int[] b,int piece,int blocker,bool forward)
     {
-        double blockerCenter=b[dimension]+blockerAxis[dimension]*offset;
+        double blockerCenter=b[dimension]+Shift(blocker,dimension);
         return dimension==moveAxis ? blockerCenter+(forward ? -.5 : .5) :
-            (a[dimension]+blockerCenter)*.5;
+            (a[dimension]+Shift(piece,dimension)+blockerCenter)*.5;
     }
 }

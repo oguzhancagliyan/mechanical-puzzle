@@ -77,11 +77,22 @@ public sealed class TableHud : MonoBehaviour
         {
             if(LangToggle().Contains(p)) game.ToggleLanguage();
             else if(CopyLogButton().Contains(p)) game.CopyAnalyticsLog();
+            else if(DailyButton().Contains(p)) game.StartDailyLock();
+            else if(ShowcaseButton().Contains(p)) game.OpenShowcase();
             else if(PageArrow(false).Contains(p) && menuPage>0)menuPage--;
             else if(PageArrow(true).Contains(p) && (menuPage+1)*PageSize<game.Levels.Length)menuPage++;
             else for(int row=0;row<PageSize;row++)
                 if(LevelRow(row).Contains(p)) {game.LoadLevel(menuPage*PageSize+row);break;}
             return true;
+        }
+        if(game.ShowcaseMode)
+        {
+            if(ShowcasePrev().Contains(p)) { game.StepShowcase(-1); return true; }
+            if(ShowcaseNext().Contains(p)) { game.StepShowcase(1); return true; }
+            if(ShowcasePlay().Contains(p)) { game.ExitShowcase(true); return true; }
+            if(viewButton.Contains(p)) { game.ResetView(); return true; }
+            if(reset.Contains(p)) { game.ExitShowcase(false); return true; }
+            return !StageContains(p);
         }
         if(game.Won && game.CanReassemble && reassemble.Contains(p)) {game.Reassemble();return true;}
         if(game.Won && game.HasNext && next.Contains(p)) {game.LoadLevel(game.LevelIndex+1);return true;}
@@ -104,17 +115,45 @@ public sealed class TableHud : MonoBehaviour
 
     Vector2 ToGui(Vector2 point) => new Vector2(point.x,Screen.height-point.y)/scale;
 
-    public bool GuideAt(Vector2 screenPoint)
+    public bool GuideAt(Vector2 screenPoint) => GuideAt(screenPoint, out _);
+
+    public bool GuideAt(Vector2 screenPoint, out int axisSlot)
     {
+        axisSlot = 0;
         if(game.Selected<0 || game.Won)return false;
         Layout();
-        GuideGeometry(game.Selected,out _,out Vector2 origin,out Vector2 direction);
-        Vector2 delta=ToGui(screenPoint)-origin;
-        float projected=Vector2.Dot(delta,direction);
-        float low=game.HintTarget.HasValue ? Mathf.Min(0,42*HintSign()) : -49;
-        float high=game.HintTarget.HasValue ? Mathf.Max(0,42*HintSign()) : 49;
-        Vector2 nearest=direction*Mathf.Clamp(projected,low,high);
-        return (delta-nearest).sqrMagnitude<=25f*25f;
+        Vector2 pt = ToGui(screenPoint);
+        if (game.HintTarget.HasValue)
+        {
+            int slot = game.HintAxisSlot;
+            GuideGeometry(game.Selected, slot, out _, out Vector2 origin, out Vector2 direction);
+            Vector2 delta = pt - origin;
+            float projected = Vector2.Dot(delta, direction);
+            float sign = HintSign();
+            float low = Mathf.Min(0, 42 * sign);
+            float high = Mathf.Max(0, 42 * sign);
+            Vector2 nearest = direction * Mathf.Clamp(projected, low, high);
+            axisSlot = slot;
+            return (delta - nearest).sqrMagnitude <= 25f * 25f;
+        }
+        int axes = game.Puzzle.AxisCount(game.Selected);
+        float bestDistSq = 25f * 25f;
+        bool hit = false;
+        for (int slot = 0; slot < axes; slot++)
+        {
+            GuideGeometry(game.Selected, slot, out _, out Vector2 origin, out Vector2 direction);
+            Vector2 delta = pt - origin;
+            float projected = Vector2.Dot(delta, direction);
+            Vector2 nearest = direction * Mathf.Clamp(projected, -49f, 49f);
+            float distSq = (delta - nearest).sqrMagnitude;
+            if (distSq <= bestDistSq)
+            {
+                bestDistSq = distSq;
+                axisSlot = slot;
+                hit = true;
+            }
+        }
+        return hit;
     }
 
     static void Box(Rect r, Color c, float radius=0)
@@ -226,33 +265,34 @@ public sealed class TableHud : MonoBehaviour
         if(!available)Line(end-direction*11+cross*7,end-direction*11-cross*7,color,2.4f);
     }
 
-    void GuideGeometry(int i,out Vector3 screen,out Vector2 origin,out Vector2 direction)
+    void GuideGeometry(int i, int axisSlot, out Vector3 screen, out Vector2 origin, out Vector2 direction)
     {
         var center=game.Studio.PieceBounds(i).center;
         screen=game.Studio.Lens.WorldToScreenPoint(center);
-        var axis=game.Studio.GuideAxis(i);
+        var axis=game.Studio.GuideAxis(i, axisSlot);
         direction=new Vector2(axis.X,-axis.Y).normalized;
         origin=ToGui(screen);
         origin.x=Mathf.Clamp(origin.x,left+56,right-56);
         origin.y=Mathf.Clamp(origin.y,top+204,bottom-160);
     }
 
-    float HintSign() => Mathf.Sign(game.HintTarget.Value-game.Puzzle.Offset(game.Selected));
+    float HintSign() => Mathf.Sign(game.HintTarget.Value-game.Puzzle.Offset(game.Selected, game.HintAxisSlot));
 
     void Direction()
     {
         int i=game.Selected;
         if(i<0 || game.Won)return;
-        GuideGeometry(i,out Vector3 screen,out Vector2 origin,out Vector2 direction);
         if(game.HintTarget.HasValue)
         {
-            float delta=game.HintTarget.Value-game.Puzzle.Offset(i);
+            int slot = game.HintAxisSlot;
+            GuideGeometry(i, slot, out Vector3 screen, out Vector2 origin, out Vector2 direction);
+            float delta=game.HintTarget.Value-game.Puzzle.Offset(i, slot);
             Vector2 end=direction*HintSign();
             Line(origin,end*42+origin,paper,9);
             Arrow(origin,end,42,solution,true);
-            if (!game.Puzzle.CanExit(i,delta>0?1:-1))
+            if (!game.Puzzle.CanExit(i, slot, delta>0?1:-1))
             {
-                Vector2 projected=game.Studio.AxisPixels(i);
+                Vector2 projected=game.Studio.AxisPixels(i, slot);
                 Vector2 target=new Vector2(screen.x+projected.x*delta,
                     Screen.height-screen.y-projected.y*delta)/scale;
                 if(target.x>=left && target.x<=right && target.y>=top+170 && target.y<bottom-120)
@@ -264,13 +304,19 @@ public sealed class TableHud : MonoBehaviour
             return;
         }
 
-        Box(new Rect(origin.x-7,origin.y-7,14,14),paper,7);
-        for(int sign=-1;sign<=1;sign+=2)
+        int axes = game.Puzzle.AxisCount(i);
+        GuideGeometry(i, 0, out _, out Vector2 baseOrigin, out _);
+        Box(new Rect(baseOrigin.x-7,baseOrigin.y-7,14,14),paper,7);
+        for (int slot = 0; slot < axes; slot++)
         {
-            Vector2 dir=direction*sign;
-            bool available=game.Puzzle.CanSlide(i,sign);
-            Line(origin+dir*10,origin+dir*49,paper,9);
-            Arrow(origin+dir*10,dir,39,available?guide:blocked,available);
+            GuideGeometry(i, slot, out _, out Vector2 origin, out Vector2 direction);
+            for(int sign=-1;sign<=1;sign+=2)
+            {
+                Vector2 dir=direction*sign;
+                bool available=game.Puzzle.CanSlide(i, slot, sign);
+                Line(origin+dir*10,origin+dir*49,paper,9);
+                Arrow(origin+dir*10,dir,39,available?guide:blocked,available);
+            }
         }
     }
 
@@ -343,7 +389,8 @@ public sealed class TableHud : MonoBehaviour
     public Vector2 GuideCenter()
     {
         Layout();
-        GuideGeometry(game.Selected,out _,out Vector2 origin,out Vector2 direction);
+        int slot = game.HintTarget.HasValue ? game.HintAxisSlot : 0;
+        GuideGeometry(game.Selected, slot, out _, out Vector2 origin, out Vector2 direction);
         Vector2 point=(origin+direction*(game.HintTarget.HasValue?HintSign()*32f:34f))*scale;
         return new Vector2(point.x/Screen.width,point.y/Screen.height);
     }
@@ -353,6 +400,11 @@ public sealed class TableHud : MonoBehaviour
     Rect PageArrow(bool forward) => new Rect(forward?right-66:left+14,top+414,52,38);
     Rect LangToggle() => new Rect(right-90,top+70,76,34);
     Rect CopyLogButton() => new Rect(right-148,top+70,50,34);
+    Rect DailyButton() => new Rect(left,top+476,(right-left-10)*.5f,48);
+    Rect ShowcaseButton() => new Rect(left+(right-left-10)*.5f+10,top+476,(right-left-10)*.5f,48);
+    Rect ShowcasePrev() => new Rect(left+12,bottom-70,44,44);
+    Rect ShowcaseNext() => new Rect(left+64,bottom-70,44,44);
+    Rect ShowcasePlay() => new Rect(right-92,bottom-70,80,44);
 
     void PageNavButton(Rect rect, string symbol, bool enabled)
     {
@@ -394,6 +446,19 @@ public sealed class TableHud : MonoBehaviour
         PageNavButton(PageArrow(false),"‹",menuPage>0);
         PageNavButton(PageArrow(true),"›",menuPage+1<totalPages);
         Text(new Rect(left+72,top+414,right-left-144,38),(menuPage+1)+" / "+totalPages,15,muted,true,TextAnchor.MiddleCenter);
+
+        // Quick bar below Level Picker: Offline Daily Lock + 360° Collection Showcase
+        Rect dailyRect=DailyButton();
+        bool dailyDone=game.DailyCompleted;
+        Box(dailyRect,dailyDone?StudioArt.Hex("228783"):ink,16);
+        string dailyLabel=GameLocale.T(dailyDone?"daily_done":"daily_lock")+" · #"+(game.DailyLevelIndex+1);
+        Text(dailyRect,dailyLabel,14,snow,true,TextAnchor.MiddleCenter);
+
+        Rect showRect=ShowcaseButton();
+        int doneCount=game.CompletedCount;
+        Box(showRect,paper,16);
+        string showLabel=GameLocale.T("showcase")+" · "+doneCount+"/"+game.Levels.Length;
+        Text(showRect,showLabel,14,doneCount>0?ink:muted,true,TextAnchor.MiddleCenter);
     }
 
     void Button(Rect rect,string text)
@@ -444,7 +509,19 @@ public sealed class TableHud : MonoBehaviour
         Text(new Rect(left-1,top+62,width,55),GameLocale.LevelTitle(game.Level),40,ink,true);
         Text(new Rect(left,top+118,width,26),GameLocale.LevelLesson(game.Level),15,muted);
         if(!game.LevelMenu){DrawOnboarding();DrawContact();Direction();}
-        if(game.Won)
+        if(game.ShowcaseMode)
+        {
+            float y=bottom-91;
+            Box(new Rect(left,y,width,91),ink,19);
+            PageNavButton(ShowcasePrev(),"‹",game.CompletedCount>1);
+            PageNavButton(ShowcaseNext(),"›",game.CompletedCount>1);
+            float midX=left+118, midW=Mathf.Max(40f,right-102-midX);
+            Text(new Rect(midX,y+12,midW,28),GameLocale.CollectionName(game.Level.collection),14,snow,true);
+            Text(new Rect(midX,y+44,midW,26),GameLocale.T("showcase_sub"),13,new Color(.82f,.88f,.85f));
+            Box(ShowcasePlay(),paper,20);
+            Text(ShowcasePlay(),GameLocale.T("play_lock"),15,ink,true,TextAnchor.MiddleCenter);
+        }
+        else if(game.Won)
         {
             Box(new Rect(left,bottom-150,width,150),ink,24);
             bool showReassemble = game.CanReassemble || game.Reassembling;
@@ -466,13 +543,17 @@ public sealed class TableHud : MonoBehaviour
         {
             float y=bottom-91;
             Box(new Rect(left,y,width,91),ink,19);
-            string heading=game.Selected<0?GameLocale.T("tap_piece"):GameLocale.F("selected_fmt",GameLocale.PieceName(game.Level.pieces[game.Selected].name));
+            bool dual = game.Selected >= 0 && game.Puzzle.AxisCount(game.Selected) > 1;
+            string heading=game.Selected<0?GameLocale.T("tap_piece"):
+                GameLocale.F(dual?"selected_dual_fmt":"selected_fmt",GameLocale.PieceName(game.Level.pieces[game.Selected].name));
             string detail=game.Selected<0?GameLocale.T("drag_prompt"):
+                dual?GameLocale.T("drag_dual"):
                 game.Studio.GuideAxis(game.Selected).Depth?GameLocale.T("drag_depth"):GameLocale.T("drag_piece");
             if(game.HintTarget.HasValue)
             {
-                float remaining=game.HintTarget.Value-game.Puzzle.Offset(game.Selected);
-                detail=GameLocale.HintDetail(game.Puzzle.CanExit(game.Selected,remaining>0?1:-1),remaining);
+                int hSlot = game.HintAxisSlot;
+                float remaining=game.HintTarget.Value-game.Puzzle.Offset(game.Selected, hSlot);
+                detail=GameLocale.HintDetail(game.Puzzle.CanExit(game.Selected, hSlot, remaining>0?1:-1),remaining);
             }
             else if(game.Notice.Length>0)detail=game.Notice;
 
@@ -490,7 +571,7 @@ public sealed class TableHud : MonoBehaviour
                 Text(hint,GameLocale.T("hint"),17,snow,true,TextAnchor.MiddleCenter);
             }
         }
-        Progress(n);
+        if(!game.ShowcaseMode)Progress(n);
         if(game.LevelMenu)LevelPicker();
         GUI.matrix=saved;
     }

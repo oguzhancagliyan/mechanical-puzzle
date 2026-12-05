@@ -27,7 +27,7 @@ def main():
     # 2. Verify every shipped level id, lesson, and piece color name has an EN mapping
     demo_dir = root / "Game/Assets/Resources/Demo"
     level_files = sorted(demo_dir.glob("*/Level.json"))
-    need(len(level_files) == 20, f"Expected 20 levels, found {len(level_files)}")
+    need(len(level_files) == 30, f"Expected 30 levels, found {len(level_files)}")
 
     piece_names = set()
     for path in level_files:
@@ -63,7 +63,7 @@ def main():
     need("ToggleLanguage()" in game_src and "GameLocale." in game_src, "InterlockGame.cs must wire GameLocale")
 
     # 5. Compile all C# scripts against Unity managed assemblies (runs on import of compile_overlay)
-    print(f"Localization OK: {len(pairs)} UI keys, 20 level titles, {len(piece_names)} piece colors, TR/EN toggle and compilation passed")
+    print(f"Localization OK: {len(pairs)} UI keys, {len(level_files)} level titles, {len(piece_names)} piece colors, TR/EN toggle and compilation passed")
 
 
 if __name__ == "__main__":

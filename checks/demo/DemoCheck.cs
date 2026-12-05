@@ -7,13 +7,24 @@ partial class DemoCheck
     static string Key(Motion motion)
     {
         var offsets = new string[motion.Count];
-        for (int i=0;i<motion.Count;i++) offsets[i]=motion.Removed(i)?"x":motion.Offset(i).ToString("R",CultureInfo.InvariantCulture);
+        for (int i=0;i<motion.Count;i++)
+            offsets[i]=motion.Removed(i)?"x":(motion.AxisCount(i)>1
+                ?motion.Offset(i,0).ToString("R",CultureInfo.InvariantCulture)+"|"+motion.Offset(i,1).ToString("R",CultureInfo.InvariantCulture)
+                :motion.Offset(i,0).ToString("R",CultureInfo.InvariantCulture));
         return string.Join(",",offsets);
     }
 
-    static void VerifyTravel(Motion state,int p,double target,int[][][] cells,int[][] axes)
+    static double PieceShift(Motion state, int p, int dim, int[][] axes, int[][] axes2)
     {
-        double start=state.Offset(p);
+        double s = axes[p][dim] * (double)state.Offset(p, 0);
+        if (axes2 != null && axes2[p] != null) s += axes2[p][dim] * (double)state.Offset(p, 1);
+        return s;
+    }
+
+    static void VerifyTravel(Motion state,int p,int slot,double target,int[][][] cells,int[][] axes,int[][] axes2)
+    {
+        double start=state.Offset(p,slot);
+        int[] moveAxis = slot == 0 ? axes[p] : axes2[p];
         for(int q=0;q<state.Count;q++)
         {
             if(p==q || state.Removed(q))continue;
@@ -22,8 +33,8 @@ partial class DemoCheck
                 double lo=0,hi=1;
                 for(int k=0;k<3 && lo<hi;k++)
                 {
-                    double gap=a[k]+axes[p][k]*start-b[k]-axes[q][k]*(double)state.Offset(q);
-                    double d=axes[p][k]*(target-start);
+                    double gap=a[k]+PieceShift(state,p,k,axes,axes2)-b[k]-PieceShift(state,q,k,axes,axes2);
+                    double d=moveAxis[k]*(target-start);
                     const double inside=.99999;
                     if(d==0) { if(Math.Abs(gap)>=inside) hi=lo; continue; }
                     double t0=(-inside-gap)/d,t1=(inside-gap)/d;
@@ -34,11 +45,11 @@ partial class DemoCheck
         }
     }
 
-    static Motion Step(Motion start,int i,float delta,out float reached)
+    static Motion Step(Motion start,int i,int slot,float delta,out float reached)
     {
         Motion next=start.Copy();
-        reached=next.Slide(i,delta,out bool auto);
-        if(auto && !next.FinishExit(i,delta>0?1:-1))throw new Exception("Invalid separation");
+        reached=next.Slide(i,slot,delta,out bool auto);
+        if(auto && !next.FinishExit(i,slot,delta>0?1:-1))throw new Exception("Invalid separation");
         return next;
     }
 
@@ -54,10 +65,10 @@ partial class DemoCheck
             throw new Exception("Co-linear fractional contact was lost");
     }
 
-    static void Run(string title,int[][][] cells,int[][] axes,string[] names,bool[] anchors=null)
+    static void Run(string title,int[][][] cells,int[][] axes,string[] names,bool[] anchors=null,int[][] axes2=null)
     {
         SameRailContact();
-        var start=new Motion(cells,axes,anchors);
+        var start=new Motion(cells,axes,anchors,axes2);
         var reduced=Peel(start);
         var all=new Dictionary<string,Motion>{{Key(reduced),reduced}};
         var pending=new Queue<string>();pending.Enqueue(Key(reduced));
@@ -71,9 +82,10 @@ partial class DemoCheck
             for(int i=0;i<state.Count;i++)
             {
                 if(state.Removed(i) || state.Fixed(i))continue;
-                foreach(float target in GraphTargets(state,i))
+                for(int slot=0;slot<state.AxisCount(i);slot++)
+                foreach(float target in GraphTargets(state,i,slot))
                 {
-                    var next=Step(state,i,target-state.Offset(i),out _);
+                    var next=Step(state,i,slot,target-state.Offset(i,slot),out _);
                     if(Key(next)==key)continue;
                     next=Peel(next);
                     string dest=Key(next);
@@ -97,7 +109,7 @@ partial class DemoCheck
         }
         if(finish.Count!=all.Count)throw new Exception(title+": "+(all.Count-finish.Count)+" irreversible states");
 
-        FollowHints(title,start,cells,axes,names,true,all.Count,shortest);
+        FollowHints(title,start,cells,axes,axes2,names,true,all.Count,shortest);
         var random=new Random(83);
         for(int sample=0;sample<20;sample++)
         {
@@ -106,13 +118,14 @@ partial class DemoCheck
             {
                 int selected=random.Next(current.Count);
                 if(current.Fixed(selected))continue;
+                int slot=random.Next(current.AxisCount(selected));
                 float delta=(float)(random.NextDouble()*3.7-1.85);
-                var next=Step(current,selected,delta,out float reached);
+                var next=Step(current,selected,slot,delta,out float reached);
                 if(!current.Removed(selected))
-                    VerifyTravel(current,selected,reached,cells,axes);
+                    VerifyTravel(current,selected,slot,reached,cells,axes,axes2);
                 current=next;
             }
-            FollowHints(title,current,cells,axes,names,false);
+            FollowHints(title,current,cells,axes,axes2,names,false);
         }
         Console.WriteLine(title+": 20 seeded fractional starts replayed");
         if(title=="return" || title=="master")
@@ -134,10 +147,10 @@ partial class DemoCheck
             {
                 if(state.Removed(i) || state.Fixed(i))continue;
                 int bit=1<<i;
-                int sign=(positive&bit)==0 && state.CanExit(i,-1)?-1:
-                    (negative&bit)==0 && state.CanExit(i,1)?1:0;
+                int sign=(positive&bit)==0 && state.CanExit(i,0,-1)?-1:
+                    (negative&bit)==0 && state.CanExit(i,0,1)?1:0;
                 if(sign==0)continue;
-                state=Step(state,i,sign*float.MaxValue,out _);
+                state=Step(state,i,0,sign*float.MaxValue,out _);
                 positive &= ~bit; negative &= ~bit;
                 i=-1;
             }
@@ -148,12 +161,12 @@ partial class DemoCheck
             {
                 if(state.Removed(i) || state.Fixed(i))continue;
                 int bit=1<<i;
-                foreach(float target in GraphTargets(state,i))
+                foreach(float target in GraphTargets(state,i,0))
                 {
-                    float delta=target-state.Offset(i);
+                    float delta=target-state.Offset(i,0);
                     if(delta==0f || (delta>0?(negative&bit)!=0:(positive&bit)!=0))continue;
-                    var next=Step(state,i,delta,out float reached);
-                    if(reached==state.Offset(i))continue;
+                    var next=Step(state,i,0,delta,out float reached);
+                    if(reached==state.Offset(i,0))continue;
                     pending.Enqueue((next,positive|(delta>0?bit:0),negative|(delta<0?bit:0)));
                 }
             }
@@ -167,40 +180,46 @@ partial class DemoCheck
         for(int i=0;i<copy.Count;i++)
         {
             if(copy.Removed(i) || copy.Fixed(i))continue;
-            int direction=copy.CanExit(i,-1)?-1:copy.CanExit(i,1)?1:0;
-            if(direction==0)continue;
-            copy=Step(copy,i,direction*float.MaxValue,out _);
-            if(!copy.Removed(i))throw new Exception("Clear rail did not detach");
-            i=-1;
+            bool peeled=false;
+            for(int slot=0;slot<copy.AxisCount(i);slot++)
+            {
+                int direction=copy.CanExit(i,slot,-1)?-1:copy.CanExit(i,slot,1)?1:0;
+                if(direction==0)continue;
+                copy=Step(copy,i,slot,direction*float.MaxValue,out _);
+                if(!copy.Removed(i))throw new Exception("Clear rail did not detach");
+                peeled=true;break;
+            }
+            if(peeled)i=-1;
         }
         return copy;
     }
 
-    static IEnumerable<float> GraphTargets(Motion state,int piece)
+    static IEnumerable<float> GraphTargets(Motion state,int piece,int slot)
     {
-        float lo=state.ExitTarget(piece,-1),hi=state.ExitTarget(piece,1);
+        float lo=state.ExitTarget(piece,slot,-1),hi=state.ExitTarget(piece,slot,1);
         yield return lo-1;yield return hi+1;
         for(int step=(int)Math.Ceiling(lo*4);step<=Math.Floor(hi*4);step++)
             yield return step*.25f;
     }
 
-    static void FollowHints(string title,Motion start,int[][][] cells,int[][] axes,string[] names,
+    static void FollowHints(string title,Motion start,int[][][] cells,int[][] axes,int[][] axes2,string[] names,
                             bool print,int stateCount=0,int shortest=0)
     {
         var m=start;
         var route=new List<string>();int partial=0,reverse=0;var directions=new int[m.Count];
         for(int count=0;count<65 && !m.Won;count++)
         {
-            if(!HintSolver.TryNext(m,out int i,out float target))throw new Exception(title+": no hint at "+Key(m));
-            float delta=target-m.Offset(i);
-            var next=Step(m,i,delta,out float reached);
-            VerifyTravel(m,i,reached,cells,axes);
+            if(!HintSolver.TryNext(m,out int i,out int slot,out float target))throw new Exception(title+": no hint at "+Key(m));
+            float delta=target-m.Offset(i,slot);
+            var next=Step(m,i,slot,delta,out float reached);
+            VerifyTravel(m,i,slot,reached,cells,axes,axes2);
             if(Key(m)==Key(next) || Math.Abs(reached-target)>.00001f)throw new Exception("Hint cannot be replayed");
             if(!next.Removed(i))partial++;
             int sign=delta>0?1:-1;
             if(directions[i]!=0 && directions[i]!=sign)reverse++;
             directions[i]=sign;
-            route.Add(names[i]+" "+delta.ToString("+0.###;-0.###",CultureInfo.InvariantCulture)+(next.Removed(i)?" çıkış":""));
+            string axTag = m.AxisCount(i)>1 ? (slot==0?"[1]":"[2]") : "";
+            route.Add(names[i]+axTag+" "+delta.ToString("+0.###;-0.###",CultureInfo.InvariantCulture)+(next.Removed(i)?" çıkış":""));
             m=next;
         }
         if(!m.Won)throw new Exception(title+": cyclic hint");

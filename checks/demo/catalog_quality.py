@@ -115,8 +115,8 @@ def main():
         levels.append(json.loads(path.read_text(encoding="utf-8")))
     levels.sort(key=lambda d: d["order"])
 
-    assert len(levels) == 20, f"Expected 20 levels, found {len(levels)}"
-    assert [d["order"] for d in levels] == list(range(1, 21)), "Orders must be contiguous 1..20"
+    assert len(levels) == 30, f"Expected 30 levels, found {len(levels)}"
+    assert [d["order"] for d in levels] == list(range(1, 31)), "Orders must be contiguous 1..30"
 
     unions = []
     max_fill = 0.0
@@ -142,7 +142,7 @@ def main():
             min_piece_cells = min(min_piece_cells, len(cells))
 
         assert is_6_connected(union), f"{lid}: assembled puzzle is disconnected"
-        if order >= 4:
+        if 4 <= order <= 20:
             assert len(axes_used) == 3, f"{lid}: expected all 3 axes used, got {axes_used}"
 
         xs = [c[0] for c in union]
@@ -167,7 +167,7 @@ def main():
             assert sim < 0.55, f"Near-clone pair {unions[i][1]} vs {unions[j][1]}: rot-Jaccard={sim:.3f}"
 
     print(
-        f"Catalog quality OK: 20 unique open-silhouette levels, "
+        f"Catalog quality OK: {len(levels)} unique open-silhouette levels, "
         f"piece cells {min_piece_cells}..{max_piece_cells}, "
         f"max fill {max_fill:.1%}, max rot-Jaccard {max_sim:.3f} ({worst_pair[0]} vs {worst_pair[1]})"
     )

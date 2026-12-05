@@ -14,8 +14,10 @@ public sealed class PuzzlePart
 {
     public string name, color;
     public bool anchor;
-    public PuzzleCell axis;
+    public PuzzleCell axis, axis2;
     public PuzzleCell[] cells;
+    public bool HasSecondAxis => axis2 != null && (axis2.x != 0 || axis2.y != 0 || axis2.z != 0);
+    public Vector3 AxisVector(int slot) => slot == 0 ? axis.Vector : (HasSecondAxis ? axis2.Vector : Vector3.zero);
 }
 
 [Serializable]
@@ -28,9 +30,10 @@ public sealed class TableData
     public Motion StartMotion()
     {
         var axes = Array.ConvertAll(pieces, p => p.axis.Array());
+        var axes2 = Array.ConvertAll(pieces, p => p.HasSecondAxis ? p.axis2.Array() : null);
         var cells = Array.ConvertAll(pieces, p => Array.ConvertAll(p.cells, c => c.Array()));
         var anchors = Array.ConvertAll(pieces, p => p.anchor);
-        return new Motion(cells, axes, anchors);
+        return new Motion(cells, axes, anchors, axes2);
     }
 }
 

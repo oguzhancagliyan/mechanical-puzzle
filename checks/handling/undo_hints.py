@@ -15,7 +15,7 @@ def need(cond, msg):
 
 game = (root / "Game/Assets/Scripts/InterlockGame.cs").read_text(encoding="utf-8")
 need("public bool HintsAvailable => true;" in game, "HintsAvailable must be enabled for all levels")
-for sym in ("public bool CanUndo", "public int UndoCount", "public void Undo()", "CommitPendingUndo()", "Puzzle.Copy()"):
+for sym in ("public bool CanUndo", "public int UndoCount", "public void Undo()", "CommitPendingUndo(", "Puzzle.Copy()"):
     need(sym in game, f"InterlockGame.cs missing {sym}")
 
 hud = (root / "Game/Assets/Scripts/TableHud.cs").read_text(encoding="utf-8")
@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for p in sorted((root / "Game/Assets/Resources/Demo").glob("*/Level.json")):
         levels_data.append(json.loads(p.read_text(encoding="utf-8")))
     levels_data.sort(key=lambda d: d["order"])
-    need(len(levels_data) == 20, f"Expected 20 levels, found {len(levels_data)}")
+    need(len(levels_data) == 30, f"Expected 30 levels, found {len(levels_data)}")
 
     payload = Path(tmp) / "levels.json"
     # Compact custom format parsed without external JSON library
@@ -49,7 +49,8 @@ with tempfile.TemporaryDirectory() as tmp:
             ax = f"{pc['axis']['x']},{pc['axis']['y']},{pc['axis']['z']}"
             cs = ";".join(f"{c['x']},{c['y']},{c['z']}" for c in pc["cells"])
             anc = "1" if pc.get("anchor") else "0"
-            parts.append(ax + "|" + cs + "|" + anc)
+            ax2 = f"{pc['axis2']['x']},{pc['axis2']['y']},{pc['axis2']['z']}" if pc.get("axis2") else ""
+            parts.append(ax + "|" + cs + "|" + anc + "|" + ax2)
         lines.append(lv["id"] + "::" + "#".join(parts))
     payload.write_text("\n".join(lines), encoding="utf-8")
 
@@ -70,6 +71,7 @@ class VerifyUndoHints {
             string id = top[0];
             var pStrs = top[1].Split('#');
             var axes = new int[pStrs.Length][];
+            var axes2 = new int[pStrs.Length][];
             var cells = new int[pStrs.Length][][];
             var anchors = new bool[pStrs.Length];
             for (int i = 0; i < pStrs.Length; i++) {
@@ -79,19 +81,20 @@ class VerifyUndoHints {
                 cells[i] = new int[cStrs.Length][];
                 for (int j = 0; j < cStrs.Length; j++) cells[i][j] = Vec(cStrs[j]);
                 anchors[i] = kv.Length > 2 && kv[2] == "1";
+                axes2[i] = kv.Length > 3 && kv[3].Length > 0 ? Vec(kv[3]) : null;
             }
-            var m = new Motion(cells, axes, anchors);
+            var m = new Motion(cells, axes, anchors, axes2);
             var stack = new Stack<Motion>();
-            // Verify HintSolver produces a valid move on every single level (1..20)
-            Need(HintSolver.TryNext(m, out int piece, out float target), id + ": HintSolver failed from start");
+            // Verify HintSolver produces a valid move on every single level (1..30)
+            Need(HintSolver.TryNext(m, out int piece, out int slot, out float target), id + ": HintSolver failed from start");
             stack.Push(m.Copy());
-            float before = m.Offset(piece);
-            m.Move(piece, target - before);
-            Need(m.Removed(piece) || Math.Abs(m.Offset(piece) - before) > 0.001f, id + ": Hint move did not advance");
+            float before = m.Offset(piece, slot);
+            m.Move(piece, slot, target - before);
+            Need(m.Removed(piece) || Math.Abs(m.Offset(piece, slot) - before) > 0.001f, id + ": Hint move did not advance");
             // Do a second move (partial or exit) if not won
-            if (!m.Won && HintSolver.TryNext(m, out int p2, out float t2)) {
+            if (!m.Won && HintSolver.TryNext(m, out int p2, out int s2, out float t2)) {
                 stack.Push(m.Copy());
-                m.Move(p2, t2 - m.Offset(p2));
+                m.Move(p2, s2, t2 - m.Offset(p2, s2));
             }
             // Unwind stack completely and verify exact restoration + HintSolver consistency
             while (stack.Count > 0) {
@@ -103,8 +106,8 @@ class VerifyUndoHints {
             }
             checkedLevels++;
         }
-        Need(checkedLevels == 20, "Expected 20 checked levels");
-        Console.WriteLine("20-level live hints and multi-step Undo snapshot restoration passed");
+        Need(checkedLevels == 30, "Expected 30 checked levels");
+        Console.WriteLine("30-level live hints and multi-step Undo snapshot restoration passed");
     }
 }
 """, encoding="utf-8")

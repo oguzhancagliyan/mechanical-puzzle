@@ -40,37 +40,46 @@ public static class GameLocale
 
     static readonly Dictionary<string, (string tr, string en)> Ui = new Dictionary<string, (string, string)>
     {
-        { "levels",         ("Bölümler",                          "Levels") },
-        { "close",          ("Kapat",                             "Close") },
-        { "reset_view",     ("Bakışı sıfırla",                    "Reset view") },
-        { "done",           ("Bitti",                             "Done") },
-        { "unlocked",       ("Kilit açıldı",                      "Unlocked") },
-        { "replay",         ("Yeniden oyna",                      "Play again") },
-        { "next_level",     ("Sonraki bölüm",                     "Next level") },
-        { "reassemble",     ("Birleştir",                         "Reassemble") },
-        { "reassembling",   ("Birleştiriliyor…",                  "Reassembling…") },
-        { "tap_piece",      ("Parçaya dokun",                     "Tap a piece") },
-        { "selected_fmt",   ("Seçili: {0}",                       "Selected: {0}") },
-        { "drag_prompt",    ("Seçince parçayı veya oku sürükle",  "Drag piece or arrow to slide") },
-        { "drag_depth",     ("Yukarı / aşağı sürükle",            "Drag up or down") },
-        { "drag_piece",     ("Parçayı veya oku sürükle",          "Drag the piece or arrow") },
-        { "hint",           ("İpucu",                             "Hint") },
-        { "freed_fmt",      ("{0} / {1} ayrıldı",                 "{0} / {1} freed") },
-        { "exit_fmt",       ("Çıkış · {0} birim",                 "Exit · {0} units") },
-        { "exit_one_fmt",   ("Çıkış · {0} birim",                 "Exit · {0} unit") },
-        { "hint_back_fmt",  ("İpucu · Geri {0} birim",            "Hint · Back {0}") },
-        { "hint_fwd_fmt",   ("İpucu · İleri {0} birim",           "Hint · Forward {0}") },
-        { "undone",         ("Geri alındı.",                      "Undone.") },
-        { "no_path",        ("Bir çözüm yolu bulunamadı.",        "No path found.") },
-        { "move_done",      ("Hamle tamamlandı.",                 "Move complete.") },
-        { "piece_freed",    ("{0} ayrıldı.",                      "{0} freed.") },
-        { "blocked",        ("Temas · Bir parça yolu tutuyor",    "Blocked · Piece in the way") },
-        { "fixed_notice",   ("Sabit gövde hareket etmez",         "Fixed frame does not move") },
-        { "onboard_orbit",  ("360° döndür",                       "Rotate 360°") },
-        { "coll_flow",      ("01 · Akış",                         "01 · Flow") },
-        { "coll_captive",   ("02 · Esaret",                       "02 · Captive") },
-        { "copy_log",       ("Veri",                              "Data") },
-        { "log_copied",     ("Test verisi kopyalandı.",           "Test data copied.") },
+        { "levels",            ("Bölümler",                          "Levels") },
+        { "close",             ("Kapat",                             "Close") },
+        { "reset_view",        ("Bakışı sıfırla",                    "Reset view") },
+        { "done",              ("Bitti",                             "Done") },
+        { "unlocked",          ("Kilit açıldı",                      "Unlocked") },
+        { "replay",            ("Yeniden oyna",                      "Play again") },
+        { "next_level",        ("Sonraki bölüm",                     "Next level") },
+        { "reassemble",        ("Birleştir",                         "Reassemble") },
+        { "reassembling",      ("Birleştiriliyor…",                  "Reassembling…") },
+        { "tap_piece",         ("Parçaya dokun",                     "Tap a piece") },
+        { "selected_fmt",      ("Seçili: {0}",                       "Selected: {0}") },
+        { "selected_dual_fmt", ("{0} · 2 eksen",                     "{0} · 2 axes") },
+        { "drag_prompt",       ("Seçince parçayı veya oku sürükle",  "Drag piece or arrow to slide") },
+        { "drag_depth",        ("Yukarı / aşağı sürükle",            "Drag up or down") },
+        { "drag_piece",        ("Parçayı veya oku sürükle",          "Drag the piece or arrow") },
+        { "drag_dual",         ("İki eksenden birine sürükle",       "Slide along either axis") },
+        { "hint",              ("İpucu",                             "Hint") },
+        { "freed_fmt",         ("{0} / {1} ayrıldı",                 "{0} / {1} freed") },
+        { "exit_fmt",          ("Çıkış · {0} birim",                 "Exit · {0} units") },
+        { "exit_one_fmt",      ("Çıkış · {0} birim",                 "Exit · {0} unit") },
+        { "hint_back_fmt",     ("İpucu · Geri {0} birim",            "Hint · Back {0}") },
+        { "hint_fwd_fmt",      ("İpucu · İleri {0} birim",           "Hint · Forward {0}") },
+        { "undone",            ("Geri alındı.",                      "Undone.") },
+        { "no_path",           ("Bir çözüm yolu bulunamadı.",        "No path found.") },
+        { "move_done",         ("Hamle tamamlandı.",                 "Move complete.") },
+        { "piece_freed",       ("{0} ayrıldı.",                      "{0} freed.") },
+        { "blocked",           ("Temas · Bir parça yolu tutuyor",    "Blocked · Piece in the way") },
+        { "fixed_notice",      ("Sabit gövde hareket etmez",         "Fixed frame does not move") },
+        { "onboard_orbit",     ("360° döndür",                       "Rotate 360°") },
+        { "coll_flow",         ("01 · Akış",                         "01 · Flow") },
+        { "coll_captive",      ("02 · Esaret",                       "02 · Captive") },
+        { "coll_mastery",      ("03 · Ustalık",                      "03 · Mastery") },
+        { "copy_log",          ("Veri",                              "Data") },
+        { "log_copied",        ("Test verisi kopyalandı.",           "Test data copied.") },
+        { "daily_lock",        ("Günün Kilidi",                      "Daily Lock") },
+        { "daily_done",        ("Günün Kilidi ✓",                    "Daily Lock ✓") },
+        { "showcase",          ("Vitrin",                            "Collection") },
+        { "showcase_sub",      ("360° incelemek için döndür",        "Drag to inspect 360°") },
+        { "showcase_empty",    ("Önce bir kilit çöz.",               "Solve a lock first.") },
+        { "play_lock",         ("Oyna",                              "Play") },
     };
 
     static readonly Dictionary<string, string> ColorEn = new Dictionary<string, string>
@@ -109,6 +118,17 @@ public static class GameLocale
         { "son-gecit",      "Sanctuary" },
         { "return",         "Counterlock" },
         { "master",         "Citadel" },
+        // Collection 03: Mastery (21-30)
+        { "kose",           "Corner" },
+        { "dirsek",         "Elbow" },
+        { "sapak",          "Detour" },
+        { "labirent",       "Maze" },
+        { "esinti",         "Breeze" },
+        { "donemec",        "Bend" },
+        { "ic-ice",         "Nested" },
+        { "zarafet",        "Elegance" },
+        { "dugum",          "Knot" },
+        { "basyapit",       "Masterpiece" },
     };
 
     static readonly Dictionary<string, string> LessonEn = new Dictionary<string, string>
@@ -117,6 +137,7 @@ public static class GameLocale
         { "hidden-key",  "Find which rail is free." },
         { "ince-gecit",  "Stone frame is fixed; free the colored pieces." },
         { "sisli-yol",   "Some pieces must park aside first." },
+        { "kose",        "Dual-axis pieces can slide in two directions." },
     };
 
     public static string T(string key)
@@ -149,6 +170,7 @@ public static class GameLocale
 
     public static string CollectionName(string collectionId)
     {
+        if (collectionId == "mastery") return T("coll_mastery");
         if (collectionId == "captive") return T("coll_captive");
         return T("coll_flow");
     }

@@ -18,13 +18,15 @@ def need(ok, msg):
 def main():
     demo = root / "Game/Assets/Resources/Demo"
     levels = sorted((json.loads(p.read_text(encoding="utf-8")) for p in demo.glob("*/Level.json")), key=lambda d: d["order"])
-    need(len(levels) == 20, f"Expected 20 levels, got {len(levels)}")
+    need(len(levels) == 30, f"Expected 30 levels, got {len(levels)}")
 
-    # 1. Verify Collection 01 (Flow 1..10, 0 anchors) and Collection 02 (Captive 11..20, with Fixed Anchors)
+    # 1. Verify Collection 01 (Flow 1..10, 0 anchors), Collection 02 (Captive 11..20), Collection 03 (Mastery 21..30)
     flow = [l for l in levels if l.get("collection") == "flow"]
     captive = [l for l in levels if l.get("collection") == "captive"]
+    mastery = [l for l in levels if l.get("collection") == "mastery"]
     need(len(flow) == 10 and [l["order"] for l in flow] == list(range(1, 11)), "Pack 1 'flow' must be orders 1..10")
     need(len(captive) == 10 and [l["order"] for l in captive] == list(range(11, 21)), "Pack 2 'captive' must be orders 11..20")
+    need(len(mastery) == 10 and [l["order"] for l in mastery] == list(range(21, 31)), "Pack 3 'mastery' must be orders 21..30")
     need(all(not any(p.get("anchor") for p in l["pieces"]) for l in flow), "Flow pack (1..10) must not contain fixed anchors")
     anchor_levels = [l for l in captive if any(p.get("anchor") for p in l["pieces"])]
     need(len(anchor_levels) >= 6, f"Expected >= 6 fixed-anchor levels in Captive pack, got {len(anchor_levels)}")

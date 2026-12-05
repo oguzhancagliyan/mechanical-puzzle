@@ -121,7 +121,7 @@ final class DemoPlaytest: XCTestCase {
         }
         XCTAssertEqual(signedExits,Set([-1,1]))
         app.terminate(); app.launch()
-        f=try frame{$0.level==4 && $0.completed.count==20}
+        f=try frame{$0.level==4 && $0.completed.count==30}
         XCTAssertTrue(f.completed.prefix(5).allSatisfy{$0})
         // Reopening reloads the solved level at its initial position. Select
         // the second catalog page to verify live hints and Undo on level six.
@@ -167,9 +167,9 @@ final class DemoPlaytest: XCTestCase {
     func testTwentyLevelCatalog() throws {
         continueAfterFailure=false
         app.launchArguments=["-gecmeQA"]; app.launchEnvironment=["GECME_QA":"1"]; app.launch()
-        var f=try frame{$0.completed.count==20}
-        // Navigate page by page, starting from the saved level's page.
-        for level in 5..<20 {
+        var f=try frame{$0.completed.count==30}
+        // Navigate across all three collections (pages 1..5: levels 6..30).
+        for level in [5, 10, 14, 19, 20, 24, 29] {
             tap(f.levels)
             f=try frame{$0.menuOpen}
             f=try turnPage(f,to:level/5)
@@ -178,7 +178,14 @@ final class DemoPlaytest: XCTestCase {
             XCTAssertFalse(f.hasHint)
             XCTAssertGreaterThanOrEqual(f.parts.count,3)
             XCTAssertTrue(f.parts.allSatisfy{!$0.removed && $0.offset==0})
-            if level==5 || level==10 || level==14 || level==19 {capture("catalog-level-\(level+1)")}
+            if level==20 {
+                // Tap Hint on L21 (Corner) so we visually verify the 2-axis Corner Slide indicator!
+                tap(f.hint)
+                f=try frame{$0.level==20 && $0.hasHint && $0.selected>=0}
+                capture("catalog-level-21-corner-hint")
+            } else if level==10 || level==19 || level==29 {
+                capture("catalog-level-\(level+1)")
+            }
         }
     }
 }

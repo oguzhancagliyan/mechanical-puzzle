@@ -128,6 +128,12 @@ public class StudioView : MonoBehaviour
         ApplyCamera();
     }
 
+    public void AutoRotate(float degrees)
+    {
+        orientation = (Quaternion.AngleAxis(degrees, Vector3.up) * orientation).normalized;
+        ApplyCamera();
+    }
+
     Vector3 Trackball(Vector2 point)
     {
         float size=Mathf.Max(1f,Mathf.Min(viewport.width,viewport.height)*.46f);
@@ -157,27 +163,27 @@ public class StudioView : MonoBehaviour
         return -1;
     }
 
-    public Vector2 AxisPixels(int i)
+    public Vector2 AxisPixels(int i, int axisSlot = 0)
     {
         if (lens == null || i < 0 || i >= pieces.Length || pieces[i] == null || parts == null || i >= parts.Length)
             return Vector2.zero;
         var p = pieces[i].position;
-        var a = parts[i].axis.Vector;
+        var a = parts[i].AxisVector(axisSlot);
         var a2 = lens.WorldToScreenPoint(p + a);
         var a1 = lens.WorldToScreenPoint(p);
         return new Vector2(a2.x - a1.x, a2.y - a1.y);
     }
 
-    public GuideMath.SlideAxis GuideAxis(int piece)
+    public GuideMath.SlideAxis GuideAxis(int piece, int axisSlot = 0)
     {
-        Vector2 projected=AxisPixels(piece);
-        float facing=Vector3.Dot(parts[piece].axis.Vector,lens.transform.forward);
+        Vector2 projected=AxisPixels(piece, axisSlot);
+        float facing=Vector3.Dot(parts[piece].AxisVector(axisSlot),lens.transform.forward);
         return GuideMath.Axis(projected.x,projected.y,facing,Mathf.Min(Screen.width,Screen.height));
     }
 
-    public Vector2 SlideAxisPixels(int piece)
+    public Vector2 SlideAxisPixels(int piece, int axisSlot = 0)
     {
-        var axis=GuideAxis(piece);
+        var axis=GuideAxis(piece, axisSlot);
         return new Vector2(axis.X,axis.Y);
     }
 

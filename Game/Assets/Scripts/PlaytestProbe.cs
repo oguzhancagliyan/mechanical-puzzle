@@ -58,10 +58,11 @@ public sealed class PlaytestProbe : MonoBehaviour
             frame.emptyPoints=emptyPoints.ToArray();
             if(frame.emptyPoints.Length>0)frame.empty=frame.emptyPoints[0];
             for(int i=0;i<pieceCount;i++){
-                var t=new Target {offset=game.Puzzle.Offset(i),removed=game.Puzzle.Removed(i)};
+                int slot = (game.HintTarget.HasValue && i == game.Selected) ? game.HintAxisSlot : 0;
+                var t=new Target {offset=game.Puzzle.Offset(i, slot),removed=game.Puzzle.Removed(i)};
                 frame.parts[i]=t;
                 if(t.removed)continue;
-                Vector2 axis=game.Studio.SlideAxisPixels(i);
+                Vector2 axis=game.Studio.SlideAxisPixels(i, slot);
                 t.dx=axis.x/Screen.width;t.dy=-axis.y/Screen.height;
                 var g=game.Studio.Piece(i);
                 float best=-1000;
