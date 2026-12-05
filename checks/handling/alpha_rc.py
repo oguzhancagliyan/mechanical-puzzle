@@ -28,9 +28,9 @@ def main():
     need("added_collection" in hud and "added_collection" in locale, "Win card must show localized first-clear collection badge")
     need("if (firstClear)" in hud, "Repeat clears must NOT show false collection acquisition")
 
-    # 2. L11, L14, L21 non-blocking ghost cues & tutorial completion tracking
-    for stage in ("return 11;", "return 14;", "return 21;"):
-        need(stage in game, f"InterlockGame.cs missing OnboardingStage {stage}")
+    # 2. Mechanic-first-encounter ghost cues (works on L11/L14/L21 AND if player jumps/resumes straight to L18/L20/Daily Lock!)
+    for sym in ("LevelHasAnchor", "LevelHasDualAxis", "ActiveMechanicLesson", "return 11;", "return 14;", "return 21;"):
+        need(sym in game, f"InterlockGame.cs missing {sym}")
     for tut in ("orbit_basics", "fixed_anchor", "captive_key", "corner_slide"):
         need(f'"{tut}"' in game, f"InterlockGame.cs missing tutorial_complete hook for {tut}")
     for cue in ("stage == 11", "stage == 14", "stage == 21", "onboard_anchor", "onboard_captive", "onboard_corner"):

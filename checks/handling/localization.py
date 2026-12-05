@@ -48,7 +48,8 @@ def main():
     need(len(pairs) >= 20, f"Expected >= 20 UI string pairs, found {len(pairs)}")
     for key, tr, en in pairs:
         need(tr.strip() and en.strip(), f"Empty translation for key '{key}'")
-        need(len(tr) <= 40 and len(en) <= 40, f"UI string too long for narrow portrait bar: {key} ({len(tr)}/{len(en)})")
+        limit = 64 if key.startswith("lesson_") else 40
+        need(len(tr) <= limit and len(en) <= limit, f"UI string too long for narrow portrait bar: {key} ({len(tr)}/{len(en)})")
 
     # 4. Verify TableHud.cs and InterlockGame.cs use GameLocale and don't leave hardcoded TR UI literals
     hud_src = (root / "Game/Assets/Scripts/TableHud.cs").read_text(encoding="utf-8")

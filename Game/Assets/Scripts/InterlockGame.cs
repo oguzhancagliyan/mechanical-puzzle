@@ -64,6 +64,43 @@ public sealed class InterlockGame : MonoBehaviour
     public bool CanReassemble => Won && solveSteps.Count > 0 && !Reassembling;
     public bool IsDragging => held;
     public bool IsExitAnimating => exitAnim;
+    public bool LevelHasAnchor
+    {
+        get
+        {
+            if (Level == null || Level.pieces == null) return false;
+            for (int i = 0; i < Level.pieces.Length; i++) if (Level.pieces[i].anchor) return true;
+            return false;
+        }
+    }
+
+    public bool LevelHasDualAxis
+    {
+        get
+        {
+            if (Level == null || Level.pieces == null) return false;
+            for (int i = 0; i < Level.pieces.Length; i++) if (Level.pieces[i].HasSecondAxis) return true;
+            return false;
+        }
+    }
+
+    static bool TutorialDone(string id) => PlayerPrefs.GetInt("gecme.tut." + id, 0) == 1;
+
+    public string ActiveMechanicLesson
+    {
+        get
+        {
+            string explicitLesson = GameLocale.LevelLesson(Level);
+            if (!string.IsNullOrEmpty(explicitLesson)) return explicitLesson;
+            if (Level == null || Won) return "";
+            if (LevelHasDualAxis && !TutorialDone("corner_slide")) return GameLocale.T("lesson_corner");
+            if (LevelHasAnchor && !TutorialDone("fixed_anchor")) return GameLocale.T("lesson_anchor");
+            if ((Level.id == "sisli-yol" || Level.id == "cift-surgu" || Level.id == "dolambac") && !TutorialDone("captive_key"))
+                return GameLocale.T("lesson_captive");
+            return "";
+        }
+    }
+
     public int OnboardingStage
     {
         get
@@ -72,12 +109,13 @@ public sealed class InterlockGame : MonoBehaviour
                 return 0;
             if (Level.id == "first-touch" && Freed == 0 && Selected < 0)
                 return HasOrbited ? 2 : 1;
-            if (Level.id == "ince-gecit" && Freed == 0 && Selected < 0 && !Completed(LevelIndex))
-                return 11;
-            if (Level.id == "sisli-yol" && Freed == 0 && UndoCount == 0 && Selected < 0 && !Completed(LevelIndex))
-                return 14;
-            if (Level.id == "kose" && Freed == 0 && UndoCount == 0 && Selected < 0 && !Completed(LevelIndex))
+            // Show mechanic ghost cue on the FIRST encounter with each mechanic on ANY level (including jumped/resumed/daily levels!)
+            if (LevelHasDualAxis && Freed == 0 && UndoCount == 0 && Selected < 0 && !TutorialDone("corner_slide"))
                 return 21;
+            if (LevelHasAnchor && Freed == 0 && Selected < 0 && !TutorialDone("fixed_anchor"))
+                return 11;
+            if ((Level.id == "sisli-yol" || Level.id == "cift-surgu" || Level.id == "dolambac") && Freed == 0 && UndoCount == 0 && Selected < 0 && !TutorialDone("captive_key"))
+                return 14;
             return 0;
         }
     }
@@ -232,9 +270,9 @@ public sealed class InterlockGame : MonoBehaviour
             PlayerPrefs.SetInt("gecme.daily." + DailyDateKey, 1);
         PlayerPrefs.Save();
         if (Level.id == "first-touch") Analytics?.TrackTutorialComplete("orbit_basics");
-        else if (Level.id == "ince-gecit") Analytics?.TrackTutorialComplete("fixed_anchor");
-        else if (Level.id == "sisli-yol") Analytics?.TrackTutorialComplete("captive_key");
-        else if (Level.id == "kose") Analytics?.TrackTutorialComplete("corner_slide");
+        if (LevelHasAnchor) Analytics?.TrackTutorialComplete("fixed_anchor");
+        if (Level.id == "sisli-yol" || Level.id == "cift-surgu" || Level.id == "dolambac") Analytics?.TrackTutorialComplete("captive_key");
+        if (LevelHasDualAxis) Analytics?.TrackTutorialComplete("corner_slide");
         if (Cinematic == null || !Cinematic.Active) Analytics?.TrackComplete();
         Feedback.Clear();
         Feedback.PlayWin();

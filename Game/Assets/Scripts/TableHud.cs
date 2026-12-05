@@ -567,7 +567,7 @@ public sealed class TableHud : MonoBehaviour
         Button(viewButton,GameLocale.T("reset_view"));
         Box(new Rect(left,top+54,width,1),new Color(.12f,.21f,.2f,.19f));
         Text(new Rect(left-1,top+62,width,55),GameLocale.LevelTitle(game.Level),40,ink,true);
-        Text(new Rect(left,top+118,width,26),GameLocale.LevelLesson(game.Level),15,muted);
+        Text(new Rect(left,top+118,width,26),game.ActiveMechanicLesson,15,muted);
         if(!game.LevelMenu){DrawOnboarding();DrawContact();Direction();}
         if(game.ShowcaseMode)
         {
