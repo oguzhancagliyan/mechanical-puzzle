@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#F1EDE5">
+  <title>Geçme</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #F1EDE5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior: none;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #stage {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #F1EDE5;
+    }
+    #unity-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #F1EDE5;
+      touch-action: none;
+      outline: none;
+    }
+    @media (hover: hover) and (pointer: fine) and (min-width: 640px) {
+      #stage { background: #E7E2D7; }
+      #unity-canvas {
+        width: min(430px, 92vw);
+        height: min(860px, 94dvh);
+        border-radius: 28px;
+        box-shadow: 0 24px 64px rgba(34, 63, 61, 0.14);
+      }
+    }
+    #loader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: #F1EDE5;
+      color: #223F3D;
+      z-index: 10;
+      transition: opacity 0.28s ease;
+    }
+    #loader.hidden { opacity: 0; pointer-events: none; }
+    .brand {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      font-size: 13px;
+      color: #5A6F6B;
+      margin-top: -10px;
+    }
+    .bar-bg {
+      width: 180px;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(34, 63, 61, 0.14);
+      overflow: hidden;
+    }
+    .bar-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: 99px;
+      background: #223F3D;
+      transition: width 0.12s ease;
+    }
+    #err {
+      display: none;
+      max-width: 300px;
+      text-align: center;
+      font-size: 13px;
+      color: #9E3B2B;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(158, 59, 43, 0.08);
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+  </div>
+  <div id="loader">
+    <div class="brand">Geçme</div>
+    <div class="sub">Yükleniyor…</div>
+    <div class="bar-bg"><div id="bar" class="bar-fill"></div></div>
+    <div id="err"></div>
+  </div>
+  <script src="Build/AlphaWeb.loader.js"></script>
+  <script>
+    (function () {
+      var canvas = document.getElementById("unity-canvas");
+      var loader = document.getElementById("loader");
+      var bar = document.getElementById("bar");
+      var err = document.getElementById("err");
+
+      // Prevent Safari bounce & gesture zoom interfering with 3D puzzle drags
+      document.addEventListener("touchmove", function (e) {
+        if (e.target === canvas) e.preventDefault();
+      }, { passive: false });
+      document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+
+      var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+      var config = {
+        dataUrl: "Build/AlphaWeb.data.unityweb",
+        frameworkUrl: "Build/AlphaWeb.framework.js.unityweb",
+        codeUrl: "Build/AlphaWeb.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "Gecme Studio",
+        productName: "Geçme",
+        productVersion: "0.1.0",
+        autoSyncPersistentDataPath: true,
+        devicePixelRatio: isMobile ? Math.min(window.devicePixelRatio || 2, 2) : (window.devicePixelRatio || 1),
+        showBanner: function (msg, type) {
+          if (type === "error") {
+            err.textContent = msg;
+            err.style.display = "block";
+          }
+        }
+      };
+
+      createUnityInstance(canvas, config, function (progress) {
+        bar.style.width = Math.round(progress * 100) + "%";
+      }).then(function () {
+        bar.style.width = "100%";
+        loader.classList.add("hidden");
+        setTimeout(function () { loader.style.display = "none"; }, 320);
+      }).catch(function (message) {
+        err.textContent = "Yükleme hatası: " + message;
+        err.style.display = "block";
+      });
+    })();
+  </script>
+</body>
+</html>
