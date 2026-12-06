@@ -1,0 +1,34 @@
+{
+  "artifacts": [
+    {
+      "id": "watchmakers-lock",
+      "numeral": "I",
+      "theme": "mechanism",
+      "titleTr": "Saatçi Kilidi",
+      "titleEn": "Watchmaker's Lock",
+      "subTr": "Pirinç & Çelik Mekanizma",
+      "subEn": "Brass & Steel Mechanism",
+      "optimalMoves": 10
+    },
+    {
+      "id": "walnut-secret-box",
+      "numeral": "II",
+      "theme": "secretbox",
+      "titleTr": "Ceviz Sandık",
+      "titleEn": "Walnut Secret Box",
+      "subTr": "Gizli Kanallı Ahşap Kutu",
+      "subEn": "Concealed Joinery Box",
+      "optimalMoves": 10
+    },
+    {
+      "id": "travertine-seal",
+      "numeral": "III",
+      "theme": "ancientseal",
+      "titleTr": "Traverten Mühür",
+      "titleEn": "Travertine Seal",
+      "subTr": "Taş & Seramik Mimari Mühür",
+      "subEn": "Stone & Ceramic Seal",
+      "optimalMoves": 7
+    }
+  ]
+}
