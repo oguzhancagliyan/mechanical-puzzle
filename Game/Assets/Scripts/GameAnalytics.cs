@@ -10,40 +10,88 @@ public interface IAnalyticsSink
     void Emit(string eventName, string jsonLine);
 }
 
+public interface IAnalyticsClock
+{
+    DateTime Today { get; }
+    DateTime UtcNow { get; }
+    float RealtimeSeconds { get; }
+}
+
+sealed class UnityAnalyticsClock : IAnalyticsClock
+{
+    public DateTime Today => DateTime.Today;
+    public DateTime UtcNow => DateTime.UtcNow;
+    public float RealtimeSeconds => Time.unscaledTime;
+}
+
 public sealed class GameAnalytics
 {
+    const string PlayerIdPref = "gecme.alpha.player_id";
     const string FirstDayPref = "gecme.alpha.first_day";
     const string LastDayPref = "gecme.alpha.last_day";
     const string ActiveDaysPref = "gecme.alpha.active_days";
 
     readonly List<string> buffer = new List<string>(32);
     readonly HashSet<string> leftLevels = new HashSet<string>();
-    readonly string logPath;
-    readonly string sessionId;
-    readonly string buildVersion;
     readonly List<IAnalyticsSink> sinks = new List<IAnalyticsSink>();
+    readonly IAnalyticsClock clock;
+    readonly IKeyValueStore store;
+    readonly Func<string> languageProvider;
+    readonly string logPath;
+    readonly string playerId;
+    readonly string buildVersion;
 
-    float sessionStartTime;
+    string sessionId;
+    bool sessionOpen;
+    int eventSeq;
+    int attemptSeq;
+    float sessionSegmentStart;
+    float sessionActiveSeconds;
     int sessionCompleted;
-    string levelId;
+
+    string levelId = "";
     int levelOrder;
+    string levelMode = "normal";
+    string attemptId = "";
     int attempt;
-    float levelStartTime;
+    float levelSegmentStart;
+    float levelActiveSeconds;
     bool firstMoveRecorded;
     int contacts, undos, hints, moves;
     bool active;
 
     public int EventCount { get; private set; }
     public string LogPath => logPath;
+    public string PlayerId => playerId;
+    public string SessionId => sessionId;
+    public string AttemptId => attemptId;
     public string BuildVersion => buildVersion;
+    public bool SessionOpen => sessionOpen;
     public bool ReturningNextDay { get; private set; }
+    public bool ReturningAnyDay { get; private set; }
+    public int DaysSinceFirst { get; private set; }
     public int ActiveDays { get; private set; }
 
     public GameAnalytics(string directoryOverride = null)
+        : this(directoryOverride, null, null, null, null) { }
+
+    public GameAnalytics(string directoryOverride, IAnalyticsClock clockOverride, IKeyValueStore storeOverride, string buildOverride = null, Func<string> languageOverride = null)
     {
-        sessionId = Guid.NewGuid().ToString("N").Substring(0, 12);
-        buildVersion = string.IsNullOrEmpty(Application.version) ? "0.1.0" : Application.version;
-        sessionStartTime = Time.unscaledTime;
+        clock = clockOverride ?? new UnityAnalyticsClock();
+        store = storeOverride ?? new UnityPrefsStore();
+        languageProvider = languageOverride ?? (() => GameLocale.Code);
+        buildVersion = !string.IsNullOrEmpty(buildOverride)
+            ? buildOverride
+            : (string.IsNullOrEmpty(Application.version) ? "0.1.0" : Application.version);
+
+        playerId = store.GetString(PlayerIdPref, "");
+        if (string.IsNullOrEmpty(playerId))
+        {
+            playerId = Guid.NewGuid().ToString("N").Substring(0, 16);
+            store.SetString(PlayerIdPref, playerId);
+            store.Save();
+        }
+
         string dir = string.IsNullOrEmpty(directoryOverride)
             ? Path.Combine(Application.persistentDataPath, "Analytics")
             : directoryOverride;
@@ -56,38 +104,61 @@ public sealed class GameAnalytics
         {
             logPath = null;
         }
-        RecordSessionStart();
+        BeginSession("launch");
     }
 
-    void RecordSessionStart()
+    void BeginSession(string reason)
     {
-        DateTime today = DateTime.Today;
+        sessionId = Guid.NewGuid().ToString("N").Substring(0, 12);
+        eventSeq = 0;
+        sessionOpen = true;
+        sessionSegmentStart = clock.RealtimeSeconds;
+        sessionActiveSeconds = 0f;
+        sessionCompleted = 0;
+
+        DateTime today = clock.Today;
         string todayStr = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        string firstStr = PlayerPrefs.GetString(FirstDayPref, "");
-        string lastStr = PlayerPrefs.GetString(LastDayPref, "");
-        int activeDays = PlayerPrefs.GetInt(ActiveDaysPref, 0);
+        string firstStr = store.GetString(FirstDayPref, "");
+        string lastStr = store.GetString(LastDayPref, "");
+        int activeDays = store.GetInt(ActiveDaysPref, 0);
 
         if (string.IsNullOrEmpty(firstStr))
         {
             firstStr = todayStr;
-            PlayerPrefs.SetString(FirstDayPref, firstStr);
+            store.SetString(FirstDayPref, firstStr);
         }
         int daysSinceFirst = 0;
         if (DateTime.TryParseExact(firstStr, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime firstDate))
             daysSinceFirst = Math.Max(0, (today - firstDate).Days);
 
-        bool returningDay = !string.IsNullOrEmpty(lastStr) && lastStr != todayStr;
+        bool returningAnyDay = !string.IsNullOrEmpty(lastStr) && lastStr != todayStr;
+        bool isD1Return = daysSinceFirst == 1;
         if (lastStr != todayStr)
         {
             activeDays++;
-            PlayerPrefs.SetString(LastDayPref, todayStr);
-            PlayerPrefs.SetInt(ActiveDaysPref, activeDays);
-            PlayerPrefs.Save();
+            store.SetString(LastDayPref, todayStr);
+            store.SetInt(ActiveDaysPref, activeDays);
+            store.Save();
         }
-        ReturningNextDay = returningDay;
+        DaysSinceFirst = daysSinceFirst;
+        ReturningNextDay = isD1Return;
+        ReturningAnyDay = returningAnyDay;
         ActiveDays = Math.Max(1, activeDays);
         Record("session_start",
-            $"\"days_since_first\":{daysSinceFirst},\"active_days\":{ActiveDays},\"returning_next_day\":{(ReturningNextDay ? "true" : "false")}");
+            $"\"reason\":\"{Escape(reason)}\",\"days_since_first\":{daysSinceFirst},\"active_days\":{ActiveDays},\"is_d1_return\":{(isD1Return ? "true" : "false")},\"is_returning_day\":{(returningAnyDay ? "true" : "false")},\"returning_next_day\":{(isD1Return ? "true" : "false")}");
+    }
+
+    float CurrentSessionActiveSeconds()
+    {
+        if (!sessionOpen) return sessionActiveSeconds;
+        return sessionActiveSeconds + Math.Max(0f, clock.RealtimeSeconds - sessionSegmentStart);
+    }
+
+    float CurrentLevelActiveSeconds()
+    {
+        if (!active) return levelActiveSeconds;
+        if (!sessionOpen) return levelActiveSeconds;
+        return levelActiveSeconds + Math.Max(0f, clock.RealtimeSeconds - levelSegmentStart);
     }
 
     public void AddSink(IAnalyticsSink sink)
@@ -95,33 +166,39 @@ public sealed class GameAnalytics
         if (sink != null && !sinks.Contains(sink)) sinks.Add(sink);
     }
 
-    public void TrackLevelStart(string id, int order)
+    public void TrackLevelStart(string id, int order, string mode = "normal", bool restored = false)
     {
-        if (active && !string.IsNullOrEmpty(levelId) && levelId != id)
+        if (!sessionOpen) BeginSession("auto");
+        if (active && !string.IsNullOrEmpty(levelId) && (levelId != id || levelMode != mode))
             TrackLevelLeave("switch");
 
-        bool resumed = leftLevels.Remove(id);
-        if (id == levelId) attempt++;
-        else { levelId = id; levelOrder = order; attempt = 1; }
-        levelStartTime = Time.unscaledTime;
+        string key = mode + ":" + id;
+        bool resumed = restored || leftLevels.Remove(key);
+        if (id == levelId && mode == levelMode) attempt++;
+        else { levelId = id; levelOrder = order; levelMode = string.IsNullOrEmpty(mode) ? "normal" : mode; attempt = 1; }
+        attemptSeq++;
+        attemptId = sessionId + "-a" + attemptSeq.ToString(CultureInfo.InvariantCulture);
+        levelSegmentStart = clock.RealtimeSeconds;
+        levelActiveSeconds = 0f;
         firstMoveRecorded = false;
         contacts = 0;
         undos = 0;
         hints = 0;
         moves = 0;
         active = true;
-        Record("level_start", $"\"attempt\":{attempt},\"resumed\":{(resumed ? "true" : "false")}");
-        if (resumed) Record("level_resume", "\"reason\":\"reenter\"");
+        Record("level_start",
+            $"\"mode\":\"{Escape(levelMode)}\",\"attempt\":{attempt},\"resumed\":{(resumed ? "true" : "false")}");
+        if (resumed) Record("level_resume", $"\"mode\":\"{Escape(levelMode)}\",\"reason\":\"{(restored ? "restore" : "reenter")}\"");
     }
 
     public void TrackLevelLeave(string reason, int freed = -1)
     {
-        if (!active || string.IsNullOrEmpty(levelId)) return;
-        float elapsed = Mathf.Max(0f, Time.unscaledTime - levelStartTime);
-        leftLevels.Add(levelId);
+        if (!active || string.IsNullOrEmpty(levelId) || !sessionOpen) return;
+        float elapsed = CurrentLevelActiveSeconds();
+        leftLevels.Add(levelMode + ":" + levelId);
         int freedVal = freed >= 0 ? freed : 0;
         Record("level_leave",
-            $"\"reason\":\"{Escape(reason)}\",\"elapsed\":{F(elapsed)},\"freed\":{freedVal},\"moves\":{moves},\"contact_count\":{contacts},\"undos\":{undos},\"hints\":{hints}");
+            $"\"mode\":\"{Escape(levelMode)}\",\"reason\":\"{Escape(reason)}\",\"elapsed\":{F(elapsed)},\"freed\":{freedVal},\"moves\":{moves},\"contact_count\":{contacts},\"undos\":{undos},\"hints\":{hints}");
         if (reason == "switch") active = false;
         Flush();
     }
@@ -129,77 +206,122 @@ public sealed class GameAnalytics
     public void TrackLevelResume(string reason)
     {
         if (!active || string.IsNullOrEmpty(levelId)) return;
-        Record("level_resume", $"\"reason\":\"{Escape(reason)}\"");
+        if (!sessionOpen) BeginSession("foreground");
+        levelSegmentStart = clock.RealtimeSeconds;
+        Record("level_resume", $"\"mode\":\"{Escape(levelMode)}\",\"reason\":\"{Escape(reason)}\"");
     }
 
     public void TrackTutorialComplete(string tutorialId)
     {
         if (string.IsNullOrEmpty(tutorialId)) return;
         string pref = "gecme.tut." + tutorialId;
-        if (PlayerPrefs.GetInt(pref, 0) == 1) return;
-        PlayerPrefs.SetInt(pref, 1);
-        PlayerPrefs.Save();
-        float elapsed = Mathf.Max(0f, Time.unscaledTime - levelStartTime);
-        Record("tutorial_complete", $"\"tutorial\":\"{Escape(tutorialId)}\",\"seconds\":{F(elapsed)}");
+        if (store.GetInt(pref, 0) == 1) return;
+        store.SetInt(pref, 1);
+        store.Save();
+        if (!sessionOpen) return;
+        float elapsed = CurrentLevelActiveSeconds();
+        Record("tutorial_complete", $"\"mode\":\"{Escape(levelMode)}\",\"tutorial\":\"{Escape(tutorialId)}\",\"seconds\":{F(elapsed)}");
     }
 
     public void TrackMove(bool exited)
     {
-        if (!active) return;
+        if (!active || !sessionOpen) return;
         moves++;
         if (!firstMoveRecorded)
         {
             firstMoveRecorded = true;
-            float elapsed = Mathf.Max(0f, Time.unscaledTime - levelStartTime);
-            Record("first_move_time", $"\"seconds\":{F(elapsed)},\"exited\":{(exited ? "true" : "false")}");
+            float elapsed = CurrentLevelActiveSeconds();
+            Record("first_move_time", $"\"mode\":\"{Escape(levelMode)}\",\"seconds\":{F(elapsed)},\"exited\":{(exited ? "true" : "false")}");
         }
     }
 
     public void TrackContact()
     {
-        if (!active) return;
+        if (!active || !sessionOpen) return;
         contacts++;
     }
 
     public void TrackUndo(int remainingStack)
     {
-        if (!active) return;
+        if (!active || !sessionOpen) return;
         undos++;
-        Record("undo_used", $"\"stack\":{remainingStack}");
+        Record("undo_used", $"\"mode\":\"{Escape(levelMode)}\",\"stack\":{remainingStack}");
     }
 
     public void TrackHint(int freed)
     {
-        if (!active) return;
+        if (!active || !sessionOpen) return;
         hints++;
-        Record("hint_used", $"\"freed\":{freed}");
+        Record("hint_used", $"\"mode\":\"{Escape(levelMode)}\",\"freed\":{freed}");
     }
 
     public void TrackRestart(int freed)
     {
-        if (!active) return;
-        float elapsed = Mathf.Max(0f, Time.unscaledTime - levelStartTime);
+        if (!active || !sessionOpen) return;
+        float elapsed = CurrentLevelActiveSeconds();
         Record("level_restart",
-            $"\"elapsed\":{F(elapsed)},\"freed\":{freed},\"moves\":{moves},\"contact_count\":{contacts},\"undos\":{undos},\"hints\":{hints}");
+            $"\"mode\":\"{Escape(levelMode)}\",\"elapsed\":{F(elapsed)},\"freed\":{freed},\"moves\":{moves},\"contact_count\":{contacts},\"undos\":{undos},\"hints\":{hints}");
+        active = false;
         Flush();
     }
 
     public void TrackComplete()
     {
-        if (!active) return;
-        float elapsed = Mathf.Max(0f, Time.unscaledTime - levelStartTime);
+        if (!active || !sessionOpen) return;
+        float elapsed = CurrentLevelActiveSeconds();
         sessionCompleted++;
-        leftLevels.Remove(levelId);
+        leftLevels.Remove(levelMode + ":" + levelId);
         Record("level_complete",
-            $"\"elapsed\":{F(elapsed)},\"moves\":{moves},\"contact_count\":{contacts},\"undos\":{undos},\"hints\":{hints}");
+            $"\"mode\":\"{Escape(levelMode)}\",\"elapsed\":{F(elapsed)},\"moves\":{moves},\"contact_count\":{contacts},\"undos\":{undos},\"hints\":{hints}");
         active = false;
         Flush();
     }
 
-    public void TrackSessionEnd()
+    public void Pause(int freed, bool includeLevelLeave)
     {
-        float duration = Mathf.Max(0f, Time.unscaledTime - sessionStartTime);
-        Record("session_end", $"\"duration\":{F(duration)},\"levels_completed\":{sessionCompleted}");
+        if (!sessionOpen) return;
+        sessionActiveSeconds = CurrentSessionActiveSeconds();
+        if (active)
+        {
+            levelActiveSeconds = CurrentLevelActiveSeconds();
+            if (includeLevelLeave)
+                TrackLevelLeave("background", freed);
+        }
+        EndSessionInternal("background");
+    }
+
+    public void Resume(bool resumeActiveLevel)
+    {
+        if (sessionOpen) return;
+        BeginSession("foreground");
+        if (resumeActiveLevel && active && !string.IsNullOrEmpty(levelId))
+        {
+            levelSegmentStart = clock.RealtimeSeconds;
+            Record("level_resume", $"\"mode\":\"{Escape(levelMode)}\",\"reason\":\"foreground\"");
+        }
+    }
+
+    public void Quit(int freed, bool includeLevelLeave)
+    {
+        if (!sessionOpen) return;
+        sessionActiveSeconds = CurrentSessionActiveSeconds();
+        if (active)
+        {
+            levelActiveSeconds = CurrentLevelActiveSeconds();
+            if (includeLevelLeave)
+                TrackLevelLeave("quit", freed);
+        }
+        EndSessionInternal("quit");
+    }
+
+    public void TrackSessionEnd() => EndSessionInternal("end");
+
+    void EndSessionInternal(string reason)
+    {
+        if (!sessionOpen) return;
+        float duration = CurrentSessionActiveSeconds();
+        Record("session_end", $"\"reason\":\"{Escape(reason)}\",\"duration\":{F(duration)},\"active_duration\":{F(duration)},\"levels_completed\":{sessionCompleted}");
+        sessionOpen = false;
         Flush();
     }
 
@@ -208,7 +330,7 @@ public sealed class GameAnalytics
         if (buffer.Count == 0 || string.IsNullOrEmpty(logPath)) return;
         try
         {
-            var sb = new StringBuilder(buffer.Count * 140);
+            var sb = new StringBuilder(buffer.Count * 180);
             for (int i = 0; i < buffer.Count; i++) sb.AppendLine(buffer[i]);
             File.AppendAllText(logPath, sb.ToString());
             buffer.Clear();
@@ -231,8 +353,15 @@ public sealed class GameAnalytics
 
     void Record(string name, string fields)
     {
-        string ts = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
-        string line = $"{{\"ts\":\"{ts}\",\"build\":\"{Escape(buildVersion)}\",\"session\":\"{sessionId}\",\"lang\":\"{GameLocale.Code}\",\"event\":\"{name}\",\"level\":\"{Escape(levelId)}\",\"order\":{levelOrder},{fields}}}";
+        eventSeq++;
+        string eventId = sessionId + "-" + eventSeq.ToString(CultureInfo.InvariantCulture);
+        string ts = clock.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+        string lang = languageProvider != null ? languageProvider() : "en";
+        bool isSessionEvent = name == "session_start" || name == "session_end";
+        string attemptPart = (!isSessionEvent && !string.IsNullOrEmpty(attemptId)) ? $"\"attempt_id\":\"{Escape(attemptId)}\"," : "";
+        string evLevel = isSessionEvent ? "" : Escape(levelId);
+        int evOrder = isSessionEvent ? 0 : levelOrder;
+        string line = $"{{\"event_id\":\"{eventId}\",\"ts\":\"{ts}\",\"build\":\"{Escape(buildVersion)}\",\"player_id\":\"{Escape(playerId)}\",\"session\":\"{sessionId}\",{attemptPart}\"lang\":\"{Escape(lang)}\",\"event\":\"{name}\",\"level\":\"{evLevel}\",\"order\":{evOrder},{fields}}}";
         buffer.Add(line);
         EventCount++;
         for (int i = 0; i < sinks.Count; i++) sinks[i].Emit(name, line);

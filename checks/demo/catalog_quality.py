@@ -128,6 +128,10 @@ def main():
         order = d["order"]
         pieces = d["pieces"]
         assert 3 <= len(pieces) <= 6, f"{lid}: unexpected piece count {len(pieces)}"
+        yaw = d.get("yaw")
+        pitch = d.get("pitch")
+        assert isinstance(yaw, (int, float)) and isinstance(pitch, (int, float)), f"{lid}: missing numeric yaw/pitch camera metadata"
+        assert abs(yaw) >= 20 and 14 <= abs(pitch) <= 38, f"{lid}: flat or extreme camera angle yaw={yaw}, pitch={pitch}"
 
         union = set()
         axes_used = set()

@@ -75,6 +75,73 @@ public sealed class Motion
 
     public Motion Copy() => new Motion(this);
 
+    public void ExportState(out float[] outOffsets, out float[] outOffsets2, out bool[] outRemoved)
+    {
+        outOffsets = (float[])offsets.Clone();
+        outOffsets2 = (float[])offsets2.Clone();
+        outRemoved = (bool[])removed.Clone();
+    }
+
+    public bool TryRestoreState(float[] savedOffsets, float[] savedOffsets2, bool[] savedRemoved)
+    {
+        int n = offsets.Length;
+        if (savedOffsets == null || savedRemoved == null || savedOffsets.Length != n || savedRemoved.Length != n)
+            return false;
+        if (savedOffsets2 != null && savedOffsets2.Length != n)
+            return false;
+
+        for (int i = 0; i < n; i++)
+        {
+            float o1 = savedOffsets[i];
+            float o2 = savedOffsets2 != null ? savedOffsets2[i] : 0f;
+            if (float.IsNaN(o1) || float.IsInfinity(o1) || float.IsNaN(o2) || float.IsInfinity(o2))
+                return false;
+            if (Math.Abs(o1) > 64f || Math.Abs(o2) > 64f)
+                return false;
+            if (Fixed(i) && (savedRemoved[i] || Math.Abs(o1) > 0.0001f || Math.Abs(o2) > 0.0001f))
+                return false;
+            if (AxisCount(i) <= 1 && Math.Abs(o2) > 0.0001f)
+                return false;
+        }
+
+        // Validate no overlap between remaining pieces before mutating live state.
+        for (int a = 0; a < n; a++)
+        {
+            if (savedRemoved[a]) continue;
+            for (int b = a + 1; b < n; b++)
+            {
+                if (savedRemoved[b]) continue;
+                for (int ca = 0; ca < cells[a].Length; ca++)
+                {
+                    int[] va = cells[a][ca];
+                    double ax = va[0] + (lane[a] == 0 ? savedOffsets[a] : (lane2[a] == 0 && savedOffsets2 != null ? savedOffsets2[a] : 0.0));
+                    double ay = va[1] + (lane[a] == 1 ? savedOffsets[a] : (lane2[a] == 1 && savedOffsets2 != null ? savedOffsets2[a] : 0.0));
+                    double az = va[2] + (lane[a] == 2 ? savedOffsets[a] : (lane2[a] == 2 && savedOffsets2 != null ? savedOffsets2[a] : 0.0));
+                    for (int cb = 0; cb < cells[b].Length; cb++)
+                    {
+                        int[] vb = cells[b][cb];
+                        double bx = vb[0] + (lane[b] == 0 ? savedOffsets[b] : (lane2[b] == 0 && savedOffsets2 != null ? savedOffsets2[b] : 0.0));
+                        double by = vb[1] + (lane[b] == 1 ? savedOffsets[b] : (lane2[b] == 1 && savedOffsets2 != null ? savedOffsets2[b] : 0.0));
+                        double bz = vb[2] + (lane[b] == 2 ? savedOffsets[b] : (lane2[b] == 2 && savedOffsets2 != null ? savedOffsets2[b] : 0.0));
+                        if (Math.Abs(ax - bx) < 0.999 && Math.Abs(ay - by) < 0.999 && Math.Abs(az - bz) < 0.999)
+                            return false;
+                    }
+                }
+            }
+        }
+
+        bool allFreed = true;
+        for (int i = 0; i < n; i++)
+        {
+            offsets[i] = savedOffsets[i];
+            offsets2[i] = savedOffsets2 != null ? savedOffsets2[i] : 0f;
+            removed[i] = savedRemoved[i];
+            if (!Fixed(i) && !removed[i]) allFreed = false;
+        }
+        Won = allFreed;
+        return true;
+    }
+
     double Shift(int piece, int dim)
     {
         if (lane[piece] == dim) return offsets[piece];
@@ -212,6 +279,51 @@ public sealed class Motion
         if(axisSlot < 0 || axisSlot >= AxisCount(piece) || removed[piece] || Fixed(piece) || direction==0)return false;
         float current=Offset(piece,axisSlot),target=ExitTarget(piece,axisSlot,direction);
         return SweepTarget(piece,axisSlot,current,target,out _)==target;
+    }
+
+    // Pure geometric query: returns true when a dragged piece has a 100% collision-free exit path
+    // along (axisSlot, direction) AND has been pulled clearly past its interlocking teeth (or >= 1.20 units).
+    // Never fires when CanExit is false (captive/partial moves remain completely protected).
+    public bool ReadyForAutoExit(int piece, int axisSlot, int direction, float dragStartOffset, bool onRelease = false)
+    {
+        if (!CanExit(piece, axisSlot, direction)) return false;
+        float cur = Offset(piece, axisSlot);
+        float moved = (cur - dragStartOffset) * direction;
+        float minDrag = onRelease ? 0.55f : 0.48f;
+        if (moved < minDrag) return false;
+        if (moved >= (onRelease ? 0.65f : 1.15f)) return true;
+
+        int k = AxisLane(piece, axisSlot);
+        int u = (k + 1) % 3;
+        int v = (k + 2) % 3;
+        double pu = Shift(piece, u), pv = Shift(piece, v);
+        bool hasNeighbor = false;
+        double extreme = direction > 0 ? double.NegativeInfinity : double.PositiveInfinity;
+        for (int q = 0; q < Count; q++)
+        {
+            if (q == piece || removed[q]) continue;
+            double qu = Shift(q, u), qv = Shift(q, v), qk = Shift(q, k);
+            // Check whether piece q sits adjacent (within 1 unit transversely) to piece's sliding corridor
+            bool nearCorridor = false;
+            foreach (var a in cells[piece])
+            {
+                foreach (var b in cells[q])
+                {
+                    if (Math.Abs((b[u] + qu) - (a[u] + pu)) <= 1.05 && Math.Abs((b[v] + qv) - (a[v] + pv)) <= 1.05)
+                    {
+                        nearCorridor = true;
+                        break;
+                    }
+                }
+                if (nearCorridor) break;
+            }
+            if (!nearCorridor) continue;
+            hasNeighbor = true;
+            extreme = direction > 0 ? Math.Max(extreme, max[q][k] + qk) : Math.Min(extreme, min[q][k] + qk);
+        }
+        if (!hasNeighbor) return true;
+        double toothClear = direction > 0 ? extreme - min[piece][k] + 0.12 : extreme - max[piece][k] - 0.12;
+        return direction > 0 ? cur >= toothClear : cur <= toothClear;
     }
 
     private float SweepTarget(int piece, int axisSlot, float cur, float target, out Contact contact)

@@ -63,7 +63,7 @@ def main():
             '{"ts":"2026-12-05T09:00:35Z","build":"0.1.0","session":"aaa111","lang":"tr","event":"session_end","level":"ince-gecit","order":11,"duration":35.0,"levels_completed":1}',
         ]) + "\n", encoding="utf-8")
         out = subprocess.check_output([sys.executable, str(analyzer), str(sample)], text=True)
-        for expected in ("GECME ALPHA TELEMETRY REPORT", "Returning next-day sessions: 1", "orbit_basics", "first-touch", "ince-gecit"):
+        for expected in ("GECME ALPHA TELEMETRY REPORT", "True D1 Retention: 1/1", "orbit_basics", "first-touch", "ince-gecit"):
             need(expected in out, f"analyze_alpha.py output missing '{expected}'")
 
     print("Alpha RC checks OK: Victory collection badge, L11/L14/L21 ghost cues, hidden CinematicMode, Alpha telemetry, and offline analyzer passed")

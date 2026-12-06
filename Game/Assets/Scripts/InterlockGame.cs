@@ -16,11 +16,13 @@ public sealed class InterlockGame : MonoBehaviour
 
     public TableData[] Levels { get; private set; }
     public int LevelIndex { get; private set; }
+    public int NormalLevelIndex { get; private set; }
     public bool LevelMenu { get; private set; }
+    public GameMode Mode { get; private set; } = GameMode.Normal;
     public bool HintsAvailable => true;
-    public bool CanUndo => history.Count > 0 && !exitAnim && !LevelMenu;
+    public bool CanUndo => history.Count > 0 && !exitAnim && !LevelMenu && !ShowcaseMode && !InCinematic;
     public int UndoCount => history.Count;
-    public bool HasNext => LevelIndex+1 < Levels.Length;
+    public bool HasNext => Mode == GameMode.Normal && LevelIndex + 1 < Levels.Length;
     public bool Completed(int index) => PlayerPrefs.GetInt("gecme.done."+Levels[index].id)==1;
     public int CompletedCount
     {
@@ -31,8 +33,25 @@ public sealed class InterlockGame : MonoBehaviour
             return c;
         }
     }
-    public bool ShowcaseMode { get; private set; }
-    public bool PlayingDaily { get; private set; }
+    public int CollectionCompleted(string collectionId)
+    {
+        int c = 0;
+        if (Levels != null)
+            for (int i = 0; i < Levels.Length; i++)
+                if (Levels[i].collection == collectionId && Completed(i)) c++;
+        return c;
+    }
+    public int CollectionTotal(string collectionId)
+    {
+        int c = 0;
+        if (Levels != null)
+            for (int i = 0; i < Levels.Length; i++)
+                if (Levels[i].collection == collectionId) c++;
+        return c;
+    }
+    public bool ShowcaseMode => Mode == GameMode.Showcase;
+    public bool PlayingDaily => Mode == GameMode.Daily;
+    public bool InCinematic => Mode == GameMode.Cinematic;
     public static string DailyDateKey => DateTime.Today.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
     public bool DailyCompleted => PlayerPrefs.GetInt("gecme.daily." + DailyDateKey) == 1;
     public int DailyLevelIndex
@@ -64,6 +83,10 @@ public sealed class InterlockGame : MonoBehaviour
     public bool CanReassemble => Won && solveSteps.Count > 0 && !Reassembling;
     public bool IsDragging => held;
     public bool IsExitAnimating => exitAnim;
+    public bool ResetArmed => resetArmedUntil > Time.unscaledTime;
+    public bool NeedsResetConfirm => !Won && (UndoCount > 0 || Freed > 0) && (Mode == GameMode.Normal || Mode == GameMode.Daily);
+    public bool MechanicHelpOpen { get; private set; }
+
     public bool LevelHasAnchor
     {
         get
@@ -84,19 +107,103 @@ public sealed class InterlockGame : MonoBehaviour
         }
     }
 
+    public bool LevelHasCaptiveKey =>
+        Level != null && (Level.id == "sisli-yol" || Level.id == "cift-surgu" || Level.id == "dolambac" || Level.id == "return" || Level.id == "master");
+
+    public int LevelPrimaryMechanicStage
+    {
+        get
+        {
+            if (Level == null) return 0;
+            if (LevelHasDualAxis) return 21;
+            if (LevelHasAnchor) return 11;
+            if (LevelHasCaptiveKey) return 14;
+            if (Level.id == "first-touch") return 1;
+            return 0;
+        }
+    }
+
+    public bool HasMechanicHelp => LevelPrimaryMechanicStage != 0 && !Won && !LevelMenu && !ShowcaseMode && !InCinematic;
+
+    public void ToggleMechanicHelp()
+    {
+        if (!HasMechanicHelp) return;
+        MechanicHelpOpen = !MechanicHelpOpen;
+        Feedback?.PlaySelect();
+    }
+
     static bool TutorialDone(string id) => PlayerPrefs.GetInt("gecme.tut." + id, 0) == 1;
+
+    public static int ResolveContinueIndex(int currentIndex, bool currentWon, bool hasActiveProgress, bool[] completed)
+    {
+        if (completed == null || completed.Length == 0) return Math.Max(0, currentIndex);
+        int n = completed.Length;
+        int clamped = Math.Max(0, Math.Min(n - 1, currentIndex));
+        if (!currentWon && hasActiveProgress) return clamped;
+        if (!currentWon && !completed[clamped]) return clamped;
+        for (int step = 1; step < n; step++)
+        {
+            int idx = (clamped + step) % n;
+            if (!completed[idx]) return idx;
+        }
+        return clamped + 1 < n ? clamped + 1 : clamped;
+    }
+
+    public int ContinueTargetIndex
+    {
+        get
+        {
+            if (Levels == null || Levels.Length == 0) return 0;
+            int n = Levels.Length;
+            int idx = Mathf.Clamp(NormalLevelIndex, 0, n - 1);
+            bool activeUnfinished = (Mode == GameMode.Normal && !Won && (Freed > 0 || UndoCount > 0))
+                || (savedNormalState != null && savedNormalState.LevelId == Levels[idx].id && !savedNormalState.Won && savedNormalState.HasProgress);
+            bool currentWon = (Mode == GameMode.Normal && LevelIndex == idx && Won);
+            var done = new bool[n];
+            for (int i = 0; i < n; i++) done[i] = Completed(i);
+            return ResolveContinueIndex(idx, currentWon, activeUnfinished, done);
+        }
+    }
+
+    public string ContinueSubtitle
+    {
+        get
+        {
+            if (Levels == null || Levels.Length == 0) return "";
+            int targetIdx = ContinueTargetIndex;
+            TableData targetLv = Levels[targetIdx];
+            string baseLabel = "#" + (targetIdx + 1) + "  " + GameLocale.LevelTitle(targetLv);
+            if (Mode == GameMode.Normal && LevelIndex == targetIdx && !Won && (Freed > 0 || UndoCount > 0))
+                return baseLabel + " · " + GameLocale.F("freed_fmt", Freed, MovableCount);
+            if (savedNormalState != null && savedNormalState.LevelId == targetLv.id && !savedNormalState.Won && savedNormalState.HasProgress)
+            {
+                int movable = 0;
+                for (int i = 0; i < targetLv.pieces.Length; i++) if (!targetLv.pieces[i].anchor) movable++;
+                return baseLabel + " · " + GameLocale.F("freed_fmt", savedNormalState.Freed, movable);
+            }
+            return baseLabel;
+        }
+    }
 
     public string ActiveMechanicLesson
     {
         get
         {
+            if (Level == null || Won) return "";
+            if (MechanicHelpOpen)
+            {
+                int st = LevelPrimaryMechanicStage;
+                if (st == 21) return GameLocale.T("lesson_corner");
+                if (st == 11) return GameLocale.T("lesson_anchor");
+                if (st == 14) return GameLocale.T("lesson_captive");
+                if (st == 1) return GameLocale.T("lesson_orbit");
+            }
+            int stage = OnboardingStage;
+            if (stage == 11) return GameLocale.T("lesson_anchor");
+            if (stage == 14) return GameLocale.T("lesson_captive");
+            if (stage == 21) return GameLocale.T("lesson_corner");
             string explicitLesson = GameLocale.LevelLesson(Level);
             if (!string.IsNullOrEmpty(explicitLesson)) return explicitLesson;
-            if (Level == null || Won) return "";
-            if (LevelHasDualAxis && !TutorialDone("corner_slide")) return GameLocale.T("lesson_corner");
-            if (LevelHasAnchor && !TutorialDone("fixed_anchor")) return GameLocale.T("lesson_anchor");
-            if ((Level.id == "sisli-yol" || Level.id == "cift-surgu" || Level.id == "dolambac") && !TutorialDone("captive_key"))
-                return GameLocale.T("lesson_captive");
             return "";
         }
     }
@@ -105,23 +212,87 @@ public sealed class InterlockGame : MonoBehaviour
     {
         get
         {
-            if (Level == null || Won || LevelMenu || ShowcaseMode || (Cinematic != null && Cinematic.Active) || HintTarget.HasValue)
+            if (Level == null || Won || LevelMenu || ShowcaseMode || InCinematic || HintTarget.HasValue)
                 return 0;
-            if (Level.id == "first-touch" && Freed == 0 && Selected < 0)
-                return HasOrbited ? 2 : 1;
-            // Show mechanic ghost cue on the FIRST encounter with each mechanic on ANY level (including jumped/resumed/daily levels!)
-            if (LevelHasDualAxis && Freed == 0 && UndoCount == 0 && Selected < 0 && !TutorialDone("corner_slide"))
+            if (MechanicHelpOpen)
+                return LevelPrimaryMechanicStage;
+            if (Level.id == "first-touch" && Freed == 0)
+                return HasOrbited ? (Selected < 0 ? 2 : 0) : 1;
+            // Experience-driven cues stay visible even while a piece is selected until the mechanic is experienced.
+            // Dedicated L21 Corner introduces 2-axis L-slide first; general combined levels (e.g. Daily L24) teach Fixed Anchor first.
+            if (Level.id == "kose" && LevelHasDualAxis && !TutorialDone("corner_slide"))
                 return 21;
-            if (LevelHasAnchor && Freed == 0 && Selected < 0 && !TutorialDone("fixed_anchor"))
+            if (LevelHasAnchor && !TutorialDone("fixed_anchor"))
                 return 11;
-            if ((Level.id == "sisli-yol" || Level.id == "cift-surgu" || Level.id == "dolambac") && Freed == 0 && UndoCount == 0 && Selected < 0 && !TutorialDone("captive_key"))
+            if (LevelHasDualAxis && !TutorialDone("corner_slide"))
+                return 21;
+            if (LevelHasCaptiveKey && !TutorialDone("captive_key"))
                 return 14;
+            if (Time.unscaledTime < stuckCueUntil && LevelPrimaryMechanicStage != 0)
+                return LevelPrimaryMechanicStage;
             return 0;
+        }
+    }
+
+    public int TutorialAnchorIndex
+    {
+        get
+        {
+            if (Puzzle == null) return -1;
+            for (int i = 0; i < Puzzle.Count; i++)
+                if (Puzzle.Fixed(i)) return i;
+            return -1;
+        }
+    }
+
+    public int TutorialDualAxisIndex
+    {
+        get
+        {
+            if (Puzzle == null) return -1;
+            for (int i = 0; i < Puzzle.Count; i++)
+                if (!Puzzle.Removed(i) && !Puzzle.Fixed(i) && Puzzle.AxisCount(i) > 1) return i;
+            return -1;
+        }
+    }
+
+    public int TutorialMovableIndex
+    {
+        get
+        {
+            if (Puzzle == null) return -1;
+            // On Captive Key tutorial, highlight a piece that can slide partially (without spoiling solution order)
+            int fallback = -1;
+            for (int i = 0; i < Puzzle.Count; i++)
+            {
+                if (Puzzle.Removed(i) || Puzzle.Fixed(i)) continue;
+                bool canSlide = Puzzle.CanSlide(i, 0, -1) || Puzzle.CanSlide(i, 0, 1);
+                if (!canSlide) continue;
+                if (fallback < 0) fallback = i;
+                bool canExit = Puzzle.CanExit(i, 0, -1) || Puzzle.CanExit(i, 0, 1);
+                if (OnboardingStage == 14 && !canExit) return i;
+                if (OnboardingStage == 11) return i;
+            }
+            return fallback;
         }
     }
 
     float orbitAccum;
     bool contactCounted;
+    float resetArmedUntil;
+    bool touchedFixedAnchor;
+    bool movedMovableOnAnchorLevel;
+    int dualAxisMask;
+    int stuckFixedTaps;
+    int stuckBlockedHits;
+    float stuckCueUntil;
+    float dragStartOffset;
+    int dragLastDir;
+    readonly IKeyValueStore stateStore = new UnityPrefsStore();
+    SavedPuzzleState savedNormalState;
+    SavedPuzzleState suspendedSession;
+    GameMode suspendedMode = GameMode.Normal;
+    int suspendedLevelIndex;
 
     readonly SlideGesture slide = new SlideGesture();
     const int MouseId = int.MaxValue;
@@ -160,7 +331,7 @@ public sealed class InterlockGame : MonoBehaviour
     bool exitAnim;
     int exitIndex = -1, exitAxisSlot, exitDirection;
     float exitFrom, exitTo, exitOtherOffset, exitElapsed;
-    const float ExitDuration = 0.3f;
+    const float ExitDuration = 0.34f;
     bool winAnim;
     float winElapsed, winFloatTime, winScale;
     Vector3[] winStartPos, winEndPos;
@@ -185,34 +356,258 @@ public sealed class InterlockGame : MonoBehaviour
         Hud = gameObject.AddComponent<TableHud>();
         Hud.Attach(this);
         int resume=Array.FindIndex(Levels,l=>l.id==PlayerPrefs.GetString("gecme.level"));
-        LoadLevel(Math.Max(0,resume));
+        NormalLevelIndex = Math.Max(0, resume);
+        TableData startLv = Levels[NormalLevelIndex];
+        bool hasStartupMid = PlayStateStore.TryLoadNormal(stateStore, startLv.id, startLv.pieces.Length, PlayStateStore.ComputeGeometryHash(startLv), out SavedPuzzleState startupSaved)
+            && startupSaved != null && !startupSaved.Won && startupSaved.HasProgress;
+        if (!hasStartupMid && Completed(NormalLevelIndex))
+            NormalLevelIndex = ContinueTargetIndex;
+        LoadPlayLevel(NormalLevelIndex, GameMode.Normal, tryRestore: true);
     }
 
     public void LoadLevel(int index) => LoadLevel(index, false);
 
     public void LoadLevel(int index, bool daily)
     {
-        if(index<0 || index>=Levels.Length) return;
-        LevelIndex=index;
-        Level=Levels[index];
-        LevelMenu=false;
-        ShowcaseMode=false;
-        PlayingDaily=daily;
-        HasOrbited=false;
-        orbitAccum=0f;
+        if (index < 0 || index >= Levels.Length) return;
+        GameMode targetMode = daily ? GameMode.Daily : GameMode.Normal;
+        if (!daily && Mode == GameMode.Normal && index == NormalLevelIndex && !Won && HasCurrentProgress())
+        {
+            LevelMenu = false;
+            return;
+        }
+        if (Mode == GameMode.Normal && daily) SaveCurrentPlayState();
+        if (Mode == GameMode.Daily && !daily) SaveCurrentPlayState();
         if (!daily)
         {
-            PlayerPrefs.SetString("gecme.level",Level.id);
+            NormalLevelIndex = index;
+            savedNormalState = null;
+            PlayStateStore.SaveNormal(stateStore, null);
+        }
+        LoadPlayLevel(index, targetMode, tryRestore: daily);
+    }
+
+    void LoadPlayLevel(int index, GameMode targetMode, bool tryRestore)
+    {
+        if (index < 0 || index >= Levels.Length) return;
+        LevelIndex = index;
+        Level = Levels[index];
+        Mode = targetMode;
+        LevelMenu = false;
+        HasOrbited = false;
+        orbitAccum = 0f;
+        resetArmedUntil = 0f;
+        MechanicHelpOpen = false;
+        touchedFixedAnchor = false;
+        movedMovableOnAnchorLevel = false;
+        dualAxisMask = 0;
+        stuckFixedTaps = 0;
+        stuckBlockedHits = 0;
+        stuckCueUntil = 0f;
+        if (targetMode == GameMode.Normal)
+        {
+            NormalLevelIndex = index;
+            PlayerPrefs.SetString("gecme.level", Level.id);
             PlayerPrefs.Save();
         }
         Studio.LoadPieces(Level);
-        ResetLevelState();
-        Analytics?.TrackLevelStart(Level.id, Level.order);
+        ResetLevelState(clearSaved: false);
+
+        bool restored = false;
+        if (tryRestore)
+        {
+            string geoHash = PlayStateStore.ComputeGeometryHash(Level);
+            SavedPuzzleState candidate = null;
+            bool loaded = targetMode == GameMode.Daily
+                ? PlayStateStore.TryLoadDaily(stateStore, Level.id, Level.pieces.Length, DailyDateKey, geoHash, out candidate)
+                : PlayStateStore.TryLoadNormal(stateStore, Level.id, Level.pieces.Length, geoHash, out candidate);
+            if (loaded && candidate != null && !candidate.Won && candidate.HasProgress)
+                restored = ApplySavedState(candidate);
+        }
+        if (targetMode == GameMode.Normal)
+            savedNormalState = restored ? CaptureState() : null;
+
+        Analytics?.TrackLevelStart(Level.id, Level.order, targetMode == GameMode.Daily ? "daily" : "normal", restored);
+    }
+
+    public void ContinueNormal()
+    {
+        int target = ContinueTargetIndex;
+        if (Mode == GameMode.Normal && !Won && LevelIndex == target)
+        {
+            LevelMenu = false;
+            return;
+        }
+        if (Mode == GameMode.Daily)
+            SaveCurrentPlayState();
+        if (Mode == GameMode.Showcase && suspendedMode == GameMode.Normal && suspendedSession != null
+            && !suspendedSession.Won && suspendedLevelIndex == target)
+        {
+            RestoreSuspendedPlay();
+            LevelMenu = false;
+            return;
+        }
+        NormalLevelIndex = target;
+        LoadPlayLevel(target, GameMode.Normal, tryRestore: true);
     }
 
     public void StartDailyLock()
     {
-        LoadLevel(DailyLevelIndex, true);
+        if (Mode == GameMode.Normal) SaveCurrentPlayState();
+        LoadPlayLevel(DailyLevelIndex, GameMode.Daily, tryRestore: true);
+    }
+
+    bool HasCurrentProgress()
+    {
+        if (Puzzle == null) return false;
+        if (Freed > 0 || history.Count > 0) return true;
+        for (int i = 0; i < Puzzle.Count; i++)
+        {
+            if (Puzzle.Removed(i) || Mathf.Abs(Puzzle.Offset(i, 0)) > 0.001f) return true;
+            if (Puzzle.AxisCount(i) > 1 && Mathf.Abs(Puzzle.Offset(i, 1)) > 0.001f) return true;
+        }
+        return false;
+    }
+
+    SavedPuzzleState CaptureState()
+    {
+        if (Level == null || Puzzle == null) return null;
+        Puzzle.ExportState(out float[] o1, out float[] o2, out bool[] rem);
+        var hist = new System.Collections.Generic.List<SavedUndoEntry>(history.Count);
+        for (int i = 0; i < history.Count; i++)
+        {
+            history[i].Puzzle.ExportState(out float[] ho1, out float[] ho2, out bool[] hrem);
+            hist.Add(new SavedUndoEntry { Offsets = ho1, Offsets2 = ho2, Removed = hrem, Freed = history[i].Freed, Selected = history[i].Selected });
+        }
+        var steps = new System.Collections.Generic.List<SavedSolveStep>(solveSteps.Count);
+        for (int i = 0; i < solveSteps.Count; i++)
+        {
+            var s = solveSteps[i];
+            steps.Add(new SavedSolveStep { Piece = s.Piece, AxisSlot = s.AxisSlot, From = s.From, To = s.To, OtherOffset = s.OtherOffset, Exited = s.Exited });
+        }
+        return new SavedPuzzleState
+        {
+            Version = SavedPuzzleState.CurrentVersion,
+            LevelId = Level.id,
+            GeometryHash = PlayStateStore.ComputeGeometryHash(Level),
+            DailyDate = Mode == GameMode.Daily ? DailyDateKey : "",
+            Offsets = o1,
+            Offsets2 = o2,
+            Removed = rem,
+            Freed = Freed,
+            Selected = Selected,
+            HasOrbited = HasOrbited,
+            Won = Won,
+            WonFirstTime = WonFirstTime,
+            History = hist,
+            SolveSteps = steps
+        };
+    }
+
+    bool ApplySavedState(SavedPuzzleState state)
+    {
+        if (state == null || Level == null || Puzzle == null) return false;
+        if (!Puzzle.TryRestoreState(state.Offsets, state.Offsets2, state.Removed)) return false;
+
+        history.Clear();
+        if (state.History != null)
+        {
+            for (int i = 0; i < state.History.Count; i++)
+            {
+                var h = state.History[i];
+                Motion hm = Level.StartMotion();
+                if (!hm.TryRestoreState(h.Offsets, h.Offsets2, h.Removed))
+                {
+                    history.Clear();
+                    break;
+                }
+                history.Add(new UndoSnapshot { Puzzle = hm, Freed = h.Freed, Selected = h.Selected });
+            }
+        }
+
+        solveSteps.Clear();
+        if (state.SolveSteps != null)
+        {
+            for (int i = 0; i < state.SolveSteps.Count; i++)
+            {
+                var st = state.SolveSteps[i];
+                solveSteps.Add(new SolveStep { Piece = st.Piece, AxisSlot = st.AxisSlot, From = st.From, To = st.To, OtherOffset = st.OtherOffset, Exited = st.Exited });
+            }
+        }
+
+        Freed = state.Freed;
+        HasOrbited = state.HasOrbited;
+        WonFirstTime = state.WonFirstTime;
+        Selected = (state.Selected >= 0 && state.Selected < Level.pieces.Length && !Puzzle.Removed(state.Selected) && !Puzzle.Fixed(state.Selected))
+            ? state.Selected : -1;
+
+        for (int i = 0; i < Level.pieces.Length; i++)
+        {
+            Studio.Piece(i).localScale = Vector3.one;
+            Studio.Piece(i).localRotation = Quaternion.identity;
+            Studio.SetPieceVisual(i, 1f, 0f, true);
+            Studio.Place(i, PieceWorldOffset(i), Puzzle.Removed(i));
+        }
+        Studio.Highlight(Selected);
+        if (Won) DisplayParts();
+        return true;
+    }
+
+    void SaveCurrentPlayState()
+    {
+        if (Mode != GameMode.Normal && Mode != GameMode.Daily) return;
+        if (Level == null || Puzzle == null) return;
+        var snap = CaptureState();
+        if (Mode == GameMode.Normal)
+        {
+            savedNormalState = snap;
+            PlayStateStore.SaveNormal(stateStore, snap != null && !snap.Won && snap.HasProgress ? snap : null);
+        }
+        else if (Mode == GameMode.Daily)
+        {
+            PlayStateStore.SaveDaily(stateStore, snap != null && !snap.Won && snap.HasProgress ? snap : null);
+        }
+    }
+
+    void SuspendActivePlay()
+    {
+        if (Mode == GameMode.Normal || Mode == GameMode.Daily)
+        {
+            SaveCurrentPlayState();
+            suspendedMode = Mode;
+            suspendedLevelIndex = LevelIndex;
+            suspendedSession = CaptureState();
+        }
+    }
+
+    void RestoreSuspendedPlay()
+    {
+        GameMode prevMode = suspendedMode == GameMode.Daily ? GameMode.Daily : GameMode.Normal;
+        int prevIndex = (suspendedLevelIndex >= 0 && suspendedLevelIndex < Levels.Length) ? suspendedLevelIndex : NormalLevelIndex;
+        SavedPuzzleState snap = suspendedSession;
+        suspendedSession = null;
+
+        Mode = prevMode;
+        LevelIndex = prevIndex;
+        Level = Levels[prevIndex];
+        resetArmedUntil = 0f;
+        MechanicHelpOpen = false;
+        Studio.LoadPieces(Level);
+        ResetLevelState(clearSaved: false);
+        if (snap != null && snap.LevelId == Level.id)
+            ApplySavedState(snap);
+    }
+
+    void LoadVisualSandbox(int index)
+    {
+        if (index < 0 || index >= Levels.Length) return;
+        LevelIndex = index;
+        Level = Levels[index];
+        LevelMenu = false;
+        resetArmedUntil = 0f;
+        MechanicHelpOpen = false;
+        Studio.LoadPieces(Level);
+        ResetLevelState(clearSaved: false);
     }
 
     public void OpenShowcase()
@@ -224,9 +619,20 @@ public sealed class InterlockGame : MonoBehaviour
             Message(GameLocale.T("showcase_empty"), 1.6f);
             return;
         }
-        int target = Completed(LevelIndex) ? LevelIndex : first;
-        LoadLevel(target, false);
-        ShowcaseMode = true;
+        int target = Completed(NormalLevelIndex) ? NormalLevelIndex : first;
+        OpenShowcaseAt(target);
+    }
+
+    public void OpenShowcaseAt(int index)
+    {
+        if (Levels == null || index < 0 || index >= Levels.Length || !Completed(index))
+        {
+            Message(GameLocale.T("showcase_empty"), 1.6f);
+            return;
+        }
+        SuspendActivePlay();
+        Mode = GameMode.Showcase;
+        LoadVisualSandbox(index);
         Feedback?.PlaySelect();
     }
 
@@ -239,8 +645,7 @@ public sealed class InterlockGame : MonoBehaviour
             int idx = (LevelIndex + delta * step % n + n) % n;
             if (Completed(idx))
             {
-                LoadLevel(idx, false);
-                ShowcaseMode = true;
+                LoadVisualSandbox(idx);
                 Feedback?.PlaySelect();
                 return;
             }
@@ -250,40 +655,96 @@ public sealed class InterlockGame : MonoBehaviour
     public void ExitShowcase(bool playCurrent)
     {
         if (!ShowcaseMode) return;
-        ShowcaseMode = false;
-        if (!playCurrent) ToggleLevels();
-        else Feedback?.PlaySelect();
+        int showcasedIndex = LevelIndex;
+        if (playCurrent)
+        {
+            suspendedSession = null;
+            LoadLevel(showcasedIndex, false);
+            Feedback?.PlaySelect();
+        }
+        else
+        {
+            RestoreSuspendedPlay();
+            LevelMenu = true;
+            Feedback?.PlaySelect();
+        }
+    }
+
+    public void EnterCinematicMode()
+    {
+        if (!CinematicMode.IsBuildEnabled) return;
+        SuspendActivePlay();
+        Mode = GameMode.Cinematic;
+        LoadVisualSandbox(LevelIndex);
+    }
+
+    public void LoadCinematicLevel(int index)
+    {
+        if (!CinematicMode.IsBuildEnabled || Mode != GameMode.Cinematic) return;
+        LoadVisualSandbox(index);
+    }
+
+    public void ResetCinematicLevel()
+    {
+        if (!CinematicMode.IsBuildEnabled || Mode != GameMode.Cinematic) return;
+        ResetLevelState(clearSaved: false);
+    }
+
+    public void ExitCinematicMode()
+    {
+        if (Mode != GameMode.Cinematic) return;
+        RestoreSuspendedPlay();
     }
 
     public void ToggleLevels()
     {
         Release();
-        ShowcaseMode = false;
-        LevelMenu=!LevelMenu;
+        resetArmedUntil = 0f;
+        if (ShowcaseMode)
+        {
+            RestoreSuspendedPlay();
+            LevelMenu = true;
+            return;
+        }
+        if (Mode == GameMode.Normal || Mode == GameMode.Daily)
+            SaveCurrentPlayState();
+        LevelMenu = !LevelMenu;
+    }
+
+    void CompleteMechanicTutorial(string tutorialId)
+    {
+        if (Mode == GameMode.Cinematic || Mode == GameMode.Showcase) return;
+        Analytics?.TrackTutorialComplete(tutorialId);
     }
 
     void Win()
     {
+        Feedback.Clear();
+        Feedback.PlayWin();
+        Studio.Highlight(-1);
+        MechanicHelpOpen = false;
+        resetArmedUntil = 0f;
+
+        if (Mode == GameMode.Cinematic)
+        {
+            // Cinematic Mode is completely isolated: never mutates collection, daily completion, tutorials, or analytics.
+            winAnim = false;
+            winEndPos = null;
+            return;
+        }
+
         WonFirstTime = !Completed(LevelIndex);
         PlayerPrefs.SetInt("gecme.done."+Level.id,1);
         if (PlayingDaily || LevelIndex == DailyLevelIndex)
             PlayerPrefs.SetInt("gecme.daily." + DailyDateKey, 1);
         PlayerPrefs.Save();
-        if (Level.id == "first-touch") Analytics?.TrackTutorialComplete("orbit_basics");
-        if (LevelHasAnchor) Analytics?.TrackTutorialComplete("fixed_anchor");
-        if (Level.id == "sisli-yol" || Level.id == "cift-surgu" || Level.id == "dolambac") Analytics?.TrackTutorialComplete("captive_key");
-        if (LevelHasDualAxis) Analytics?.TrackTutorialComplete("corner_slide");
-        if (Cinematic == null || !Cinematic.Active) Analytics?.TrackComplete();
-        Feedback.Clear();
-        Feedback.PlayWin();
-        Studio.Highlight(-1);
-        if (Cinematic != null && Cinematic.Active)
-        {
-            // In Cinematic Mode keep clean stage ready for seamless Reverse Assembly loop
-            winAnim = false;
-            winEndPos = null;
-            return;
-        }
+        if (Level.id == "first-touch") CompleteMechanicTutorial("orbit_basics");
+        if (LevelHasAnchor) CompleteMechanicTutorial("fixed_anchor");
+        if (LevelHasCaptiveKey) CompleteMechanicTutorial("captive_key");
+        if (LevelHasDualAxis) CompleteMechanicTutorial("corner_slide");
+        Analytics?.TrackComplete();
+        SaveCurrentPlayState();
+
         Studio.FrameSolution();
         ComputeDisplayLayout(out Vector3[] targets, out float scale);
         int count = Level.pieces.Length;
@@ -304,14 +765,34 @@ public sealed class InterlockGame : MonoBehaviour
         winFloatTime = 0f;
     }
 
-    public void Restart()
+    public void RequestRestart()
     {
-        if (Puzzle != null && !Won) Analytics?.TrackRestart(Freed);
-        ResetLevelState();
-        if (Level != null) Analytics?.TrackLevelStart(Level.id, Level.order);
+        if (Mode == GameMode.Showcase || Mode == GameMode.Cinematic) return;
+        if (NeedsResetConfirm && !ResetArmed)
+        {
+            resetArmedUntil = Time.unscaledTime + 2.6f;
+            Feedback?.PlaySelect();
+            Message(GameLocale.T("reset_confirm"), 2.6f);
+            return;
+        }
+        resetArmedUntil = 0f;
+        Restart();
     }
 
-    void ResetLevelState()
+    public void Restart()
+    {
+        resetArmedUntil = 0f;
+        if (Mode == GameMode.Cinematic)
+        {
+            ResetCinematicLevel();
+            return;
+        }
+        if (Puzzle != null && !Won) Analytics?.TrackRestart(Freed);
+        ResetLevelState(clearSaved: true);
+        if (Level != null) Analytics?.TrackLevelStart(Level.id, Level.order, Mode == GameMode.Daily ? "daily" : "normal", false);
+    }
+
+    void ResetLevelState(bool clearSaved = true)
     {
         Release();
         history.Clear();
@@ -328,6 +809,8 @@ public sealed class InterlockGame : MonoBehaviour
         winStartPos = null;
         winEndPos = null;
         LevelMenu = false;
+        MechanicHelpOpen = false;
+        resetArmedUntil = 0f;
         Feedback.Clear();
         HintTarget = null;
         Puzzle = Level.StartMotion();
@@ -343,11 +826,17 @@ public sealed class InterlockGame : MonoBehaviour
             Studio.Place(i, Vector3.zero, false);
         }
         Studio.Highlight(-1);
+        if (clearSaved)
+        {
+            if (Mode == GameMode.Normal) { savedNormalState = null; PlayStateStore.SaveNormal(stateStore, null); }
+            else if (Mode == GameMode.Daily) PlayStateStore.SaveDaily(stateStore, null);
+        }
     }
 
     public void Undo()
     {
         if (!CanUndo) return;
+        resetArmedUntil = 0f;
         Release();
         winAnim = false;
         winStartPos = null;
@@ -373,6 +862,7 @@ public sealed class InterlockGame : MonoBehaviour
         Studio.Highlight(nextSelected);
         Feedback.PlaySelect();
         Analytics?.TrackUndo(history.Count);
+        SaveCurrentPlayState();
         Message(GameLocale.T("undone"), 1.2f);
     }
 
@@ -393,6 +883,7 @@ public sealed class InterlockGame : MonoBehaviour
     {
         if (dragMoved || pendingUndo == null) return;
         dragMoved = true;
+        resetArmedUntil = 0f;
         activeStepPiece = Selected;
         activeStepSlot = axisSlot;
         activeStepFrom = pendingUndo.Puzzle.Offset(Selected, axisSlot);
@@ -400,14 +891,36 @@ public sealed class InterlockGame : MonoBehaviour
         if (history.Count >= MaxUndoSteps) history.RemoveAt(0);
         history.Add(pendingUndo);
         pendingUndo = null;
-        Analytics?.TrackMove(false);
+        if (Mode == GameMode.Normal || Mode == GameMode.Daily)
+        {
+            Analytics?.TrackMove(false);
+            if (LevelHasAnchor)
+            {
+                movedMovableOnAnchorLevel = true;
+                if (touchedFixedAnchor) CompleteMechanicTutorial("fixed_anchor");
+            }
+            if (Selected >= 0 && Puzzle.AxisCount(Selected) > 1)
+            {
+                dualAxisMask |= (1 << axisSlot);
+                if ((dualAxisMask & 3) == 3) CompleteMechanicTutorial("corner_slide");
+            }
+        }
     }
 
     void FinalizeActiveStep(float toOffset, bool exited)
     {
-        if (activeStepPiece >= 0 && (exited || Mathf.Abs(toOffset - activeStepFrom) > 0.01f))
+        bool meaningful = activeStepPiece >= 0 && (exited || Mathf.Abs(toOffset - activeStepFrom) > 0.01f);
+        if (meaningful)
+        {
             solveSteps.Add(new SolveStep { Piece = activeStepPiece, AxisSlot = activeStepSlot, From = activeStepFrom, To = toOffset, OtherOffset = activeStepOther, Exited = exited });
+            if (!exited && Mathf.Abs(toOffset - activeStepFrom) > 0.25f && LevelHasCaptiveKey && (Mode == GameMode.Normal || Mode == GameMode.Daily))
+            {
+                CompleteMechanicTutorial("captive_key");
+            }
+        }
         activeStepPiece = -1;
+        if (meaningful && !exited && (Mode == GameMode.Normal || Mode == GameMode.Daily))
+            SaveCurrentPlayState();
     }
 
     public void Reassemble()
@@ -466,10 +979,17 @@ public sealed class InterlockGame : MonoBehaviour
 
     public void Hint()
     {
-        if (!HintsAvailable || Won || exitAnim || LevelMenu) return;
+        if (!HintsAvailable || Won || exitAnim || LevelMenu || ShowcaseMode || InCinematic) return;
+        resetArmedUntil = 0f;
         Release();
         HintTarget = null;
-        if (!HintSolver.TryNext(Puzzle, out int piece, out int axisSlot, out float target))
+        HintStatus status = HintSolver.TryNextDetailed(Puzzle, out int piece, out int axisSlot, out float target);
+        if (status == HintStatus.SearchLimitReached)
+        {
+            Message(GameLocale.T("hint_limit"), 3.2f);
+            return;
+        }
+        if (status != HintStatus.Found)
         {
             Message(GameLocale.T("no_path"), 4);
             return;
@@ -484,8 +1004,16 @@ public sealed class InterlockGame : MonoBehaviour
     public void ResetView()
     {
         Release();
-        Studio.ResetView();
-        if(Won)DisplayParts();
+        Feedback?.PlayUiTap();
+        if (Won)
+        {
+            Studio.ResetView();
+            DisplayParts();
+        }
+        else
+        {
+            Studio.ResetViewAnimated();
+        }
     }
 
     void Message(string text, float duration)
@@ -515,26 +1043,50 @@ public sealed class InterlockGame : MonoBehaviour
         dragAxisSlot = -1;
         pendingUndo = null;
         dragMoved = false;
+        menuPointerActive = false;
+        menuPointerId = -1;
         contactCounted = false;
     }
 
+    bool menuPointerActive;
+    int menuPointerId = -1;
+
     void Begin(int id, Vector2 point,bool orbitOnly=false)
     {
+        if (LevelMenu)
+        {
+            if (!menuPointerActive)
+            {
+                menuPointerActive = true;
+                menuPointerId = id;
+                Hud.HandleMenuPointerBegin(point);
+            }
+            return;
+        }
         if (held) return;
+        Studio.StopOrbitInertia();
         if (!orbitOnly && Hud.ActionAt(point)) return;
         if (LevelMenu || !Hud.IsStage(point)) return;
+        resetArmedUntil = 0f;
         held = true;
         owner = id;
         previous = point;
-        bool canPick=!orbitOnly && !Won && !exitAnim && !ShowcaseMode && (Cinematic == null || !Cinematic.Active);
+        bool canPick=!orbitOnly && !Won && !exitAnim && !ShowcaseMode && !InCinematic;
         int exact=canPick?Studio.Pick(point):-1;
         int guideSlot = 0;
         bool guide=canPick && Hud.GuideAt(point, out guideSlot);
         int hit=guide?Selected:exact;
         if (hit >= 0 && Puzzle.Fixed(hit))
         {
-            Feedback.PlaySelect();
-            Message(GameLocale.T("fixed_notice"), 1.2f);
+            Studio.PulseFixed(hit);
+            Feedback.PlayFixedThud();
+            Message(GameLocale.T("fixed_notice"), 1.8f);
+            touchedFixedAnchor = true;
+            stuckFixedTaps++;
+            if (stuckFixedTaps >= 2 && !movedMovableOnAnchorLevel)
+                stuckCueUntil = Time.unscaledTime + 4.5f;
+            if (movedMovableOnAnchorLevel && (Mode == GameMode.Normal || Mode == GameMode.Daily))
+                CompleteMechanicTutorial("fixed_anchor");
             orbit = true;
             return;
         }
@@ -547,30 +1099,59 @@ public sealed class InterlockGame : MonoBehaviour
         Notice = "";
         pendingUndo = new UndoSnapshot { Puzzle = Puzzle.Copy(), Freed = Freed, Selected = Selected };
         dragMoved = false;
+        dragLastDir = 0;
         if (Puzzle.AxisCount(Selected) == 1)
         {
             dragAxisSlot = 0;
+            dragStartOffset = Puzzle.Offset(Selected, 0);
             Vector2 projected = Studio.SlideAxisPixels(Selected, 0);
             slide.Begin(id, point.x, point.y, projected.x, projected.y, PointerSlop());
         }
         else if (guide)
         {
             dragAxisSlot = guideSlot;
+            dragStartOffset = Puzzle.Offset(Selected, dragAxisSlot);
             Vector2 projected = Studio.SlideAxisPixels(Selected, dragAxisSlot);
             slide.Begin(id, point.x, point.y, projected.x, projected.y, PointerSlop());
         }
         else
         {
             dragAxisSlot = -1;
+            dragStartOffset = 0f;
         }
     }
     static float PointerSlop() => Mathf.Max(3f,Mathf.Min(Screen.width,Screen.height)*.008f);
 
+    bool HintIsPartialStop(int piece, int slot)
+    {
+        if (!HintTarget.HasValue || piece != Selected || slot != HintAxisSlot) return false;
+        float rem = HintTarget.Value - Puzzle.Offset(piece, slot);
+        int dir = rem >= 0f ? 1 : -1;
+        return !Puzzle.CanExit(piece, slot, dir);
+    }
+
     void FinishPointer(int id, Vector2 point)
     {
+        if (menuPointerActive && id == menuPointerId)
+        {
+            menuPointerActive = false;
+            menuPointerId = -1;
+            Hud.HandleMenuPointerEnd(point);
+            return;
+        }
         if(!held || id!=owner)return;
         Drag(id,point);
         if(!held)return;
+        if (!orbit && !exitAnim && dragMoved && Selected >= 0 && dragAxisSlot >= 0 && dragLastDir != 0)
+        {
+            if (!HintIsPartialStop(Selected, dragAxisSlot) &&
+                Puzzle.ReadyForAutoExit(Selected, dragAxisSlot, dragLastDir, dragStartOffset, onRelease: true))
+            {
+                StartExitAnimation(Selected, dragAxisSlot, Puzzle.Offset(Selected, dragAxisSlot), dragLastDir);
+                return;
+            }
+            Feedback.PlaySettle();
+        }
         if(deferredTap>=0)Select(deferredTap);
         Release();
     }
@@ -578,6 +1159,11 @@ public sealed class InterlockGame : MonoBehaviour
 
     void Drag(int id, Vector2 point)
     {
+        if (menuPointerActive && id == menuPointerId)
+        {
+            Hud.HandleMenuPointerDrag(point);
+            return;
+        }
         if (!held || id != owner) return;
         Vector2 from=previous;
         previous=point;
@@ -618,13 +1204,16 @@ public sealed class InterlockGame : MonoBehaviour
                 if (score > bestScore) { bestScore = score; bestSlot = slot; }
             }
             dragAxisSlot = bestSlot;
+            dragStartOffset = Puzzle.Offset(i, dragAxisSlot);
             Vector2 chosen = Studio.SlideAxisPixels(i, dragAxisSlot);
             slide.Begin(id, deferredPress.x, deferredPress.y, chosen.x, chosen.y, slop);
         }
         float distance = slide.Drag(id, point.x, point.y);
         if (Mathf.Abs(distance) < .00001f) return;
         int slotNow = dragAxisSlot;
+        int moveDir = distance > 0f ? 1 : -1;
         float before = Puzzle.Offset(i, slotNow);
+        bool hintPartial = HintIsPartialStop(i, slotNow);
         if (HintTarget.HasValue)
         {
             if (slotNow != HintAxisSlot) HintTarget = null;
@@ -639,6 +1228,16 @@ public sealed class InterlockGame : MonoBehaviour
         }
         float after = Puzzle.Slide(i, slotNow, distance, out bool autoExit, out Motion.Contact contact);
         bool removed = Puzzle.Removed(i);
+        if (Mathf.Abs(after - before) > .001f)
+        {
+            dragLastDir = moveDir;
+            stuckBlockedHits = 0;
+        }
+        if (!autoExit && !removed && !hintPartial && contact.Blockers == 0 &&
+            Puzzle.ReadyForAutoExit(i, slotNow, moveDir, dragStartOffset, onRelease: false))
+        {
+            autoExit = true;
+        }
         if (autoExit || removed || Mathf.Abs(after - before) > .005f) CommitPendingUndo(slotNow);
         Feedback.Observe(contact);
         if (contact.Blockers == 0 && Mathf.Abs(after - before) > .0001f)
@@ -649,6 +1248,7 @@ public sealed class InterlockGame : MonoBehaviour
             HintTarget = null;
             if (!autoExit)
             {
+                Feedback.PlaySettle();
                 Message(GameLocale.T("move_done"), 1.5f);
                 Release();
                 return;
@@ -656,22 +1256,31 @@ public sealed class InterlockGame : MonoBehaviour
         }
         if (autoExit)
         {
-            StartExitAnimation(i, slotNow, after, distance>0?1:-1);
+            StartExitAnimation(i, slotNow, after, moveDir);
             return;
         }
         if (removed)
         {
             FinalizeActiveStep(after, true);
-            Feedback.PlayRelease();
+            Feedback.PlayRelease(Freed);
             Freed++;
+            OnPieceFreedExperience();
             if (Won) Win();
+            else SaveCurrentPlayState();
             Select(-1);
             Message(GameLocale.F("piece_freed", GameLocale.PieceName(Level.pieces[i].name)), 1.5f);
             Release();
         }
         else if (contact.Blockers!=0)
         {
-            if (!contactCounted) { contactCounted = true; Analytics?.TrackContact(); }
+            if (!contactCounted)
+            {
+                contactCounted = true;
+                stuckBlockedHits++;
+                if (stuckBlockedHits >= 3 && LevelPrimaryMechanicStage != 0)
+                    stuckCueUntil = Time.unscaledTime + 4.5f;
+                if (Mode == GameMode.Normal || Mode == GameMode.Daily) Analytics?.TrackContact();
+            }
             Message(GameLocale.T("blocked"), .8f);
         }
         else if (Mathf.Abs(after-before) > .0001f) { contactCounted = false; Notice = ""; }
@@ -683,13 +1292,17 @@ public sealed class InterlockGame : MonoBehaviour
         exitIndex = i;
         exitAxisSlot = axisSlot;
         exitFrom = from;
-        exitDirection=direction;
-        exitTo=from+direction*1.35f;
+        exitDirection = direction;
+        float sepTarget = Puzzle.ExitTarget(i, axisSlot, direction);
+        exitTo = direction > 0
+            ? Mathf.Max(sepTarget + 0.45f, from + 1.35f)
+            : Mathf.Min(sepTarget - 0.45f, from - 1.35f);
         exitOtherOffset = Puzzle.AxisCount(i) > 1 ? Puzzle.Offset(i, 1 - axisSlot) : 0f;
         exitElapsed = 0f;
+        stuckCueUntil = 0f;
         FinalizeActiveStep(exitTo, true);
         Release();
-        Feedback.PlayRelease();
+        Feedback.PlayRelease(Freed);
         Studio.Highlight(i);
     }
 
@@ -703,17 +1316,22 @@ public sealed class InterlockGame : MonoBehaviour
         float target=Mathf.Lerp(exitFrom, exitTo, travel);
         float scale, flash;
         bool castShadows = true;
-        if (t < 0.25f)
+        if (t < 0.28f)
         {
-            float pop = t / 0.25f;
-            scale = Mathf.Lerp(1f, 1.06f, pop);
-            flash = Mathf.Lerp(1f, 0.35f, pop);
+            float pop = t / 0.28f;
+            scale = Mathf.Lerp(1f, 1.055f, Mathf.Sin(pop * Mathf.PI * 0.5f));
+            flash = Mathf.Lerp(0.85f, 0.32f, pop);
+        }
+        else if (t < 0.44f)
+        {
+            scale = 1.055f;
+            flash = Mathf.Lerp(0.32f, 0.14f, (t - 0.28f) / 0.16f);
         }
         else
         {
-            float u = (t - 0.25f) / 0.75f;
-            scale = Mathf.Lerp(1.06f, 0.02f, u * u * (3f - 2f * u));
-            flash = Mathf.Lerp(0.35f, 0f, u);
+            float u = (t - 0.44f) / 0.56f;
+            scale = Mathf.Lerp(1.055f, 0.02f, u * u * (3f - 2f * u));
+            flash = Mathf.Lerp(0.14f, 0f, u);
             castShadows = u < 0.45f;
         }
         Vector3 offset = PieceWorldOffset(i, exitAxisSlot, target, exitOtherOffset) + Studio.PieceCenter(i) * (1f - scale);
@@ -722,24 +1340,34 @@ public sealed class InterlockGame : MonoBehaviour
         if(t>=1f)
         {
             Studio.SetPieceVisual(i, 1f, 0f, true);
+            Puzzle.Slide(i, exitAxisSlot, exitDirection * float.MaxValue, out _);
             bool removed=Puzzle.FinishExit(i,exitAxisSlot,exitDirection);
             Studio.Place(i,PieceWorldOffset(i,exitAxisSlot,removed?exitTo:exitFrom,exitOtherOffset),removed);
             exitAnim = false;
             exitIndex = -1;
             if (!removed) return;
             Freed++;
+            OnPieceFreedExperience();
             if (Won) Win();
+            else SaveCurrentPlayState();
             Select(-1);
             Message(GameLocale.F("piece_freed", GameLocale.PieceName(Level.pieces[i].name)), 1.5f);
         }
+    }
+
+    void OnPieceFreedExperience()
+    {
+        if (Mode != GameMode.Normal && Mode != GameMode.Daily) return;
+        if (Level != null && Level.id == "first-touch" && HasOrbited) CompleteMechanicTutorial("orbit_basics");
+        if (LevelHasAnchor) CompleteMechanicTutorial("fixed_anchor");
     }
 
     void ComputeDisplayLayout(out Vector3[] targets, out float scale)
     {
         Vector3 right=Studio.Lens.transform.right;
         int count = Level.pieces.Length;
-        const float gap=.25f;
-        float width = Mathf.Min(5.75f, 1.2f * count + gap * (count - 1));
+        const float gap=.22f;
+        float width = Mathf.Min(6.35f, 1.45f * count + gap * (count - 1));
         var bounds = new Bounds[count];
         var spans = new float[count];
         float total=0;
@@ -882,6 +1510,11 @@ public sealed class InterlockGame : MonoBehaviour
         Vector2 mouse=Input.mousePosition;
         if(Input.GetMouseButtonDown(0))Begin(MouseId,mouse);
         if(Input.GetMouseButtonDown(1))Begin(RightMouseId,mouse,true);
+        if(menuPointerActive && menuPointerId==MouseId)
+        {
+            if(Input.GetMouseButton(0))Drag(MouseId,mouse);
+            else if(Input.GetMouseButtonUp(0)) FinishPointer(MouseId,mouse);
+        }
         if(held && (owner==MouseId || owner==RightMouseId))
         {
             int button=owner==MouseId?0:1;
@@ -889,6 +1522,8 @@ public sealed class InterlockGame : MonoBehaviour
             else if(Input.GetMouseButtonUp(button)) FinishPointer(owner,mouse);
         }
         float wheel=Input.mouseScrollDelta.y;
+        if (LevelMenu && wheel != 0f)
+            Hud.HandleMenuScroll(wheel * 28f);
         if(!held && !LevelMenu && Hud.IsStage(mouse) && wheel!=0f)
             Studio.Zoom(Mathf.Exp(wheel*.10f));
     }
@@ -907,7 +1542,7 @@ public sealed class InterlockGame : MonoBehaviour
             active++;
         }
 
-        if(active==0 && held && Input.touchCount==1)
+        if(active==0 && (held || menuPointerActive) && Input.touchCount==1)
         {
             Touch ended=Input.GetTouch(0);
             if(ended.phase==TouchPhase.Ended) FinishPointer(ended.fingerId,ended.position);
@@ -970,26 +1605,33 @@ public sealed class InterlockGame : MonoBehaviour
         touchOwnership.Cancel();
     }
 
-    void OnApplicationFocus(bool focus) { if (!focus) { Interrupt(); Analytics?.Flush(); } }
+    void OnApplicationFocus(bool focus)
+    {
+        if (!focus)
+        {
+            Interrupt();
+            SaveCurrentPlayState();
+            Analytics?.Flush();
+        }
+    }
     void OnApplicationPause(bool paused)
     {
+        bool playableActive = (Mode == GameMode.Normal || Mode == GameMode.Daily) && Puzzle != null && !Won;
         if (paused)
         {
             Interrupt();
-            if (Puzzle != null && !Won && (Cinematic == null || !Cinematic.Active))
-                Analytics?.TrackLevelLeave("background", Freed);
-            Analytics?.TrackSessionEnd();
+            SaveCurrentPlayState();
+            Analytics?.Pause(Freed, playableActive);
         }
         else
         {
-            if (Puzzle != null && !Won && (Cinematic == null || !Cinematic.Active))
-                Analytics?.TrackLevelResume("foreground");
+            Analytics?.Resume(playableActive);
         }
     }
     void OnApplicationQuit()
     {
-        if (Puzzle != null && !Won && (Cinematic == null || !Cinematic.Active))
-            Analytics?.TrackLevelLeave("quit", Freed);
-        Analytics?.TrackSessionEnd();
+        bool playableActive = (Mode == GameMode.Normal || Mode == GameMode.Daily) && Puzzle != null && !Won;
+        SaveCurrentPlayState();
+        Analytics?.Quit(Freed, playableActive);
     }
 }

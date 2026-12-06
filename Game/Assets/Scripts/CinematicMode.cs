@@ -1,9 +1,21 @@
 using UnityEngine;
 
 // Developer-only tool for recording clean 9:16 marketing videos using production physics & foley.
-// Hidden from normal player UI; triggered via 'C' key (Mac/Editor) or 5 quick logo taps on device.
+// Isolated from production builds via compile guards (UNITY_EDITOR || DEVELOPMENT_BUILD || INTERLOCK_QA || GECME_DEV_TOOLS).
 public sealed class CinematicMode : MonoBehaviour
 {
+    public static bool IsBuildEnabled
+    {
+        get
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || INTERLOCK_QA || GECME_DEV_TOOLS
+            return true;
+#else
+            return false;
+#endif
+        }
+    }
+
     static readonly string[] HeroIds = { "ince-gecit", "kose", "labirent", "basyapit" };
     static readonly string[] HeroLabels = { "L11", "L21", "L24", "L30" };
     static readonly float[] OrbitSpeeds = { 0f, 14f, 26f };
@@ -36,6 +48,7 @@ public sealed class CinematicMode : MonoBehaviour
 
     public bool HandleLogoTap()
     {
+        if (!IsBuildEnabled) return false;
         float now = Time.unscaledTime;
         if (now - lastLogoTap > 2.5f) logoTaps = 0;
         lastLogoTap = now;
@@ -51,18 +64,19 @@ public sealed class CinematicMode : MonoBehaviour
 
     public void Toggle()
     {
+        if (!IsBuildEnabled) return;
         if (Active) Exit();
         else Enter();
     }
 
     public void Enter()
     {
-        if (game == null || Active) return;
+        if (!IsBuildEnabled || game == null || Active) return;
         Active = true;
         PanelHidden = false;
         Looping = false;
         state = PlayState.Idle;
-        game.Restart();
+        game.EnterCinematicMode();
         ApplyFraming();
     }
 
@@ -74,15 +88,14 @@ public sealed class CinematicMode : MonoBehaviour
         Looping = false;
         state = PlayState.Idle;
         animPiece = -1;
-        game.Studio.ResetView();
-        game.Restart();
+        game.ExitCinematicMode();
     }
 
     public void StartAutoSolve(bool loop)
     {
-        if (!Active || game == null) return;
+        if (!IsBuildEnabled || !Active || game == null) return;
         Looping = loop;
-        game.Restart();
+        game.ResetCinematicLevel();
         ApplyFraming();
         state = PlayState.WaitBeforeSolve;
         stateTimer = 0.55f;
@@ -90,7 +103,7 @@ public sealed class CinematicMode : MonoBehaviour
 
     public void TriggerReassemble()
     {
-        if (!Active || game == null || !game.CanReassemble) return;
+        if (!IsBuildEnabled || !Active || game == null || !game.CanReassemble) return;
         Looping = false;
         game.Reassemble();
         ApplyFraming();
@@ -106,14 +119,14 @@ public sealed class CinematicMode : MonoBehaviour
 
     void JumpHero(string id)
     {
-        if (game == null || game.Levels == null) return;
+        if (!IsBuildEnabled || game == null || game.Levels == null) return;
         for (int i = 0; i < game.Levels.Length; i++)
         {
             if (game.Levels[i].id == id)
             {
                 state = PlayState.Idle;
                 Looping = false;
-                game.LoadLevel(i);
+                game.LoadCinematicLevel(i);
                 ApplyFraming();
                 return;
             }
@@ -122,18 +135,18 @@ public sealed class CinematicMode : MonoBehaviour
 
     void StepLevel(int delta)
     {
-        if (game == null || game.Levels == null) return;
+        if (!IsBuildEnabled || game == null || game.Levels == null) return;
         int n = game.Levels.Length;
         int next = (game.LevelIndex + delta + n) % n;
         state = PlayState.Idle;
         Looping = false;
-        game.LoadLevel(next);
+        game.LoadCinematicLevel(next);
         ApplyFraming();
     }
 
     void Update()
     {
-        if (game == null) return;
+        if (!IsBuildEnabled || game == null) return;
         if (Input.GetKeyDown(KeyCode.C)) Toggle();
         if (!Active) return;
         if (Input.GetKeyDown(KeyCode.H)) PanelHidden = !PanelHidden;

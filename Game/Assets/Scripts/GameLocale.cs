@@ -42,12 +42,25 @@ public static class GameLocale
     {
         { "levels",            ("Bölümler",                          "Levels") },
         { "close",             ("Kapat",                             "Close") },
+        { "back",              ("Geri",                              "Back") },
         { "reset_view",        ("Bakışı sıfırla",                    "Reset view") },
+        { "reset_confirm",     ("Sıfırlamak için tekrar dokun",      "Tap again to reset") },
+        { "continue_play",     ("Devam et",                          "Continue") },
+        { "play_cta",          ("Oyna",                              "Play") },
+        { "all_levels_sub",    ("{0} / {1} kilit açıldı",            "{0} / {1} locks opened") },
+        { "all_filter",        ("Tümü",                              "All") },
+        { "settings",          ("Ayarlar",                           "Settings") },
+        { "language_label",    ("Dil",                               "Language") },
+        { "sound_label",       ("Ses",                               "Sound") },
+        { "sound_on",          ("Açık",                              "On") },
+        { "sound_off",         ("Kapalı",                            "Off") },
+        { "test_data_label",   ("Test verisi",                       "Test data") },
         { "done",              ("Bitti",                             "Done") },
         { "unlocked",          ("Kilit açıldı",                      "Unlocked") },
-        { "added_collection",  ("Vitrine eklendi · {0} / {1}",       "Added to Collection · {0} / {1}") },
+        { "added_collection",  ("Koleksiyonuma eklendi · {0}/{1}",   "Added to My Collection · {0}/{1}") },
         { "replay",            ("Yeniden oyna",                      "Play again") },
         { "next_level",        ("Sonraki bölüm",                     "Next level") },
+        { "return_progress",   ("Kaldığın bölüme dön",               "Back to puzzle") },
         { "reassemble",        ("Birleştir",                         "Reassemble") },
         { "reassembling",      ("Birleştiriliyor…",                  "Reassembling…") },
         { "tap_piece",         ("Parçaya dokun",                     "Tap a piece") },
@@ -65,28 +78,39 @@ public static class GameLocale
         { "hint_fwd_fmt",      ("İpucu · İleri {0} birim",           "Hint · Forward {0}") },
         { "undone",            ("Geri alındı.",                      "Undone.") },
         { "no_path",           ("Bir çözüm yolu bulunamadı.",        "No path found.") },
+        { "hint_limit",        ("Karmaşık konum · Geri al dene",     "Complex state · Try Undo first") },
         { "move_done",         ("Hamle tamamlandı.",                 "Move complete.") },
         { "piece_freed",       ("{0} ayrıldı.",                      "{0} freed.") },
         { "blocked",           ("Temas · Bir parça yolu tutuyor",    "Blocked · Piece in the way") },
-        { "fixed_notice",      ("Sabit gövde · Renkli parçaları kaydır", "Fixed frame · Slide colored pieces") },
+        { "fixed_notice",      ("Sabit · Renklileri kaydır",         "Fixed · Slide colored") },
         { "onboard_orbit",     ("360° döndür",                       "Rotate 360°") },
         { "onboard_anchor",    ("Sabit gövde",                       "Fixed frame") },
         { "onboard_captive",   ("Yarım kaydır",                      "Slide halfway") },
         { "onboard_corner",    ("L-kayma · 2 eksen",                 "L-slide · 2 axes") },
+        { "lesson_orbit",      ("360° döndürmek için boş alanı sürükle.", "Drag empty space to rotate 360°.") },
         { "lesson_anchor",     ("Taş ve ahşap gövdeler sabittir; renkli parçaları çıkar.", "Stone & wood frames are fixed; free the colored pieces.") },
         { "lesson_captive",    ("Bazı parçalar önce kenara kaydırılır.", "Some pieces must park aside first.") },
         { "lesson_corner",     ("Çift eksenli parça iki yöne kayabilir.", "Dual-axis pieces can slide in two directions.") },
         { "coll_flow",         ("01 · Akış",                         "01 · Flow") },
         { "coll_captive",      ("02 · Esaret",                       "02 · Captive") },
         { "coll_mastery",      ("03 · Ustalık",                      "03 · Mastery") },
-        { "copy_log",          ("Veri",                              "Data") },
+        { "coll_flow_sub",     ("Temel kayma ve sıralama",           "Core sliding & order") },
+        { "coll_captive_sub",  ("Sabit gövdeler ve ara duraklar",    "Fixed frames & parking") },
+        { "coll_mastery_sub",  ("İki eksenli dirsek kilitleri",      "Dual-axis corner locks") },
+        { "copy_log",          ("Kopyala",                           "Copy") },
         { "log_copied",        ("Test verisi kopyalandı.",           "Test data copied.") },
-        { "daily_lock",        ("Günün Kilidi",                      "Daily Lock") },
-        { "daily_done",        ("Günün Kilidi ✓",                    "Daily Lock ✓") },
-        { "showcase",          ("Vitrin",                            "Collection") },
-        { "showcase_sub",      ("360° incelemek için döndür",        "Drag to inspect 360°") },
+        { "daily_lock",        ("Günün Bulmacası",                   "Daily Puzzle") },
+        { "daily_done",        ("Günün Bulmacası ✓",                 "Daily Puzzle ✓") },
+        { "daily_tag",         ("GÜNÜN BULMACASI",                   "DAILY PUZZLE") },
+        { "showcase",          ("Koleksiyonum",                      "My Collection") },
+        { "showcase_sub",      ("360° incele · Döndür",              "Drag to inspect 360°") },
         { "showcase_empty",    ("Önce bir kilit çöz.",               "Solve a lock first.") },
+        { "vitrin_sub",        ("Çözülenlere dokun · 360° incele",   "Tap solved locks · inspect 360°") },
+        { "vitrin_empty",      ("Çözdüğün kilitler burada birikir",  "Solved locks gather here") },
+        { "collections_label", ("KOLEKSİYONLAR",                     "COLLECTIONS") },
+        { "locked_lock",       ("Kilitli",                           "Locked") },
         { "play_lock",         ("Oyna",                              "Play") },
+        { "in_progress",       ("Devam ediyor",                      "In progress") },
     };
 
     static readonly Dictionary<string, string> ColorEn = new Dictionary<string, string>
@@ -97,8 +121,14 @@ public static class GameLocale
         { "Mor",          "Purple" },
         { "Mavi",         "Blue" },
         { "Pembe",        "Pink" },
+        { "Petrol",       "Teal" },
+        { "Hardal",       "Mustard" },
+        { "Adaçayı",      "Sage" },
+        { "Kobalt",       "Cobalt" },
+        { "Erik",         "Plum" },
         { "Taş Gövde",    "Stone Frame" },
         { "Ahşap Gövde",  "Wood Frame" },
+        { "Sabit Gövde",  "Fixed Frame" },
     };
 
     static readonly Dictionary<string, string> TitleEn = new Dictionary<string, string>
@@ -180,6 +210,13 @@ public static class GameLocale
         if (collectionId == "mastery") return T("coll_mastery");
         if (collectionId == "captive") return T("coll_captive");
         return T("coll_flow");
+    }
+
+    public static string CollectionSubtitle(string collectionId)
+    {
+        if (collectionId == "mastery") return T("coll_mastery_sub");
+        if (collectionId == "captive") return T("coll_captive_sub");
+        return T("coll_flow_sub");
     }
 
     public static string HintDetail(bool canExit, float remaining)

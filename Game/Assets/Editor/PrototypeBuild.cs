@@ -43,6 +43,17 @@ public static class PrototypeBuild
         PlayerSettings.colorSpace=ColorSpace.Linear;
         foreach(var target in new[]{NamedBuildTarget.Standalone,NamedBuildTarget.iOS,NamedBuildTarget.Android})
             PlayerSettings.SetApplicationIdentifier(target,"studio.gecme.interlock");
+        foreach (var path in Directory.GetFiles("Assets/Resources/Thumbnails", "*.png"))
+        {
+            var imp = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (imp != null && (imp.mipmapEnabled || imp.wrapMode != TextureWrapMode.Clamp || imp.textureCompression != TextureImporterCompression.Uncompressed))
+            {
+                imp.mipmapEnabled = false;
+                imp.wrapMode = TextureWrapMode.Clamp;
+                imp.textureCompression = TextureImporterCompression.Uncompressed;
+                imp.SaveAndReimport();
+            }
+        }
         AssetDatabase.SaveAssets();
     }
 
@@ -59,6 +70,14 @@ public static class PrototypeBuild
     {
         PlayerSettings.iOS.sdkVersion=iOSSdkVersion.DeviceSDK;
         Build(BuildTarget.iOS,"iOS-Device");
+    }
+
+    public static void WebGL()
+    {
+        PlayerSettings.WebGL.compressionFormat=WebGLCompressionFormat.Gzip;
+        PlayerSettings.WebGL.decompressionFallback=true;
+        PlayerSettings.WebGL.dataCaching=true;
+        Build(BuildTarget.WebGL,"AlphaWeb");
     }
 
     public static void Simulator()
@@ -85,8 +104,13 @@ public static class PrototypeBuild
         Directory.CreateDirectory(dir);
         var options=new BuildPlayerOptions{scenes=new[]{ScenePath},target=target,
             locationPathName=Path.Combine(dir,file),options=BuildOptions.None};
+        var defines = new System.Collections.Generic.List<string>();
         if(Environment.GetEnvironmentVariable("GECME_QA_BUILD")=="1")
-            options.extraScriptingDefines=new[]{"INTERLOCK_QA"};
+            defines.Add("INTERLOCK_QA");
+        if(Environment.GetEnvironmentVariable("GECME_DEV_TOOLS")=="1")
+            defines.Add("GECME_DEV_TOOLS");
+        if(defines.Count>0)
+            options.extraScriptingDefines=defines.ToArray();
         var report=BuildPipeline.BuildPlayer(options);
         if(report.summary.result!=BuildResult.Succeeded)throw new Exception("Build failed: "+report.summary.result);
         Debug.Log("PLAYABLE "+report.summary.outputPath);

@@ -9,7 +9,18 @@ public sealed class PlaytestProbe : MonoBehaviour
 {
     [Serializable] public class Target {public float x,y,dx,dy,offset;public bool visible,removed;}
     [Serializable] public class Frame
-    { public int selected,count,touches,w,h,level,menuPage,analyticsEvents; public bool[] completed; public bool won,hasHint,canUndo,menuOpen; public uint blockers; public float zoom; public Vector2 guide,view; public float hintTarget; public float yaw,pitch; public string notice,lang; public Target[] parts; public Vector2 reset,hint,undo,replay,empty,levels,next,first,pageNext,pagePrev,langButton; public Vector2[] emptyPoints,levelRows; }
+    {
+        public int selected,count,touches,w,h,level,normalLevel,menuView,selectedCollection,analyticsEvents,onboardingStage;
+        public string mode,notice,lang;
+        public bool[] completed;
+        public bool won,hasHint,canUndo,menuOpen,resetArmed,showcaseMode,playingDaily;
+        public uint blockers;
+        public float zoom,hintTarget,yaw,pitch,roll;
+        public Vector2 guide,view,reset,hint,undo,replay,empty,levels,next,first,langButton;
+        public Vector2 continueButton,levelsMenuButton,settingsButton,menuCloseButton,menuBackButton,dailyButton,showcaseButton,showcasePrev,showcaseNext,showcasePlay,mechanicHelp;
+        public Target[] parts;
+        public Vector2[] emptyPoints,collectionCards,collectionTiles,vitrinTiles;
+    }
     InterlockGame game;
     string directory;
     uint lastBlockers;
@@ -36,18 +47,31 @@ public sealed class PlaytestProbe : MonoBehaviour
             if(game.Puzzle==null)continue;
             int pieceCount=Mathf.Clamp(game.Level.pieces.Length,1,12);
             if(game.Feedback.Current!=0) lastBlockers=game.Feedback.Current;
-            var frame=new Frame {selected=game.Selected,count=game.Freed,touches=game.TouchStarts,
-                level=game.LevelIndex,menuPage=game.Hud.MenuPage,menuOpen=game.LevelMenu,
+            var frame=new Frame {
+                selected=game.Selected,count=game.Freed,touches=game.TouchStarts,
+                level=game.LevelIndex,normalLevel=game.NormalLevelIndex,
+                menuView=game.Hud.MenuViewIndex,selectedCollection=game.Hud.SelectedCollection,
+                menuOpen=game.LevelMenu,mode=game.Mode.ToString(),
+                showcaseMode=game.ShowcaseMode,playingDaily=game.PlayingDaily,
+                resetArmed=game.ResetArmed,onboardingStage=game.OnboardingStage,
                 analyticsEvents=game.Analytics!=null?game.Analytics.EventCount:0,
-                pageNext=game.Hud.ActionCenter("pageNext"),pagePrev=game.Hud.ActionCenter("pagePrev"),
-                levelRows=System.Array.ConvertAll(new[]{0,1,2,3,4},game.Hud.LevelRowCenter),completed=System.Array.ConvertAll(game.Levels,l=>PlayerPrefs.GetInt("gecme.done."+l.id)==1),
+                collectionCards=Array.ConvertAll(new[]{0,1,2},game.Hud.CollectionCardCenter),
+                collectionTiles=Array.ConvertAll(new[]{0,1,2,3,4,5,6,7,8,9},game.Hud.CollectionTileCenter),
+                vitrinTiles=Array.ConvertAll(new[]{0,1,2,3,4,5},game.Hud.VitrinTileCenter),
+                completed=Array.ConvertAll(game.Levels,l=>PlayerPrefs.GetInt("gecme.done."+l.id)==1),
                 levels=game.Hud.ActionCenter("levels"),next=game.Hud.ActionCenter("next"),first=game.Hud.ActionCenter("first"),
+                continueButton=game.Hud.ActionCenter("continue"),levelsMenuButton=game.Hud.ActionCenter("levelsMenu"),settingsButton=game.Hud.ActionCenter("settings"),
+                menuCloseButton=game.Hud.ActionCenter("menuClose"),
+                menuBackButton=game.Hud.ActionCenter("menuBack"),dailyButton=game.Hud.ActionCenter("daily"),
+                showcaseButton=game.Hud.ActionCenter("showcase"),showcasePrev=game.Hud.ActionCenter("showcasePrev"),
+                showcaseNext=game.Hud.ActionCenter("showcaseNext"),showcasePlay=game.Hud.ActionCenter("showcasePlay"),
+                mechanicHelp=game.Hud.ActionCenter("mechanicHelp"),
                 won=game.Won,zoom=game.Studio.ZoomFactor,blockers=lastBlockers,view=game.Hud.ActionCenter("view"),
                 guide=game.Selected>=0?game.Hud.GuideCenter():Vector2.zero,hasHint=game.HintTarget.HasValue,canUndo=game.CanUndo,
                 hintTarget=game.HintTarget.GetValueOrDefault(),notice=game.Notice,lang=game.Language,w=Screen.width,h=Screen.height,
                 reset=game.Hud.ActionCenter("reset"),hint=game.Hud.ActionCenter("hint"),undo=game.Hud.ActionCenter("undo"),replay=game.Hud.ActionCenter("replay"),
                 langButton=game.Hud.ActionCenter("lang"),
-                yaw=game.Studio.Lens.transform.eulerAngles.y,pitch=game.Studio.Lens.transform.eulerAngles.x,parts=new Target[pieceCount]};
+                yaw=game.Studio.CameraYaw,pitch=game.Studio.CameraPitch,roll=game.Studio.CameraRoll,parts=new Target[pieceCount]};
             var emptyPoints=new System.Collections.Generic.List<Vector2>();
             foreach(var y in new[]{.53f,.43f,.36f,.64f,.30f})
                 foreach(var x in new[]{.22f,.78f,.12f,.88f,.06f,.94f,.34f,.66f})

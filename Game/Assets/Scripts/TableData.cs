@@ -53,8 +53,22 @@ public sealed class SolidData
 
     public Mesh MakeMesh(string name)
     {
-        var mesh = new Mesh { name = name, vertices = Vectors(positions), triangles = indices, normals = Vectors(normals) };
+        var verts = Vectors(positions);
+        var norms = Vectors(normals);
+        var uvs = new Vector2[verts.Length];
+        const float uvScale = 0.55f;
+        for (int i = 0; i < verts.Length; i++)
+        {
+            Vector3 v = verts[i];
+            Vector3 n = i < norms.Length ? norms[i] : Vector3.up;
+            float ax = Mathf.Abs(n.x), ay = Mathf.Abs(n.y), az = Mathf.Abs(n.z);
+            if (ax >= ay && ax >= az) uvs[i] = new Vector2(v.z, v.y) * uvScale;
+            else if (ay >= ax && ay >= az) uvs[i] = new Vector2(v.x, v.z) * uvScale;
+            else uvs[i] = new Vector2(v.x, v.y) * uvScale;
+        }
+        var mesh = new Mesh { name = name, vertices = verts, triangles = indices, normals = norms, uv = uvs };
         mesh.RecalculateBounds();
+        mesh.RecalculateTangents();
         return mesh;
     }
 }
