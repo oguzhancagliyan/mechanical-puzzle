@@ -2,9 +2,11 @@
 from collections import Counter
 import json
 import math
+import os
 from pathlib import Path
 
-root = Path(__file__).resolve().parents[2] / 'Game/Assets/Resources/Demo'
+root = Path(os.environ.get('MESH_ROOT', Path(__file__).resolve().parents[2] / 'Game/Assets/Resources/Demo'))
+assert any(root.glob('*/Level.json')), root
 level_ids, orders = set(), set()
 total = 0
 for path in sorted(root.glob('*/Level.json')):
