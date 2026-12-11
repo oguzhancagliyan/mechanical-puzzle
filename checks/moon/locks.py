@@ -74,5 +74,5 @@ with tempfile.TemporaryDirectory() as directory:
     code = code.replace('/* fits */', auger_fits)
     (d/'Test.cs').write_text(code.replace('// CASES', '\n'.join(cases)))
     subprocess.run(['mcs','-langversion:latest','-out:'+str(d/'test.exe'),str(d/'Test.cs'),
-                    str(assets/'Scripts/Motion.cs'),str(moon/'MoonDrive.cs'),str(moon/'MoonLinks.cs'),str(moon/'KeyPath.cs')],check=True)
+                    str(assets/'Scripts/Motion.cs'),str(moon/'MoonDrive.cs'),str(moon/'MoonLinks.cs'),str(moon/'MoonJournal.cs'),str(moon/'KeyPath.cs')],check=True)
     subprocess.run(['mono',str(d/'test.exe')],check=True,timeout=120)

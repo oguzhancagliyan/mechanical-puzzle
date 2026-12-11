@@ -2,6 +2,24 @@
 
 On beş bölümlük bağımsız Unity denemesi. Alpha'nın açılış sahnesi, otuz bölümü, kayıtları ve hareket motoru korunuyor. Unity'de `Game/Assets/MoonKey/Moon.unity` sahnesini açıp Play'e bas.
 
+## Ana menü ve koleksiyon
+
+<img src="docs/moon/ana-menu.png" alt="Ana menü" width="205"> <img src="docs/moon/bolumler.png" alt="Bölüm seçimi" width="205"> <img src="docs/moon/koleksiyon.png" alt="Koleksiyon" width="205">
+
+- **Başla ve Devam et** · Son oynadığın kilit açılır. İlk kez çözdüğünde oyun sıradaki çözülmemiş kilidi önerir. Sona gelirsen arada bıraktığın kilitleri baştan tarar.
+- **Bölümler** · İlk Işık, Gökyüzü ve Gece Yarısı sayfalarındaki tüm kilitleri istediğin sırada dene. Oyun içinde dört kareye dokununca bölüm listesi açılır. Sol ok aynı oyuna döner, ev simgesi ana menüye götürür.
+- **Koleksiyon** · Yıldızlı bir kilidi seçip sürükleyerek döndür veya iki parmakla yakınlaştır. Oklar sadece kazandığın kilitler arasında gezinir. Gölgeli bir nesneye dokunursan ilgili bölüm başlar. Zafer ekranındaki koleksiyon düğmesi yeni kazandığın kilidi gösterir.
+
+<img src="docs/moon/ilk-yildiz.png" alt="İlk yıldız" width="205"> <img src="docs/moon/incele.png" alt="Kilit inceleme" width="205">
+
+### Kayıt ve kontrol
+
+Eski `moon.key.<id>` yıldızları ve ses tercihi korunur. İlerleme bu cihazda tutulur. `moon.key.last` önerilen bölümün kimliğidir. `moon.key.moves.<id>` her bölümün bitmiş hamlelerini saklar. Yeniden açılışta hamleler C# motorunda sırayla oynatılır ve geri alma geçmişi oluşur. Yarım sürükleme, kamera açısı ve ipucu seçimi kayda girmez. Yeniden başlatma sadece o kilidin hamlelerini siler. Yıldızlar korunur.
+
+Kabul testi için bir kilitte birkaç hamle yap, uygulamayı kapat, yeniden aç ve devam et. Önceki hamleyi geri al. Başka bir bölüme geçip önceki kilide dön. Çözülen kilidi koleksiyonda çevir, tekrar çöz ve toplam yıldız sayısının artmadığını doğrula. Testi hem yeni kurulumda hem eski sürümün kayıtlarıyla yap.
+
+## İlk beş kilit
+
 <img src="docs/moon/ay-kapisi.png" alt="Ay Kapısı" width="265"> <img src="docs/moon/tutulma.png" alt="Tutulma" width="265">
 
 <img src="docs/moon/arka-yuz.png" alt="Ayın Arka Yüzü" width="205"> <img src="docs/moon/gelgit.png" alt="Gelgit" width="205"> <img src="docs/moon/yildiz-yolu.png" alt="Yıldız Yolu" width="205">
@@ -50,6 +68,8 @@ Bölüm menüsünün üstündeki oklar üç sayfa arasında geçiş yapar. Önce
 - **Çifte İz** · Aynı anahtara bağlı iki yıldızın farklı kanallardan geçmesi gerekir. Bir yıldızın önündeki açık yol diğerinin önünde kapalı olabilir.
 
 ## Üretim ve denetim
+
+Model veya renk değişirse Unity’de **Geçme → Ay Kapısı → Koleksiyon görsellerini üret** komutunu kullan. Komut sahnedeki kilitleri çizip `Miniatures.png` dosyasına yazar. Ekran kartları bu tek dokuyu kullanır. Tam boy incelemede bölümün gerçek 3D modelleri yüklenir.
 
 ```sh
 python3 tools/moon_keys.py  # yalnızca geometriyi yeniden üretmek için, Blender gerekir

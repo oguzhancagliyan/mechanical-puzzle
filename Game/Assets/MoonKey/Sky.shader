@@ -23,6 +23,8 @@ Shader "Gecme/MoonSky"
                 a+=dot(a,a.yzx+33.33);
                 return frac((a.x+a.y)*a.z);
             }
+            float _Gallery;
+            float4 _Dial;
             float4 frag(V i) : SV_Target {
                 float2 p=i.uv*_ScreenParams.xy/min(_ScreenParams.x,_ScreenParams.y);
                 float2 q=p-float2(0,.025);
@@ -44,6 +46,29 @@ Shader "Gecme/MoonSky"
                 }
                 col+=float3(.77,.65,.92)*star*pow(sparkle,5)*(.66+.27*sin(1.5*_Time.y+cell.x+cell.y*4));
                 col*=1-.36*exp(-dot(float2(p.x*4,(p.y+.385)*28),float2(p.x*4,(p.y+.385)*28)));
+                if(_Gallery>.5) {
+                    float2 d=(i.uv+.5-_Dial.xy)*float2(_ScreenParams.x/_ScreenParams.y,1)/max(_Dial.z,.1);
+                    float r=length(d);
+                    float g=exp(-dot(p,p)*3.3);
+                    col=float3(.009,.006,.03)+float3(.048,.027,.117)*g;
+                    col+=float3(.014,.015,.055)*saturate(p.y+.45);
+                    if(_Gallery<1.5) {
+                        col+=float3(.119,.055,.235)*exp(-3.7*r*r);
+                        col+=float3(.064,.063,.235)*exp(-16*dot(d-float2(.24,.16),d-float2(.24,.16)));
+                        float a=atan2(d.y,d.x);
+                        float px=max(.001,_Dial.w/_Dial.z);
+                        float ticks=pow(saturate(cos(60*a)),12)*step(abs(r-.462),.009);
+                        float marks=pow(saturate(cos(12*a)),32)*step(abs(r-.46),.017);
+                        float rim=1-smoothstep(.0003,px*1.7,abs(r-.485));
+                        rim+=.52*(1-smoothstep(.0002,px*1.6,abs(r-.436)));
+                        col+=float3(.74,.47,.27)*(.24*rim+.26*ticks+.56*marks)*(.65+.35*cos(3*a+_Time.y*.54));
+                        float2 e=mul(float2x2(.927,.375,-.375,.927),d);
+                        float path=length(e*float2(1,2.9));
+                        col+=float3(.83,.61,.47)*.18*(1-smoothstep(.0005,.005,abs(path-.584)));
+                        col*=1-.43*exp(-dot(d*float2(5,29)+float2(0,10),d*float2(5,29)+float2(0,10)));
+                    }
+                    col+=float3(.88,.72,1)*star*pow(sparkle,4)*(.65+.32*sin(1.5*_Time.y+cell.x+cell.y*4));
+                }
                 col+=(hash(floor(i.pos.xy))-.5)*.002;
                 return float4(col,1);
             }

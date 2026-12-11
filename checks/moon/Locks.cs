@@ -7,6 +7,9 @@ class Locks
 
     static void Main()
     {
+        var earned=new[]{true,false,true,false};
+        if(MoonJournal.Next(earned,2)!=3 || MoonJournal.Next(earned,4)!=1 ||
+           MoonJournal.Next(new[]{true,true},1)!=-1)throw new Exception("Progress order");
         // CASES
     }
 
@@ -23,6 +26,39 @@ class Locks
                 throw new Exception("Exit did not detach");
         }
         if(!test.Removed(0)) throw new Exception("Key did not leave the lock");
+    }
+
+    // Relaunch after each stroke. Verify the saved game and all undo frames,
+    // then resume from the reconstructed state rather than the original.
+    static void CheckResume(MoonDrive start)
+    {
+        var journal=new MoonJournal();
+        var path=start.Copy();
+        var keys=new List<string>();
+        while(!path.Removed(0))
+        {
+            if(!KeyPath.Next(path,out var hint) || keys.Count>16)throw new Exception("Bad saved path");
+            keys.Add(KeyPath.Key(path));
+            int delta=hint.Target-(int)path.Offset(hint.Piece,hint.Slot);
+            path.Move(hint.Piece,hint.Slot,delta);
+            if(path.Removed(0))break;
+            journal.Add(hint.Piece,hint.Slot,delta,path.Removed(hint.Piece));
+            var restored=start.Copy();
+            var stack=new Stack<MoonDrive>();
+            var saved=journal.Encode();
+            var copy=new MoonJournal();
+            if(copy.Restore(saved+";broken",ref restored,stack) || stack.Count!=0 ||
+               KeyPath.Key(restored)!=KeyPath.Key(start))throw new Exception("Partial restore");
+            if(!copy.Restore(saved,ref restored,stack) || KeyPath.Key(restored)!=KeyPath.Key(path) ||
+                stack.Count!=keys.Count)throw new Exception("Resume mismatch");
+            for(int i=keys.Count-1;i>=0;i--)
+            {
+                if(KeyPath.Key(stack.Pop())!=keys[i])throw new Exception("Missing undo frame");
+                copy.Undo();
+            }
+            if(copy.Encode()!="")throw new Exception("Undo left a checkpoint");
+            path=restored;
+        }
     }
 
     static void Run(string name, MoonDrive start, int minimum, int expected)
@@ -69,6 +105,7 @@ class Locks
         if(name=="cocoon")Replay(start,(0,0,1),(5,0,-1),(4,0,-3),(3,0,5),(2,0,5),(5,0,1),(0,0,-5));
         if(name=="auger")Replay(start,(0,1,1),(0,0,-2),(0,1,1),(0,1,1),(0,0,-2),(0,1,1),(0,0,-2));
         if(name=="duet")Replay(start,(0,1,-2),(2,0,1),(0,0,-4),(0,1,2),(2,0,-1),(0,0,2),(0,1,2),(3,0,-1),(0,0,-4));
+        CheckResume(start);
         var states = new Queue<MoonDrive>();
         states.Enqueue(start);
         var seen = new HashSet<string>();

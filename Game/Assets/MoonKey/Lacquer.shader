@@ -22,6 +22,7 @@ Shader "Gecme/MoonLacquer"
                 float3 world : TEXCOORD2;
             };
             half4 _Color;
+            float _Crest;
             float _Lock, _Kind, _Light, _Flash;
             float4 _LockVolumes[12];
             float4 _LockExtents[12];
@@ -194,6 +195,26 @@ Shader "Gecme/MoonLacquer"
                 if(abs(_Lock-14)<.5 && abs(n.x)>.96 && _Kind>1.5) {
                     float2 q=_Kind==2?float2(p.z,p.y):_Kind==3?float2(p.z,-p.y):float2(p.y,-p.z);
                     color=lerp(color,brass,step(abs(q.y-2),.34)*etchedLine(abs(q.x)-.7,.065));
+                }
+                if(_Crest>.5 && abs(_Kind-1)<.5 && n.z<-.94 && p.z<-1.45) {
+                    float2 q=p.xy+float2(0,.5);
+                    float r=length(q);
+                    float a=atan2(q.y,q.x);
+                    float2 corner=abs(q)-float2(1.95,2.44);
+                    float trim=etchedLine(r-1.98,.069)+etchedLine(r-1.79,.016);
+                    trim+=etchedLine(r-1.48,.018)+step(abs(r-1.65),.064)*etchedLine(sin(a*24),.18);
+                    trim+=etchedLine(length(corner)-.17,.023)+1-smoothstep(.08,.1,length(corner));
+                    float2 edgeDist=float2(2.24,2.74)-abs(q);
+                    trim+=step(0,min(edgeDist.x,edgeDist.y))*etchedLine(min(edgeDist.x,edgeDist.y),.026);
+                    float moon=(1-smoothstep(1.14,1.16,length(q+float2(.14,0))))
+                        *smoothstep(.98,1.01,length(q-float2(.31,.39)));
+                    float2 glint=abs(q-float2(.58,.36));
+                    float gem=1-smoothstep(.68,.71,sqrt(glint.x)+sqrt(glint.y));
+                    float shine=pow(saturate(cos(a*2+1.7+_Time.y*.8)),6);
+                    float3 metal=lerp(float3(.92,.34,.035),float3(1.55,1.23,.46),saturate(.52+.27*q.y+.46*shine));
+                    color=lerp(float3(.069,.035,.27),float3(.24,.113,.76),saturate(.49+.13*q.y-.09*q.x));
+                    color*=1-.48*step(r,1.9);
+                    color=lerp(color,metal,saturate(trim+moon+gem));
                 }
                 color*=1-.47*saturate(occlusion);
                 color+=edge*float3(.19,.18,.31);

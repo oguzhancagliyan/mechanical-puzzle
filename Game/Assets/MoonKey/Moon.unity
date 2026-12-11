@@ -256,6 +256,7 @@ MonoBehaviour:
     - {fileID: 4900000, guid: b0b4d2644e6a3435298ac8a633e5a8d6, type: 3}
   sky: {fileID: 4800000, guid: b1bb9317df36944e3892aae4a247eac9, type: 3}
   lacquer: {fileID: 4800000, guid: d3b49d40550ed4da7a00a375ef7c222f, type: 3}
+  miniatures: {fileID: 2800000, guid: 4618ab9b800c04b39b1ba86fe16cd367, type: 3}
 --- !u!4 &1397739504
 Transform:
   m_ObjectHideFlags: 0

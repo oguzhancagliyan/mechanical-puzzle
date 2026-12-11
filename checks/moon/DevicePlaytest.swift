@@ -28,9 +28,28 @@ class MoonPlayer: XCTestCase {
         pt(x,y).tap()
         Thread.sleep(forTimeInterval:0.3)
     }
+    // Use the visible page indicator so tests work after restores and out-of-order wins.
+    func red(_ image:CGImage,_ x:Double,_ y:Double) -> UInt8 {
+        let area=CGRect(x:x/409*Double(image.width)-2,y:y/890*Double(image.height)-2,width:4,height:4)
+        var pixel=[UInt8](repeating:0,count:4)
+        let context=CGContext(data:&pixel,width:1,height:1,bitsPerComponent:8,bytesPerRow:4,
+            space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.draw(image.cropping(to:area)!,in:CGRect(x:0,y:0,width:1,height:1))
+        return pixel[0]
+    }
+    func page(_ target:Int) {
+        tap(120,798)
+        let image=app.screenshot().image.cgImage!
+        let dots=[192.0,204.5,217.0].map{red(image,$0,257.5)}
+        let active=dots.firstIndex(of:dots.max()!)!
+        XCTAssertGreaterThan(dots[active],200)
+        if target != active {tap((target-active+3)%3==1 ? 340 : 68,245)}
+    }
     func testLocks(){
         app.launch()
         Thread.sleep(forTimeInterval:2)
+        page(0)
+        tap(204,318)
         shot("start")
         pt(65,265).press(forDuration:0.1,thenDragTo:pt(195,307))
         shot("orbit")
@@ -88,7 +107,7 @@ class MoonPlayer: XCTestCase {
     func testNewLocks() throws {
         app.launch()
         Thread.sleep(forTimeInterval:2)
-        tap(48,106)
+        page(0)
         shot("menu")
         tap(204,455)
         for (id,steps) in [("shadow",4),("tide",6),("maze",8)] {
@@ -119,8 +138,7 @@ class MoonPlayer: XCTestCase {
     func testSecondPage() throws {
         app.launch()
         Thread.sleep(forTimeInterval:2)
-        tap(48,106)
-        tap(340,245)
+        page(1)
         shot("pageTwo")
         tap(204,318)
         for (id,steps) in [("lantern",4),("hook",4),("twins",5),("mosaic",8),("orbit",6)] {
@@ -145,8 +163,7 @@ class MoonPlayer: XCTestCase {
     func testChapterThree() throws {
         app.launch()
         Thread.sleep(forTimeInterval:2)
-        tap(48,106)
-        tap(68,245)
+        page(2)
         shot("pageThree")
         for (index,entry) in [("echo",6),("lift",5),("cocoon",7),("auger",7),("duet",9)].enumerated() {
             let (id,steps)=entry
@@ -164,6 +181,60 @@ class MoonPlayer: XCTestCase {
             shot(id+"Won")
         }
         tap(204,765)
-        shot("backToStart")
+        shot("afterDuet")
+    }
+
+    func testVault() {
+        app.launch()
+        Thread.sleep(forTimeInterval:2)
+        shot("landing")
+        tap(285,798)
+        shot("cabinet")
+        tap(81,253)
+        shot("object")
+        pt(60,400).press(forDuration:0.12,thenDragTo:pt(290,493))
+        shot("reverse")
+        tap(354,643)
+        shot("adjacent")
+        tap(363,107)
+        shot("returnHome")
+        page(0)
+        shot("choice")
+    }
+
+    func testResume() throws {
+        app.launch()
+        Thread.sleep(forTimeInterval:2)
+        shot("firstRun")
+        tap(285,798)
+        shot("beforeCollection")
+        tap(44,107)
+        page(0)
+        tap(204,318)
+        tap(130,794) // restart this puzzle without losing earned stars
+        tap(254,534)
+        shot("partial")
+        app.terminate()
+        app.launch()
+        Thread.sleep(forTimeInterval:2)
+        shot("resume")
+        tap(204,710)
+        shot("restored")
+        let open=red(app.screenshot().image.cgImage!,242,376)
+        tap(53,795)
+        shot("undone")
+        let closed=red(app.screenshot().image.cgImage!,242,376)
+        XCTAssertGreaterThan(abs(Int(open)-Int(closed)),20,"Undo did not restore the red slider")
+        tap(254,534)
+        pt(108,408).press(forDuration:0.15,thenDragTo:pt(20,390))
+        Thread.sleep(forTimeInterval:0.6)
+        shot("journalWon")
+        tap(204,690)
+        shot("prize")
+        tap(44,107)
+        shot("afterCollection")
+        XCTAssertGreaterThan(red(app.screenshot().image.cgImage!,123.5,214),210,"Missing earned star")
+        tap(44,107)
+        shot("suggestion")
     }
 }

@@ -8,6 +8,7 @@ public sealed partial class MoonGame : MonoBehaviour
     [Serializable] public class Lock { public TextAsset level; public TextAsset[] pieces; }
     public Lock[] locks;
     public Shader sky, lacquer;
+    public Texture2D miniatures;
 
     Camera lens;
     AudioSource audioOut;
@@ -40,7 +41,7 @@ public sealed partial class MoonGame : MonoBehaviour
     Quaternion turnTarget;
     float zoom, span, startOffset, flashUntil, messageUntil, animationTime, animationFrom, animationTo;
     int animating = -1, exitDirection;
-    bool muted, menu, held, rotating, moved, bumped, hinted, escaping, seenOrbit;
+    bool muted, held, rotating, moved, bumped, hinted, escaping, seenOrbit;
     uint flash;
     KeyPath.Step hint;
     string message;
@@ -73,7 +74,8 @@ public sealed partial class MoonGame : MonoBehaviour
         muted=PlayerPrefs.GetInt(Save+"mute")==1;
         chapters=Array.ConvertAll(locks,l=>JsonUtility.FromJson<TableData>(l.level.text));
         SetupHud();
-        Load(0);
+        SetupCollection();
+        Home();
     }
 
     void Play(AudioClip clip) { if(!muted && clip)audioOut.PlayOneShot(clip,.65f); }
@@ -135,9 +137,10 @@ public sealed partial class MoonGame : MonoBehaviour
         }
         motor=new MoonDrive(Orrery?null:level.StartMotion(),level.id);
         if(Echo && bells==null)MakeBells();
+        journal.Clear();
         history.Clear();
         selected=index==0?2:(Maze || Lift || Auger || Duet)?0:-1;
-        held=menu=hinted=escaping=turning=false;
+        held=hinted=escaping=turning=false;
         animating=-1;
         messageUntil=flashUntil=0;
         ResetCamera();
@@ -197,11 +200,16 @@ public sealed partial class MoonGame : MonoBehaviour
     void Orbit(Vector2 change)
     {
         if(change.sqrMagnitude<.01f)return;
+        if(Showcase && !spun)
+        {
+            orientation=lens.transform.rotation;
+            spun=true;
+        }
         float speed=190f/Mathf.Min(Screen.width,Screen.height);
         orientation=(orientation*Quaternion.AngleAxis(change.magnitude*speed,
             new Vector3(-change.y, change.x,0))).normalized;
         seenOrbit=true;
-        FrameCamera();
+        if(!Showcase)FrameCamera();
     }
 
     void Sync()
@@ -298,6 +306,8 @@ public sealed partial class MoonGame : MonoBehaviour
     {
         if(history.Count==0)return;
         motor=history.Pop();
+        journal.Undo();
+        Store();
         selected=chapter==0 && history.Count==0?2:-1;
         hinted=false;
         messageUntil=flashUntil=0;
@@ -345,11 +355,16 @@ public sealed partial class MoonGame : MonoBehaviour
 
     void Begin(int id,Vector2 p)
     {
-        if(held || turning || animating>=0 || ActionAt(GuiPoint(p)) || menu || Won)return;
+        if(held || turning || animating>=0 || ActionAt(GuiPoint(p)) || Won)return;
         owner=id;
         press=last=p;
         held=true;
         moved=bumped=false;
+        if(Showcase)
+        {
+            rotating=true;
+            return;
+        }
         arrow=ArrowAt(GuiPoint(p),out slot);
         touched=Pick(p);
         rotating=arrow==0 && (touched<0 || motor.Fixed(touched));
@@ -454,6 +469,7 @@ public sealed partial class MoonGame : MonoBehaviour
         held=false;
         if(rotating)
         {
+            if(Showcase)return;
             if(!moved && !cancel)
             {
                 if(touched>=0)Status("Gövde sabit · Sürükleyerek çevir");
@@ -519,6 +535,7 @@ public sealed partial class MoonGame : MonoBehaviour
 
     void Settled()
     {
+        Record(false);
         if(Echo && selected>=2)Play(bells[selected-2]);
         else Play(click);
         if(motor.CanExit(0,-1))selected=0;
@@ -553,6 +570,7 @@ public sealed partial class MoonGame : MonoBehaviour
             {
                 if(i!=0)
                 {
+                    Record(true);
                     selected=-1;
                     escaping=false;
                     Play(click);
@@ -564,8 +582,7 @@ public sealed partial class MoonGame : MonoBehaviour
                 flashUntil=0;
                 Play(chime);
                 selected=-1;
-                PlayerPrefs.SetInt(Save+level.id,1);
-                PlayerPrefs.Save();
+                Award();
             }
             else if(animationTo!=startOffset)Settled();
             escaping=false;
@@ -614,7 +631,7 @@ public sealed partial class MoonGame : MonoBehaviour
         if(mode==1 && a.phase==TouchPhase.Began)Begin(a.fingerId,a.position);
         if(mode==2)Drag(a.fingerId,a.position);
         if(mode==3 || mode==0)End(owner,true);
-        if((mode==3 || mode==4) && !menu && !Won && !turning)
+        if((mode==3 || mode==4) && (screen==ScreenKind.Play || screen==ScreenKind.Exhibit) && !Won && !turning)
         {
             float distance=Vector2.Distance(a.position,b.position);
             var center=(a.position+b.position)*.5f;
@@ -622,7 +639,7 @@ public sealed partial class MoonGame : MonoBehaviour
             {
                 zoom=Mathf.Clamp(zoom*distance/Mathf.Max(span,1),.74f,1.45f);
                 Orbit(center-pair);
-                FrameCamera();
+                if(!Showcase)FrameCamera();
             }
             span=distance;
             pair=center;
@@ -632,6 +649,7 @@ public sealed partial class MoonGame : MonoBehaviour
     void Update()
     {
         Layout();
+        LayoutCollection();
         if(!held && animating<0)
             extension=Mathf.MoveTowards(extension,KeyExtension(),Time.unscaledDeltaTime*11);
         if(turning)
@@ -639,9 +657,10 @@ public sealed partial class MoonGame : MonoBehaviour
             orientation=Quaternion.RotateTowards(orientation,turnTarget,Time.unscaledDeltaTime*285);
             turning=Quaternion.Angle(orientation,turnTarget)>.05f;
         }
-        FrameCamera();
+        if(Showcase)ShowpieceCamera();
+        else if(screen==ScreenKind.Play)FrameCamera();
         if(animating>=0)Animate();
-        if(Won)PresentKey();
+        if(screen==ScreenKind.Play && Won)PresentKey();
         if(Input.touchCount>0)ReadTouches();
         else
         {
@@ -650,7 +669,7 @@ public sealed partial class MoonGame : MonoBehaviour
             if(Input.GetMouseButtonDown(0))Begin(-1,mouse);
             if(Input.GetMouseButton(0))Drag(-1,mouse);
             if(Input.GetMouseButtonUp(0)){Drag(-1,mouse);End(-1);}
-            if(!held && !menu && !Won && !turning)zoom=Mathf.Clamp(zoom*Mathf.Exp(.1f*Input.mouseScrollDelta.y),.74f,1.45f);
+            if(!held && (screen==ScreenKind.Play || screen==ScreenKind.Exhibit) && !Won && !turning)zoom=Mathf.Clamp(zoom*Mathf.Exp(.1f*Input.mouseScrollDelta.y),.74f,1.45f);
         }
         for(int i=0;i<bodies.Count;i++)
         {
@@ -663,6 +682,6 @@ public sealed partial class MoonGame : MonoBehaviour
 
     void OnApplicationFocus(bool focus)
     {
-        if(!focus){End(owner,true);touches.Cancel();}
+        if(!focus){End(owner,true);touches.Cancel();PlayerPrefs.Save();}
     }
 }
