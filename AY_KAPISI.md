@@ -1,6 +1,6 @@
 # Geçme · Ay Kapısı
 
-On bölümlük bağımsız Unity denemesi. Alpha'nın açılış sahnesi, otuz bölümü, kayıtları ve hareket motoru korunuyor. Unity'de `Game/Assets/MoonKey/Moon.unity` sahnesini açıp Play'e bas.
+On beş bölümlük bağımsız Unity denemesi. Alpha'nın açılış sahnesi, otuz bölümü, kayıtları ve hareket motoru korunuyor. Unity'de `Game/Assets/MoonKey/Moon.unity` sahnesini açıp Play'e bas.
 
 <img src="docs/moon/ay-kapisi.png" alt="Ay Kapısı" width="265"> <img src="docs/moon/tutulma.png" alt="Tutulma" width="265">
 
@@ -23,7 +23,7 @@ Kullanıcı testinde ilk dokunuştan önce oyuncuya yön tarif etme. Hedefi kend
 
 ## İkinci sayfa
 
-Bölüm menüsünün üstündeki oklar iki sayfa arasında geçiş yapar. Önceki kayıtların bölüm kimlikleri değişmedi.
+Bölüm menüsünün üstündeki oklar üç sayfa arasında geçiş yapar. Önceki kayıtların bölüm kimlikleri değişmedi.
 
 <img src="docs/moon/fener.png" alt="Fener" width="175"> <img src="docs/moon/ters-mandal.png" alt="Ters Mandal" width="175"> <img src="docs/moon/ikizler.png" alt="İkizler" width="175">
 
@@ -34,6 +34,20 @@ Bölüm menüsünün üstündeki oklar iki sayfa arasında geçiş yapar. Öncek
 - **İkizler** · Birbirini kesen iki anahtar var. Gümüş anahtarı çıkardıktan sonra da son hamleyi geri alabilirsin.
 - **Mozaik** · Taşlar aynı boşluğu paylaşır. Taşın üzerindeki çizgiler hareket yönüne diktir.
 - **Yörünge** · Halkayı kenarından sürükle veya oka dokun. Her hareket çeyrek turdur. Dış ve orta halkalar, içlerindeki ilk komşuyu ters yöne çevirir. Yarığa giren pim halkanın dönüşünü fiziksel olarak engeller.
+
+## Üçüncü sayfa
+
+İlk bölümden sol üstteki dört kareye, ardından sola bakan oka dokun. Üçüncü sayfa açılır.
+
+<img src="docs/moon/yanki.png" alt="Yankı" width="175"> <img src="docs/moon/asansor.png" alt="Asansör" width="175"> <img src="docs/moon/koza.png" alt="Koza" width="175">
+
+<img src="docs/moon/burgu.png" alt="Burgu" width="210"> <img src="docs/moon/cifte-iz.png" alt="Çifte İz" width="210">
+
+- **Yankı** · Bir tuşa dokununca hem o tuş hem bitişik tuşlar konum değiştirir. Her tuşun kendi sesi var. Sesi kapalı oynarken de tuşların yüksekliklerini izleyebilirsin.
+- **Asansör** · Yıldız kabine girince anahtarla kabin birlikte hareket eder. Kabini sürükleyebilir veya altın halkayı tutup kat değiştirebilirsin.
+- **Koza** · Kafesi üç farklı yönden sök. Her sökülen parçayı geri al düğmesiyle yerine takabilirsin.
+- **Burgu** · Anahtarı dikey sürükleyerek kendi ekseninde çeyrek tur döndür. Yatay çekerek dişini halkaların yarıklarından geçir. Diş bir yarığın içindeyken anahtar dönmez.
+- **Çifte İz** · Aynı anahtara bağlı iki yıldızın farklı kanallardan geçmesi gerekir. Bir yıldızın önündeki açık yol diğerinin önünde kapalı olabilir.
 
 ## Üretim ve denetim
 
@@ -67,6 +81,12 @@ Derlenen uygulamada `codesign --verify --deep --strict "$APP"` geçmeli. `Info.p
 9. Mozaik · Üstteki açık yeşili iki birim sola, kırmızıyı yukarı, yıldızı iki birim sola al. Moru yukarı, turuncuyu sağa, yeşili ve açık maviyi aşağı kaydır. Anahtarı çek. 139 düzen, 8 hamle.
 10. Yörünge · Dışı iki, ortayı iki, içi bir çeyrek tur saat yönünün tersine döndür. Anahtarı çek. 176 düzen, 6 hamle.
 
-Bu sayılar sürükleme sırasında geçilen kesirli konumları kapsamaz. Denetim her erişilebilir duraktan C# hareket motoruyla ipuçlarını oynatır. İkizler'de gümüş anahtar da çıkabilir. Diğer tüm bölümlerde yalnızca altın anahtar çıkabilir. Sayım motorun birer birimlik hareketlerle ulaşabildiği 591 düzeni içerir. Arayüzde otomatik çıkışın atlayabildiği ara duraklar da bu sayıya dahildir. Yörünge için tam tur farkları aynı düzen sayılır.
+11. Yankı · Soldan 1, 2, 3, 4 ve 6. tuşlara dokun. Anahtarı çek. 176 düzen, 6 hamle.
+12. Asansör · İki birim sola git, kırmızı kabini iki birim kaldır. İki birim sola git, yeşil kabini üç birim indir. Anahtarı çek. 92 düzen, 5 hamle.
+13. Koza · Anahtarı sağa it, pembe mandalı indir. Yeşil pimi kendine doğru, kırmızı sürgüyü sağa ve mavi kapağı yukarı çıkar. Mandalı kaldır, anahtarı çek. 429 düzen, 7 hamle.
+14. Burgu · Yukarı sürükleyerek bir çeyrek tur döndür, iki birim sola çek. İki çeyrek tur döndür, iki birim sola çek. Bir çeyrek tur daha yukarı döndür ve anahtarı çıkar. 15 düzen, 7 hamle.
+15. Çifte İz · Yıldızları iki birim indir ve pembeyi kaldır. Dört birim sola, iki birim yukarı git. Pembeyi indir. İki birim sağa, iki birim yukarı git. Yeşili indir ve anahtarı sola çek. 57 düzen, 9 hamle.
+
+Bu sayılar sürükleme sırasında geçilen kesirli konumları kapsamaz. Denetim her erişilebilir duraktan C# hareket motoruyla ipuçlarını oynatır. İkizler'de gümüş anahtar da çıkabilir. Koza'da pim, sürgü ve kapak çıkar. Her bölüm altın anahtar çıktığında tamamlanır. Sayım motorun birer birimlik hareketlerle ulaşabildiği 1.360 düzeni içerir. Arayüzde otomatik çıkışın atlayabildiği ara duraklar da bu sayıya dahildir. Yörünge ve Burgu için tam tur farkları aynı düzen sayılır.
 
 </details>

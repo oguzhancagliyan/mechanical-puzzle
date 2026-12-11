@@ -3,6 +3,8 @@ using System.Collections.Generic;
 
 class Locks
 {
+    static readonly bool[][] Fits = /* fits */;
+
     static void Main()
     {
         // CASES
@@ -40,6 +42,33 @@ class Locks
             dial.Move(2,0,-1);
             if(dial.Move(0,0,-7)!=-3 || dial.CanSlide(4,0,1))throw new Exception("Pin failed to bind middle band");
         }
+        if(name=="echo")
+        {
+            Replay(start,(2,0,-1),(3,0,-1),(4,0,-1),(5,0,1),(7,0,1),(0,0,-7));
+            var played=start.Copy();
+            foreach(int hit in new[]{-2,-3,-4,5,7})
+            {
+                int i=Math.Abs(hit);
+                float from=played.Offset(i);
+                foreach(float t in new[]{.001f,.04f,.625f,.162f,.98f,1f})
+                    played.Slide(i,0,from+Math.Sign(hit)*t-played.Offset(i),out _);
+            }
+            if(!played.CanExit(0,-1))throw new Exception("Bar drift after reversal");
+        }
+        if(name=="lift")
+        {
+            Replay(start,(0,0,-2),(2,0,2),(0,0,-2),(3,0,-3),(0,0,-2));
+            var car=start.Copy();
+            car.Move(0,0,-2);
+            car.Move(2,0,1.25f);
+            if(car.Offset(0,1)!=1.25f || car.CanSlide(0,1) || car.CanSlide(0,-1))
+                throw new Exception("Key slipped between floors");
+            car.Move(2,0,-.75f);
+            if(car.Offset(0,1)!=.5f || !car.Carrying(2))throw new Exception("Lost key on reversal");
+        }
+        if(name=="cocoon")Replay(start,(0,0,1),(5,0,-1),(4,0,-3),(3,0,5),(2,0,5),(5,0,1),(0,0,-5));
+        if(name=="auger")Replay(start,(0,1,1),(0,0,-2),(0,1,1),(0,1,1),(0,0,-2),(0,1,1),(0,0,-2));
+        if(name=="duet")Replay(start,(0,1,-2),(2,0,1),(0,0,-4),(0,1,2),(2,0,-1),(0,0,2),(0,1,2),(3,0,-1),(0,0,-4));
         var states = new Queue<MoonDrive>();
         states.Enqueue(start);
         var seen = new HashSet<string>();
@@ -49,6 +78,18 @@ class Locks
             var state = states.Dequeue();
             if(!seen.Add(KeyPath.Key(state)))continue;
             if(seen.Count>3500)throw new Exception("Large space "+name);
+            if(name=="auger")
+            {
+                int depth=-(int)state.Offset(0);
+                var fits=Fits[(int)state.Offset(0,1)&3];
+                if(!fits[depth] || fits[depth+1]!=state.CanSlide(0,-1) ||
+                   (depth>0 && fits[depth-1])!=state.CanSlide(0,1))
+                    throw new Exception("Rotary stops disagree with gate geometry");
+                var between=state.Copy();
+                if(between.Slide(0,1,.5f,out _)!=state.Offset(0,1) &&
+                   (between.CanSlide(0,-1) || between.CanSlide(0,1)))
+                    throw new Exception("Partially turned pin passed a gate");
+            }
             if(name=="orbit")
             {
                 // A closed band may not occupy the pin's cell. Check the actual
@@ -107,7 +148,7 @@ class Locks
                 }
                 if(next.Removed(i) && i!=0)
                 {
-                    if(name!="twins" || i!=2)throw new Exception("Lost captive slider "+name+" "+i);
+                    if(!(name=="twins" && i==2 || name=="cocoon" && i>=2 && i<=4))throw new Exception("Lost captive slider "+name+" "+i);
                     states.Enqueue(next);
                 }
                 if (!next.Removed(i) && next.Offset(i,slot)!=offset) states.Enqueue(next);

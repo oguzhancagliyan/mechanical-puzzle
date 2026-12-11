@@ -171,13 +171,93 @@ def orbit():
     return parts
 
 
+def echo():
+    # The tips of the six tuned bars obstruct the same longitudinal pin.
+    case={(x,y,1) for x in range(-1,6) for y in range(-1,5)}
+    case |= {(x,y,z) for x in range(-1,6) for y in (-1,4) for z in (-1,0)}
+    case |= {(6,0,0),(6,0,1),(6,-1,0),(6,-1,1)}
+    parts=[part('Anahtar','FFB329',0,key(5)|{(5,0,-1)}),part('Gövde','51459E',0,case,True)]
+    for i,(first,color) in enumerate(zip((1,0,0,1,1,0),
+          ('FF6382','FF8B4B','B3D94B','35D6AA','52B4FF','AF84FF'))):
+        parts.append(part(f'{i+1}. tuş',color,1,{(i-1,y,-1) for y in range(first,first+3)}))
+    return parts
+
+
+def second_axis(piece, lane):
+    piece['axis2']={k:int(i==lane) for i,k in enumerate('xyz')}
+    return piece
+
+
+def lift():
+    # Two open cars bridge three different floor heights.
+    case={(x,y,1) for x in range(-1,6) for y in range(-3,5)}
+    case |= {(x,y,z) for x in range(-1,6) for y in (-3,4) for z in (-1,0)}
+    case |= {(x,y,-1) for x,gap in [(-1,-1),(1,2),(3,0),(5,8)]
+             for y in range(-2,4) if y!=gap}
+    case.add((2,-2,-1))
+    parts=[second_axis(part('Anahtar','FFB329',0,key(4)|{(4,0,-1)}),1),
+           part('Gövde','435EA6',0,case,True)]
+    for x,y,name,color in [(2,0,'Kırmızı','FF6258'),(0,2,'Yeşil','3CCFB0')]:
+        car={(x,y+v,z) for v in (-1,1) for z in (-1,-2)}
+        car |= {(x+1,y+v,-2) for v in (-1,0,1)}
+        parts.append(part(name,color,1,car))
+    return parts
+
+
+def cocoon():
+    # Three interlocking layers come off on different axes. A fourth latch stays in its slot.
+    case={(x,y,1) for x in range(-1,5) for y in range(-2,4)}
+    case |= {(x,-2,z) for x in range(-1,5) for z in (-1,0)}
+    case |= {(-1,2,z) for z in (-1,0)} | {(4,0,0),(0,1,0),(0,2,0)}
+    case |= {(x,3,z) for x in (2,3,4) for z in (-2,-1,0)}
+    case |= {(2,-2,-2),(2,-1,-2)}
+    shell={(x,y,-1) for x in (0,1) for y in (-1,0,1)}
+    bolt={(x,2,-1) for x in (0,1,2)}
+    peg={(3,2,z) for z in (-1,0)} | {(4,2,0),(4,2,-1)}
+    latch={(2,1,-1),(2,1,-2),(2,2,-2),(3,2,-2)}
+    return [part('Anahtar','FFB329',0,key(2)|{(2,0,-1)}),part('Gövde','7858AD',0,case,True),
+            part('Kapak','59AEFF',1,shell),part('Sürgü','FF635C',0,bolt),
+            part('Pim','40DAAA',2,peg),part('Mandal','F982BB',1,latch)]
+
+
+def auger():
+    case={(x,-3,z) for x in range(-1,4) for z in (-1,0,1)}
+    case |= {(5,0,0),(5,-1,0),(5,-2,0),(5,-3,0),(4,-3,0)}
+    parts=[second_axis(part('Anahtar','FFB329',0,key(4)|{(4,0,-1),(4,0,-2)}),1),
+           part('Gövde','525496',0,case,True)]
+    for x,hole,color in [(3,(2,0),'FB6468'),(1,(-2,0),'3CD6B0'),(-1,(0,-2),'9D7CF7')]:
+        gate={(x,y,z) for y in range(-2,3) for z in range(-2,3)
+              if max(abs(y),abs(z))==2 and (y,z)!=hole}
+        parts.append(part('Halka',color,0,gate,True))
+    return parts
+
+
+def duet():
+    # The common stem must satisfy both tracks. Each track alone admits a false shortcut.
+    path={(4,y) for y in range(-2,1)} | {(x,-2) for x in range(5)}
+    path |= {(0,-1),(0,0),(1,0),(2,0),(2,1)} | {(x,2) for x in range(-1,3)}
+    upper={(x,y+3) for x,y in path} | {(4,4),(1,2),(2,2)}
+    lower={(x,y-3) for x,y in path} | {(3,-1),(4,-1),(0,-2),(1,-2)}
+    case={(x,y,-1) for x in range(-1,6) for y in range(-6,7) if (x,y) not in upper|lower}
+    case |= {(x,y,1) for x in range(-1,6) for y in range(-6,7)}
+    case |= {(x,y,0) for x in range(-1,6) for y in (-6,6)}
+    case |= {(5,y,0) for y in range(-5,6)}
+    case |= {(1,y,-2) for y in (-4,0,4)}
+    pin=key(4)|{(4,y,0) for y in range(-3,4)}|{(4,y,z) for y in (-3,3) for z in (-1,-2)}
+    return [second_axis(part('Anahtar','FFB329',0,pin),1),part('Gövde','356899',0,case,True),
+            part('Pembe','FD6194',1,{(1,1,-2),(1,2,-2)}),
+            part('Yeşil','4BE0B3',1,{(1,-1,-2),(1,-2,-2)})]
+
+
 if __name__ == '__main__':
     import sys
     for index, (slug,title,create) in enumerate([
         ('dawn','Ay Kapısı',lambda:lock(False)), ('eclipse','Tutulma',lambda:lock(True)),
         ('shadow','Ayın Arka Yüzü',shadow), ('tide','Gelgit',tide), ('maze','Yıldız Yolu',maze),
         ('lantern','Fener',lantern), ('return','Ters Mandal',return_lock), ('twins','İkizler',twins),
-        ('mosaic','Mozaik',mosaic), ('orbit','Yörünge',orbit)]):
+        ('mosaic','Mozaik',mosaic), ('orbit','Yörünge',orbit),
+        ('echo','Yankı',echo), ('lift','Asansör',lift), ('cocoon','Koza',cocoon),
+        ('auger','Burgu',auger), ('duet','Çifte İz',duet)]):
         if len(sys.argv)>1 and slug not in sys.argv[1:]:
             continue
         data=dict(id=slug,order=index+1,title=title,pieces=create())

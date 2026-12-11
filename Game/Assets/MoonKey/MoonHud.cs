@@ -93,6 +93,19 @@ public sealed partial class MoonGame
             pivot=new Vector3(1,selected,-1.46f);
             reach=1.45f;
         }
+        else if(chapter>=10)
+        {
+            reach=1.45f;
+            if(selected==0)
+            {
+                var local=Auger ? (lane==1?new Vector3(-3,0,0):new Vector3(4,0,0)) :
+                    new Vector3(Echo?5:Cocoon?2:4,0,Duet?0:-1);
+                pivot=body.transform.position+local;
+                reach=Auger && lane==1?2.15f:1.22f;
+            }
+            else if(Echo)reach=1.9f;
+            else if(Lift)reach=2.05f;
+        }
         else if(chapter>=5)
         {
             if(selected==0)
@@ -298,11 +311,19 @@ public sealed partial class MoonGame
         string line;
         if(Time.unscaledTime<messageUntil)line=message;
         else if(RearLock && !AtBack && !motor.CanExit(0,-1))line="Kilidi çevir, arkasına bak";
+        else if(hinted && motor.Turning(selected,hint.Slot))line="Anahtarı çeyrek tur çevir";
+        else if(hinted && Echo && selected>=2)line=level.pieces[selected].name+" · Dokun";
+        else if(hinted && Cocoon && selected>1 && motor.CanExit(selected,(int)Mathf.Sign(hint.Target-motor.Offset(selected))))line=level.pieces[selected].name+" · Çıkar";
         else if(hinted && motor.Dial(selected))line=level.pieces[selected].name+" · Çeyrek tur";
         else if(hinted && Twins && selected==2)line="Gümüş anahtarı çıkar";
         else if(hinted && selected==0 && motor.CanExit(0,-1))line="Anahtarı çıkar";
         else if(hinted)line=level.pieces[selected].name+" · "+Mathf.Abs(hint.Target-(int)motor.Offset(selected,hint.Slot))+" adım";
         else if(selected==0 && motor.CanExit(0,-1))line="Şimdi anahtarı çek";
+        else if(Echo)line="Tuşlar komşularını da değiştirir";
+        else if(Lift)line=motor.Carrying(2)||motor.Carrying(3)?"Kabini yıldızla birlikte kaydır":"Yıldızı kabine taşı";
+        else if(Cocoon)line="Kafesi katman katman sök";
+        else if(Auger)line="Anahtarı döndürmek için dikey çek";
+        else if(Duet)line="İki yıldız aynı anda ilerler";
         else if(Twins && !motor.Removed(2) && motor.CanExit(2,1))line="Gümüş anahtarı çek";
         else if(Lantern)line="Üç pencereyi aynı hizaya getir";
         else if(Hook && selected==3)line="Yeşil düğmeyi içeri it";
@@ -319,14 +340,14 @@ public sealed partial class MoonGame
         else if(selected>=0)line="Parçayı sürükle veya oka dokun";
         else line="Hareket ettirmek için bir parça seç";
         Label(left,bottom-153,348,30,line,18,white);
-        Label(left,bottom-121,348,23,Orrery?"Dış halkalar komşularını da çevirir":RearLock && !AtBack?"Boşlukta sağa veya sola sürükle":seenOrbit?(Input.touchSupported?"İki parmakla yakınlaştır":"Fare tekerleğiyle yakınlaştır"):"Boşlukta sürükle ve 360° çevir",14,lilac,false);
+        Label(left,bottom-121,348,23,Echo?"Bir tuşa dokun":Auger?"Yatay sürükleyerek anahtarı çek":Orrery?"Dış halkalar komşularını da çevirir":RearLock && !AtBack?"Boşlukta sağa veya sola sürükle":seenOrbit?(Input.touchSupported?"İki parmakla yakınlaştır":"Fare tekerleğiyle yakınlaştır"):"Boşlukta sürükle ve 360° çevir",14,lilac,false);
     }
 
     void Picker()
     {
         Box(new Rect(0,0,Screen.width/scale,Screen.height/scale),new Color(.04f,.02f,.11f,.79f));
         Box(new Rect(mid-172,rows[0].y-79,344,242+(rows.Length-2)*76),panel,28);
-        Label(left,rows[0].y-67,348,50,page==0?"Bölümler  1–5":"Bölümler  6–10",22,white);
+        Label(left,rows[0].y-67,348,50,page==0?"Bölümler  1–5":page==1?"Bölümler  6–10":"Bölümler  11–15",22,white);
         Button(previousPage);Button(nextPage);
         Pointer(previousPage.center,Vector2.left,8,white);
         Pointer(nextPage.center,Vector2.right,8,white);

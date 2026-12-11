@@ -40,7 +40,7 @@ public static class KeyPath
                         var first = node.state == state ? new Step(i, slot, (int)Math.Round(after)) : node.first;
                         if (Escaped(trial)) { step = first; return true; }
                         if (seen.Add(Key(trial))) queue.Enqueue((trial.Copy(), first));
-                        if (trial.Removed(i) || trial.Dial(i)) break;
+                        if (trial.Removed(i) || trial.Dial(i) || trial.Turning(i,slot)) break;
                     }
                 }
             }
@@ -51,11 +51,12 @@ public static class KeyPath
     public static string Key(MoonDrive state)
     {
         var points = new char[state.Count * 2];
+        points[1]=(char)(128+(int)Math.Round(state.Offset(0,1)));
         for (int i = 0; i < state.Count; i++)
         for (int slot = 0; slot < state.AxisCount(i); slot++)
         {
             int value=(int)Math.Round(state.Offset(i,slot));
-            if(state.Dial(i))value &= 3;
+            if(state.Dial(i) || state.Turning(i,slot))value &= 3;
             points[i*2+slot]=state.Removed(i)?char.MaxValue:(char)(128+value);
         }
         return new string(points);

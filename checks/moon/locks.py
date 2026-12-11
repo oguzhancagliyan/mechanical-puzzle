@@ -12,14 +12,29 @@ def array(v):
         return 'new[]{' + ','.join(str(v[k]) for k in 'xyz') + '}'
     return 'new[]{' + ','.join(map(array, v)) + '}'
 
+def check_auger(cells):
+    # Independent voxel oracle for the rotary joint. At each quarter turn
+    # the key must fit through the actual openings in the shipped mesh data.
+    key = {tuple(c[k] for k in 'xyz') for c in cells[0]}
+    solid = {tuple(c[k] for k in 'xyz') for piece in cells[1:] for c in piece}
+    rows = []
+    for _ in range(4):
+        rows.append('new[]{' + ','.join(str(all((x-step,y,z) not in solid
+                                                for x,y,z in key)).lower()
+                                        for step in range(7)) + '}')
+        key = {(x,-z,y) for x,y,z in key}
+    return 'new[]{' + ','.join(rows) + '}'
+
+
 with tempfile.TemporaryDirectory() as directory:
     d = Path(directory)
     cases = []
     scene = (moon/"Moon.unity").read_text()
-    assert scene.count("- level:") == 10
+    assert scene.count("- level:") == 15
     for slug, length, expected in [('dawn', 2, 9), ('eclipse', 6, 26), ('shadow', 4, 21),
                                    ('tide', 6, 9), ('maze', 8, 28), ('lantern', 4, 108),
-                                   ('return', 4, 14), ('twins', 5, 61), ('mosaic', 8, 139), ('orbit', 6, 176)]:
+                                   ('return', 4, 14), ('twins', 5, 61), ('mosaic', 8, 139), ('orbit', 6, 176),
+                                   ('echo', 6, 176), ('lift', 5, 92), ('cocoon', 7, 429), ('auger', 7, 15), ('duet', 9, 57)]:
         path = moon/'Art'/slug
         level = json.loads((path/'Level.json').read_text())
         assert level['order']==len(cases)+1 and level['id']==slug
@@ -29,17 +44,35 @@ with tempfile.TemporaryDirectory() as directory:
             assert scene.count(guid)==1, asset
         pieces = level['pieces']
         cells = [p['cells'] for p in pieces]
+        if slug == 'auger':
+            auger_fits = check_auger(cells)
         flat = [tuple(c[k] for k in 'xyz') for group in cells for c in group]
         assert len(set(flat)) == len(flat)
+        if level['order'] >= 11:
+            for group in cells:
+                remaining = {tuple(c[k] for k in 'xyz') for c in group}
+                stack = [remaining.pop()]
+                while stack:
+                    cell = stack.pop()
+                    for axis in range(3):
+                        for sign in (-1, 1):
+                            next_cell = list(cell)
+                            next_cell[axis] += sign
+                            neighbor = tuple(next_cell)
+                            if neighbor in remaining:
+                                stack.append(neighbor)
+                                remaining.remove(neighbor)
+                assert not remaining, (slug, "disconnected geometry", remaining)
         for i in range(len(pieces)):
             assert (path/f'Piece{i}.json').is_file()
         axes = array([p['axis'] for p in pieces])
         axes2 = array([p.get('axis2', dict(x=0,y=0,z=0)) for p in pieces])
         fixed = 'new[]{'+','.join(str(p['anchor']).lower() for p in pieces)+'}'
         model = 'null' if slug=='orbit' else f'new Motion({array(cells)},{axes},{fixed},{axes2})'
-        cases.append(f'Run("{slug}",new MoonDrive({model}),{length},{expected});')
+        cases.append(f'Run("{slug}",new MoonDrive({model},"{slug}"),{length},{expected});')
     code = (Path(__file__).with_name('Locks.cs')).read_text()
+    code = code.replace('/* fits */', auger_fits)
     (d/'Test.cs').write_text(code.replace('// CASES', '\n'.join(cases)))
     subprocess.run(['mcs','-langversion:latest','-out:'+str(d/'test.exe'),str(d/'Test.cs'),
-                    str(assets/'Scripts/Motion.cs'),str(moon/'MoonDrive.cs'),str(moon/'KeyPath.cs')],check=True)
-    subprocess.run(['mono',str(d/'test.exe')],check=True,timeout=20)
+                    str(assets/'Scripts/Motion.cs'),str(moon/'MoonDrive.cs'),str(moon/'MoonLinks.cs'),str(moon/'KeyPath.cs')],check=True)
+    subprocess.run(['mono',str(d/'test.exe')],check=True,timeout=120)

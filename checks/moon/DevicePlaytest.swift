@@ -142,4 +142,28 @@ class MoonPlayer: XCTestCase {
         }
         shot("restart")
     }
+    func testChapterThree() throws {
+        app.launch()
+        Thread.sleep(forTimeInterval:2)
+        tap(48,106)
+        tap(68,245)
+        shot("pageThree")
+        for (index,entry) in [("echo",6),("lift",5),("cocoon",7),("auger",7),("duet",9)].enumerated() {
+            let (id,steps)=entry
+            if index>0 {tap(48,106)}
+            tap(204,318+Double(index)*80)
+            shot(id)
+            if id=="echo" {tap(130,445)} // Play the first note directly.
+            for step in (id=="echo" ? 2 : 1)...steps {
+                tap(321,803)
+                if step==1 || step==3 || step==steps {shot(id+String(step))}
+                try follow()
+                if id=="cocoon" {Thread.sleep(forTimeInterval:0.42)}
+            }
+            Thread.sleep(forTimeInterval:0.8)
+            shot(id+"Won")
+        }
+        tap(204,765)
+        shot("backToStart")
+    }
 }
