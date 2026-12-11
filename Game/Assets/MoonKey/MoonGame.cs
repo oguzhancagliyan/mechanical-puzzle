@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// A two-lock vertical slice sharing the Alpha swept-cell motor.
+// Each lock uses the Alpha swept-cell motor. Only the key can escape.
 public sealed partial class MoonGame : MonoBehaviour
 {
     [Serializable] public class Lock { public TextAsset level; public TextAsset[] pieces; }
@@ -14,13 +14,19 @@ public sealed partial class MoonGame : MonoBehaviour
     AudioClip pick, click, contact, chime, release;
     TableData level;
     TableData[] chapters;
-    float wonAt;
+    float wonAt, extension;
     Motion motor;
     readonly Stack<Motion> history = new Stack<Motion>();
     readonly TouchOwnership touches = new TouchOwnership();
     readonly List<MeshRenderer> bodies = new List<MeshRenderer>();
     readonly Vector4[] boxes = new Vector4[12], extents = new Vector4[12];
-    int chapter, selected, owner, arrow, touched;
+    int chapter, selected, owner, arrow, touched, slot;
+    bool RearLock => level.id=="shadow";
+    bool Shuttle => level.id=="tide";
+    bool Maze => level.id=="maze";
+    bool AtBack => Vector3.Dot(lens.transform.forward,Vector3.forward)<-.35f;
+    bool turning;
+    Quaternion turnTarget;
     float zoom, span, startOffset, flashUntil, messageUntil, animationTime, animationFrom, animationTo;
     int animating = -1;
     bool muted, menu, held, rotating, moved, bumped, hinted, escaping, seenOrbit;
@@ -73,6 +79,8 @@ public sealed partial class MoonGame : MonoBehaviour
         }
         bodies.Clear();
         level=chapters[index];
+        chapterLabel="BÖLÜM  "+(index+1).ToString("00");
+        winCaption=index==0?"İlk anahtar senin.":level.title+" çözüldü.";
         for(int i=0;i<level.pieces.Length;i++)
         {
             var part=level.pieces[i];
@@ -92,13 +100,14 @@ public sealed partial class MoonGame : MonoBehaviour
             var mat=new Material(lacquer);
             mat.color=StudioArt.Hex(part.color);
             mat.SetFloat("_Kind",i);
+            mat.SetFloat("_Lock",index+1);
             body.sharedMaterial=mat;
             bodies.Add(body);
         }
         motor=level.StartMotion();
         history.Clear();
-        selected=index==0?2:-1;
-        held=menu=hinted=escaping=false;
+        selected=index==0?2:Maze?0:-1;
+        held=menu=hinted=escaping=turning=false;
         animating=-1;
         messageUntil=flashUntil=0;
         ResetCamera();
@@ -107,16 +116,27 @@ public sealed partial class MoonGame : MonoBehaviour
 
     void ResetCamera()
     {
-        orientation=Quaternion.Euler(22,-29,0);
+        turning=false;
+        orientation=Maze?Quaternion.Euler(10,-10,0):Shuttle?Quaternion.Euler(17,-18,0):
+            RearLock?Quaternion.Euler(14,-24,0):Quaternion.Euler(22,-29,0);
         zoom=1;
+        extension=KeyExtension();
         FrameCamera();
     }
 
+    // Open the framing only after release so the dragged pin stays under the finger.
+    float KeyExtension() => (Maze || Shuttle) && !Won ? Mathf.Clamp(-motor.Offset(0),0,4) : 0;
+
     void FrameCamera()
     {
-        float width=chapter==0?9.1f:10.94f;
+        float width=chapter==0?9.1f:RearLock?9.9f:Shuttle?12f:Maze?11.8f:10.94f;
+        width+=extension*(Maze?.96f:.58f);
         lens.orthographicSize=Mathf.Max(width/lens.aspect,12.8f)*.5f/zoom;
         Vector3 center=chapter==0?new Vector3(-.8f,-.73f,0):new Vector3(-.91f,-.7f,-.3f);
+        if(RearLock)center=new Vector3(-.76f,-.5f,0);
+        if(Shuttle)center=new Vector3(.05f,-.5f,.5f);
+        if(Maze)center=new Vector3(.5f,0,-.45f);
+        center.x-=extension*.53f;
         float shift=(Screen.safeArea.center.y/Screen.height-.5f)*2*lens.orthographicSize;
         lens.transform.SetPositionAndRotation(center-orientation*new Vector3(0,shift,24),orientation);
     }
@@ -136,7 +156,8 @@ public sealed partial class MoonGame : MonoBehaviour
         for(int i=0;i<bodies.Count;i++)
         {
             bodies[i].gameObject.SetActive(!motor.Removed(i));
-            bodies[i].transform.localPosition=level.pieces[i].axis.Vector*motor.Offset(i);
+            bodies[i].transform.localPosition=level.pieces[i].axis.Vector*motor.Offset(i)
+                +level.pieces[i].AxisVector(1)*motor.Offset(i,1);
         }
         int count=0;
         void Volume(int i,Vector3 p,Vector3 size)
@@ -145,15 +166,41 @@ public sealed partial class MoonGame : MonoBehaviour
             boxes[count]=new Vector4(p.x,p.y,p.z,i);
             extents[count++]=size*.5f;
         }
-        Volume(0,new Vector3(0,0,0),new Vector3(5,1,1));
-        Volume(0,new Vector3(2,-1,0),Vector3.one);
-        Volume(1,new Vector3(0,-1,1),new Vector3(3,5,1));
-        Volume(1,Vector3.up,new Vector3(3,1,1));
-        Volume(1,new Vector3(0,-3,-.5f),new Vector3(3,1,2));
-        for(int i=2;i<bodies.Count;i++)
+        if(Shuttle)
         {
-            var b=bodies[i].GetComponent<MeshFilter>().sharedMesh.bounds;
-            Volume(i,b.center,b.size);
+            Volume(0,Vector3.right,new Vector3(7,1,1));
+            Volume(0,new Vector3(4,0,-1),Vector3.one);
+            Volume(1,new Vector3(1,-.5f,2),new Vector3(5,6,1));
+            for(int end=-1;end<=1;end+=2)
+            {
+                Volume(2,new Vector3(1,end*2,-1),new Vector3(5,1,1));
+                Volume(2,new Vector3(1+end*2,-.5f,-1),new Vector3(1,2,1));
+            }
+            Volume(2,new Vector3(1,1,-1),Vector3.one);
+        }
+        else if(Maze)
+        {
+            Volume(0,Vector3.right,new Vector3(7,1,1));
+            Volume(0,new Vector3(4,0,-1.5f),new Vector3(1,1,2));
+            Volume(1,new Vector3(2,0,1),new Vector3(7,7,1));
+            Volume(2,new Vector3(1.5f,.5f,-2),new Vector3(2,2,1));
+        }
+        else
+        {
+            Volume(0,Vector3.zero,new Vector3(5,1,1));
+            Volume(0,new Vector3(2,-1,0),Vector3.one);
+            if(RearLock)Volume(1,new Vector3(0,-.5f,-1),new Vector3(5,6,1));
+            else
+            {
+                Volume(1,new Vector3(0,-1,1),new Vector3(3,5,1));
+                Volume(1,Vector3.up,new Vector3(3,1,1));
+                Volume(1,new Vector3(0,-3,-.5f),new Vector3(3,1,2));
+            }
+            for(int i=2;i<bodies.Count;i++)
+            {
+                var b=bodies[i].GetComponent<MeshFilter>().sharedMesh.bounds;
+                Volume(i,b.center,b.size);
+            }
         }
         foreach(var body in bodies)
         {
@@ -185,15 +232,20 @@ public sealed partial class MoonGame : MonoBehaviour
     void Suggest()
     {
         if(!KeyPath.Next(motor,out hint))return;
+        if(RearLock && !AtBack && hint.Piece!=0)
+        {
+            turning=true;
+            turnTarget=Quaternion.Euler(11,165,0);
+        }
         selected=hint.Piece;
         hinted=true;
         messageUntil=0;
         Play(pick);
     }
 
-    Vector2 Project(int i)
+    Vector2 Project(int i,int lane=0)
     {
-        var axis=level.pieces[i].axis.Vector;
+        var axis=level.pieces[i].AxisVector(lane);
         var delta=lens.WorldToScreenPoint(axis)-lens.WorldToScreenPoint(Vector3.zero);
         var slide=GuideMath.Axis(delta.x,delta.y,Vector3.Dot(axis,lens.transform.forward),
             Mathf.Min(Screen.width,Screen.height));
@@ -203,18 +255,26 @@ public sealed partial class MoonGame : MonoBehaviour
     int Pick(Vector2 p)
     {
         if(Physics.Raycast(lens.ScreenPointToRay(p),out var hit,100,1<<8))
+        {
+            // Keep the exposed star easy to grab even when its projected face is small.
+            if(Maze && hit.transform==bodies[1].transform && lens.transform.forward.z>.7f)
+            {
+                var pin=bodies[0].transform.position+new Vector3(4,0,-2.5f);
+                if(Vector2.Distance(p,lens.WorldToScreenPoint(pin))<22*scale)return 0;
+            }
             for(int i=0;i<bodies.Count;i++)if(hit.transform==bodies[i].transform)return i;
+        }
         return -1;
     }
 
     void Begin(int id,Vector2 p)
     {
-        if(held || animating>=0 || ActionAt(GuiPoint(p)) || menu || Won)return;
+        if(held || turning || animating>=0 || ActionAt(GuiPoint(p)) || menu || Won)return;
         owner=id;
         press=last=p;
         held=true;
         moved=bumped=false;
-        arrow=ArrowAt(GuiPoint(p));
+        arrow=ArrowAt(GuiPoint(p),out slot);
         touched=Pick(p);
         rotating=arrow==0 && (touched<0 || motor.Fixed(touched));
         if(rotating)return;
@@ -225,8 +285,8 @@ public sealed partial class MoonGame : MonoBehaviour
             Play(pick);
         }
         messageUntil=0;
-        slideVector=Project(selected);
-        startOffset=motor.Offset(selected);
+        slideVector=Project(selected,slot);
+        startOffset=motor.Offset(selected,slot);
         before=motor.Copy();
     }
 
@@ -249,6 +309,18 @@ public sealed partial class MoonGame : MonoBehaviour
     {
         if(!held || id!=owner)return;
         if(!moved && (p-press).magnitude<6*scale)return;
+        // Lock the gesture to the projected rail on the first deliberate motion.
+        if(!moved && !rotating && arrow==0 && motor.AxisCount(selected)>1)
+        {
+            var pull=p-press;
+            var other=Project(selected,1);
+            if(Mathf.Abs(Vector2.Dot(pull,other.normalized))>Mathf.Abs(Vector2.Dot(pull,slideVector.normalized)))
+            {
+                slot=1;
+                slideVector=other;
+                startOffset=motor.Offset(selected,slot);
+            }
+        }
         moved=true;
         if(rotating)Orbit(p-last);
         else
@@ -256,8 +328,8 @@ public sealed partial class MoonGame : MonoBehaviour
             float delta=Vector2.Dot(p-last,slideVector)/slideVector.sqrMagnitude;
             if(Mathf.Abs(delta)>.0001f)
             {
-                float from=motor.Offset(selected);
-                float at=motor.Slide(selected,delta,out bool exit,out var hit);
+                float from=motor.Offset(selected,slot);
+                float at=motor.Slide(selected,slot,delta,out bool exit,out var hit);
                 if(Mathf.Abs(at-from)>.001f){bumped=false;messageUntil=0;}
                 if(hit.Blockers!=0)Block(hit);
                 Sync();
@@ -282,17 +354,31 @@ public sealed partial class MoonGame : MonoBehaviour
         }
         if(cancel){motor=before;Sync();return;}
         if(!moved && arrow==0)return;
-        float now=motor.Offset(selected);
+        float now=motor.Offset(selected,slot);
         float delta=moved?now-startOffset:arrow;
         int dir=delta<0?-1:1;
         float target=Mathf.Round(now);
-        bool toExit=selected==0 && Mathf.Abs(delta)>.39f && motor.CanExit(selected,dir);
-        if(toExit)target=motor.ExitTarget(selected,dir);
+        bool toExit=selected==0 && Mathf.Abs(delta)>.39f && motor.CanExit(selected,slot,dir);
+        if(toExit)target=motor.ExitTarget(selected,slot,dir);
         else if(!moved)
         {
             var probe=motor.Copy();
             float travel=hinted?hint.Target-now:dir*32;
-            target=probe.Slide(selected,travel,out _,out var hit);
+            target=probe.Slide(selected,slot,travel,out _,out var hit);
+            // Arrow taps on the maze stop at the next junction, even on a straight rail.
+            if(!hinted && motor.AxisCount(selected)>1)
+            {
+                var cursor=motor.Copy();
+                for(int n=1;n<Mathf.Abs(target-now);n++)
+                {
+                    cursor.Slide(selected,slot,dir,out _);
+                    if(cursor.CanSlide(selected,1-slot,1) || cursor.CanSlide(selected,1-slot,-1))
+                    {
+                        target=cursor.Offset(selected,slot);
+                        break;
+                    }
+                }
+            }
             if(target==now)Block(hit);
         }
         if(target!=startOffset)
@@ -318,6 +404,11 @@ public sealed partial class MoonGame : MonoBehaviour
     {
         Play(click);
         if(motor.CanExit(0,-1))selected=0;
+        else if(Shuttle && selected==0 && motor.Offset(0)<0)
+        {
+            selected=-1;
+            Status("Bir diş açıldı, diğeri kapandı");
+        }
         else if(selected==0 && chapter==1)
         {
             selected=-1;
@@ -330,12 +421,12 @@ public sealed partial class MoonGame : MonoBehaviour
         int i=animating;
         float t=Mathf.Clamp01((Time.unscaledTime-animationTime)/(escaping?.48f:.16f));
         float value=Mathf.SmoothStep(animationFrom,animationTo,t);
-        motor.Slide(i,value-motor.Offset(i),out _);
+        motor.Slide(i,slot,value-motor.Offset(i,slot),out _);
         if(t>=1)
         {
-            motor.Slide(i,animationTo-motor.Offset(i),out _);
+            motor.Slide(i,slot,animationTo-motor.Offset(i,slot),out _);
             animating=-1;
-            if(escaping && motor.FinishExit(i,animationTo<animationFrom?-1:1))
+            if(escaping && motor.FinishExit(i,slot,animationTo<animationFrom?-1:1))
             {
                 wonAt=Time.unscaledTime;
                 flashUntil=0;
@@ -362,10 +453,11 @@ public sealed partial class MoonGame : MonoBehaviour
         }
         var camera=lens.transform;
         float size=Mathf.Min(lens.orthographicSize*lens.aspect*.214f,lens.orthographicSize*.126f);
+        if(Maze || Shuttle)size*=.8f;
         key.localScale=Vector3.one*size*Mathf.SmoothStep(.16f,1,t/.45f);
         key.rotation=camera.rotation*Quaternion.Euler(14,Mathf.Sin(t*1.5f)*20,22);
         key.position=camera.position+camera.forward*24+camera.up*(.13f*Mathf.Sin(t*2))
-            +key.right*key.localScale.x;
+            +key.right*key.localScale.x*(Maze || Shuttle?0:1);
     }
 
     void ReadTouches()
@@ -390,7 +482,7 @@ public sealed partial class MoonGame : MonoBehaviour
         if(mode==1 && a.phase==TouchPhase.Began)Begin(a.fingerId,a.position);
         if(mode==2)Drag(a.fingerId,a.position);
         if(mode==3 || mode==0)End(owner,true);
-        if((mode==3 || mode==4) && !menu && !Won)
+        if((mode==3 || mode==4) && !menu && !Won && !turning)
         {
             float distance=Vector2.Distance(a.position,b.position);
             var center=(a.position+b.position)*.5f;
@@ -408,6 +500,13 @@ public sealed partial class MoonGame : MonoBehaviour
     void Update()
     {
         Layout();
+        if(!held && animating<0)
+            extension=Mathf.MoveTowards(extension,KeyExtension(),Time.unscaledDeltaTime*11);
+        if(turning)
+        {
+            orientation=Quaternion.RotateTowards(orientation,turnTarget,Time.unscaledDeltaTime*285);
+            turning=Quaternion.Angle(orientation,turnTarget)>.05f;
+        }
         FrameCamera();
         if(animating>=0)Animate();
         if(Won)PresentKey();
@@ -419,7 +518,7 @@ public sealed partial class MoonGame : MonoBehaviour
             if(Input.GetMouseButtonDown(0))Begin(-1,mouse);
             if(Input.GetMouseButton(0))Drag(-1,mouse);
             if(Input.GetMouseButtonUp(0)){Drag(-1,mouse);End(-1);}
-            if(!held && !menu && !Won)zoom=Mathf.Clamp(zoom*Mathf.Exp(.1f*Input.mouseScrollDelta.y),.74f,1.45f);
+            if(!held && !menu && !Won && !turning)zoom=Mathf.Clamp(zoom*Mathf.Exp(.1f*Input.mouseScrollDelta.y),.74f,1.45f);
         }
         for(int i=0;i<bodies.Count;i++)
         {

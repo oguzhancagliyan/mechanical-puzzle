@@ -44,10 +44,70 @@ def lock(second):
     return parts
 
 
+
+def key(tip):
+    bow = {(x,y,0) for x in (-4,-3,-2) for y in (-1,0,1) if (x,y)!=(-3,0)}
+    return bow | {(x,0,0) for x in range(-1,tip+1)}
+
+
+def shadow():
+    # A sealed face and an open back. Three interlocking bolts share a single empty corner.
+    frame = {(x,y,-1) for x in range(-2,3) for y in range(-3,3)}
+    frame.update((x,y,1) for x in range(-2,3) for y in range(-3,3)
+                 if abs(x)==2 or y in (-3,2))
+    frame.update((x,y,0) for x in range(-2,3) for y in (-3,2))
+    frame.add((0,1,0))
+    return [part('Anahtar','FFB329',0,key(2)|{(2,-1,0)}),
+            part('Gövde','7763DB',0,frame,True),
+            part('Mavi','4DCFFF',1,{(-1,y,1) for y in (-2,-1,0)}),
+            part('Yeşil','4FDEA6',0,{(0,-2,1),(1,-2,1)}),
+            part('Kırmızı','FF6053',1,{(1,y,1) for y in (-1,0,1)}|{(1,-1,0)})]
+
+
+def tide():
+    # One rigid shuttle. Its centre tooth enters the same channel vacated by both outer teeth.
+    comb = {(x,y,-1) for x in range(-1,4) for y in (-2,2)}
+    comb.update((x,y,-1) for x in (-1,3) for y in (-1,0))
+    comb.add((1,1,-1))
+    comb.update((1,y,0) for y in (-2,2))
+    comb.update((1,y,1) for y in range(-2,3))
+    frame = {(x,y,2) for x in range(-1,4) for y in range(-3,3)}
+    frame.update((x,y,1) for x in (-1,3) for y in range(-3,3))
+    frame.update((x,y,0) for x in (-1,3) for y in (-3,-2,-1,1,2))
+    frame.update((1,y,z) for y in (-4,3) for z in (1,2))
+    frame.update((x,-4,2) for x in (0,2))
+    frame.update((x,3,2) for x in (0,2))
+    return [part('Anahtar','FFB329',0,key(4)|{(4,0,-1)}),
+            part('Gövde','437EC1',0,frame,True),
+            part('Pembe','F45683',1,comb)]
+
+
+def maze():
+    # A gold pin in a milled slot. Rails prevent lifting the key out of the board.
+    track = {(4,y) for y in range(-1,3)} | {(2,y) for y in range(-2,3)}
+    track |= {(0,y) for y in range(-2,2)} | {(3,2),(1,-2),(-1,0)}
+    frame = {(x,y,-1) for x in range(-1,6) for y in range(-3,4) if (x,y) not in track}
+    frame.update((x,y,0) for x in range(-1,6) for y in (-3,3))
+    frame.update((5,y,0) for y in range(-2,3))
+    frame.update((x,y,1) for x in range(-1,6) for y in range(-3,4))
+    star = part('Yıldız','FFB329',0,key(4)|{(4,0,-1),(4,0,-2)})
+    star['axis2']=dict(x=0,y=1,z=0)
+    # A bridge must leave the middle lane and then return to free the exit.
+    frame.update({(-1,1,-2),(3,1,-2)})
+    bridge = {(x,y,-2) for x in (1,2) for y in (0,1)}
+    return [star,part('Gövde','19A99C',0,frame,True),part('Turuncu','FF7544',0,bridge)]
+
+
 if __name__ == '__main__':
-    for index, (slug,title) in enumerate([('dawn','Ay Kapısı'),('eclipse','Tutulma')]):
-        data=dict(id=slug,order=index+1,title=title,pieces=lock(index==1))
+    import sys
+    for index, (slug,title,create) in enumerate([
+        ('dawn','Ay Kapısı',lambda:lock(False)), ('eclipse','Tutulma',lambda:lock(True)),
+        ('shadow','Ayın Arka Yüzü',shadow), ('tide','Gelgit',tide), ('maze','Yıldız Yolu',maze)]):
+        if len(sys.argv)>1 and slug not in sys.argv[1:]:
+            continue
+        data=dict(id=slug,order=index+1,title=title,pieces=create())
         path=ART/slug/'Level.json'
+        path.parent.mkdir(parents=True,exist_ok=True)
         path.write_text(json.dumps(data,indent=2,ensure_ascii=False)+'\n')
         subprocess.run(['blender','-b','--factory-startup','--python-exit-code','1',
                         '-P',str(ROOT/'tools/make_solids.py'),'--',str(path),str(path.parent)],check=True)

@@ -19,7 +19,7 @@ public static class MoonBuild
         var game = new GameObject("Ay Kapısı").AddComponent<MoonGame>();
         game.sky = AssetDatabase.LoadAssetAtPath<Shader>(Folder+"Sky.shader");
         game.lacquer = AssetDatabase.LoadAssetAtPath<Shader>(Folder+"Lacquer.shader");
-        game.locks = Array.ConvertAll(new[]{"dawn","eclipse"}, id => {
+        game.locks = Array.ConvertAll(new[]{"dawn","eclipse","shadow","tide","maze"}, id => {
             string dir=Folder+"Art/"+id+"/";
             var level=AssetDatabase.LoadAssetAtPath<TextAsset>(dir+"Level.json");
             var pieces=new TextAsset[JsonUtility.FromJson<TableData>(level.text).pieces.Length];

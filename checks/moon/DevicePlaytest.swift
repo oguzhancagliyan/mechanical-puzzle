@@ -12,7 +12,7 @@ class MoonPlayer: XCTestCase {
         attachment.name=name
         attachment.lifetime = .keepAlways
         add(attachment)
-        if name=="won" || name=="step6" {
+        if name=="won" || name=="step6" || name.hasSuffix("Won") {
             // The advance button only exists after physical separation of the key.
             let image=app.screenshot().image.cgImage!
             let area=CGRect(x:Double(image.width)*0.22,y:Double(image.height)*0.85,width:6,height:6)
@@ -55,5 +55,65 @@ class MoonPlayer: XCTestCase {
             else {Thread.sleep(forTimeInterval:0.8)}
             shot("step"+String(i+1))
         }
+    }
+    // Find the actual gold arrow on screen without querying the game or its solver.
+    func follow() throws {
+        let image=app.screenshot().image.cgImage!
+        let width=409, height=890
+        var data=[UInt8](repeating:0,count:width*height*4)
+        data.withUnsafeMutableBytes { bytes in
+            let context=CGContext(data:bytes.baseAddress,width:width,height:height,bitsPerComponent:8,
+                bytesPerRow:width*4,space:CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.draw(image,in:CGRect(x:0,y:0,width:width,height:height))
+        }
+        var best=(score:0,x:0,y:0)
+        for y in stride(from:256,to:675,by:2) {
+            for x in stride(from:22,to:388,by:2) {
+                var score=0
+                for dy in stride(from:-16,through:16,by:4) {
+                    for dx in stride(from:-16,through:16,by:4) where dx*dx+dy*dy<=256 {
+                        let i=((y+dy)*width+x+dx)*4
+                        if data[i]>242 && data[i+1]>221 && data[i+1]<249 && data[i+2]>143 && data[i+2]<212 {
+                            score+=1
+                        }
+                    }
+                }
+                if score>best.score {best=(score,x,y)}
+            }
+        }
+        XCTAssertGreaterThan(best.score,23)
+        tap(Double(best.x),Double(best.y))
+    }
+    func testNewLocks() throws {
+        app.launch()
+        Thread.sleep(forTimeInterval:2)
+        tap(48,106)
+        shot("menu")
+        tap(204,455)
+        for (id,steps) in [("shadow",4),("tide",6),("maze",8)] {
+            shot(id)
+            if id=="shadow" {
+                pt(28,300).press(forDuration:0.1,thenDragTo:pt(385,300))
+                shot("rear")
+            }
+            if id=="maze" {
+                // Drive the actual pin up and left without asking for a hint.
+                pt(313,472).press(forDuration:0.1,thenDragTo:pt(310,386))
+                shot("vertical")
+                pt(313,403).press(forDuration:0.1,thenDragTo:pt(228,401))
+                shot("horizontal")
+            }
+            for step in (id=="maze" ? 3 : 1)...steps {
+                tap(321,803)
+                if id=="shadow" && step==1 {Thread.sleep(forTimeInterval:0.9)}
+                if step==1 || step==3 || step==5 {shot(id+String(step))}
+                try follow()
+            }
+            Thread.sleep(forTimeInterval:0.8)
+            shot(id+"Won")
+            tap(204,765)
+        }
+        shot("again")
     }
 }

@@ -7,9 +7,9 @@ public static class KeyPath
 {
     public readonly struct Step
     {
-        public readonly int Piece;
+        public readonly int Piece, Slot;
         public readonly int Target;
-        public Step(int piece, int target) { Piece = piece; Target = target; }
+        public Step(int piece, int slot, int target) { Piece = piece; Slot = slot; Target = target; }
     }
 
     public static bool Escaped(Motion state) => state.Removed(0);
@@ -27,15 +27,16 @@ public static class KeyPath
             for (int i = 0; i < state.Count; ++i)
             {
                 if (node.state.Fixed(i) || node.state.Removed(i)) continue;
+                for (int slot = 0; slot < state.AxisCount(i); slot++)
                 for (int dir = -1; dir <= 1; dir += 2)
                 {
                     var trial = node.state.Copy();
-                    while (trial.CanSlide(i, dir))
+                    while (trial.CanSlide(i, slot, dir))
                     {
-                        float before = trial.Offset(i);
-                        float after = trial.Move(i, dir);
+                        float before = trial.Offset(i, slot);
+                        float after = trial.Move(i, slot, dir);
                         if (after == before && !trial.Removed(i)) break;
-                        var first = node.state == state ? new Step(i, (int)Math.Round(after)) : node.first;
+                        var first = node.state == state ? new Step(i, slot, (int)Math.Round(after)) : node.first;
                         if (Escaped(trial)) { step = first; return true; }
                         if (seen.Add(Key(trial))) queue.Enqueue((trial.Copy(), first));
                         if (trial.Removed(i)) break;
@@ -48,9 +49,10 @@ public static class KeyPath
 
     static string Key(Motion state)
     {
-        var points = new char[state.Count];
-        for (int i = 0; i < points.Length; i++)
-            points[i] = state.Removed(i) ? char.MaxValue : (char)(128 + (int)Math.Round(state.Offset(i)));
+        var points = new char[state.Count * 2];
+        for (int i = 0; i < state.Count; i++)
+        for (int slot = 0; slot < state.AxisCount(i); slot++)
+            points[i * 2 + slot] = state.Removed(i) ? char.MaxValue : (char)(128 + (int)Math.Round(state.Offset(i, slot)));
         return new string(points);
     }
 }

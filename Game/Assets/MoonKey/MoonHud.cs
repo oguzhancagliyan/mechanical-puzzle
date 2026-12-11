@@ -8,10 +8,12 @@ public sealed partial class MoonGame
     GUIStyle style;
     float scale,left,right,top,bottom,mid;
     Rect levels,sound,undo,reset,help,recenter,advance;
-    readonly Rect[] rows=new Rect[2];
+    Rect[] rows;
+    string chapterLabel,winCaption;
 
     void SetupHud()
     {
+        rows=new Rect[locks.Length];
         regular=Resources.Load<Font>("Type/Barlow-Regular");
         bold=Resources.Load<Font>("Type/Barlow-SemiBold");
         Layout();
@@ -33,7 +35,7 @@ public sealed partial class MoonGame
         recenter=new Rect(left+152,bottom-66,65,65);
         help=new Rect(right-118,bottom-66,118,65);
         advance=new Rect(mid-139,bottom-100,278,60);
-        for(int i=0;i<2;i++)rows[i]=new Rect(mid-151,(top+bottom)*.5f-50+i*76,302,64);
+        for(int i=0;i<rows.Length;i++)rows[i]=new Rect(mid-151,(top+bottom)*.5f-50-(rows.Length-2)*38+i*76,302,64);
     }
 
     Vector2 GuiPoint(Vector2 p) => new Vector2(p.x,Screen.height-p.y)/scale;
@@ -64,33 +66,62 @@ public sealed partial class MoonGame
         return true;
     }
 
-    Vector2 ArrowPosition(int dir)
+    Vector2 ArrowPosition(int dir,int lane)
     {
-        var axis=Project(selected);
+        var axis=Project(selected,lane);
         var d=new Vector2(axis.x,-axis.y).normalized*dir;
         var body=bodies[selected];
         Vector3 pivot=body.bounds.center;
-        if(selected==0)pivot=body.transform.position+Vector3.left*3;
+        float reach=selected==0?1.65f:selected==4?1.8f:2.4f;
+        if(Maze)
+        {
+            if(selected==0)pivot=body.transform.position+new Vector3(4,0,-2);
+            reach=selected==0?1.25f:1.65f;
+        }
+        else if(Shuttle)
+        {
+            pivot=body.transform.position+(selected==0?new Vector3(4,0,-1):new Vector3(1,0,-1));
+            reach=selected==0?1.2f:2.85f;
+        }
+        else if(RearLock && selected!=0)
+        {
+            pivot.z=1;
+            reach=selected==3?1.2f:1.85f;
+        }
+        else if(selected==0)pivot=body.transform.position+Vector3.left*3;
         else if(selected==4)pivot=body.transform.position+new Vector3(0,-2,-2);
         else pivot=body.transform.position+new Vector3(selected==2?1:-1,.5f,-1);
         var pos=GuiPoint(lens.WorldToScreenPoint(pivot));
-        float length=(selected==0?1.65f:selected==4?1.8f:2.4f)*axis.magnitude/scale;
+        float length=reach*axis.magnitude/scale;
         pos+=d*Mathf.Max(34,length);
         return new Vector2(Mathf.Clamp(pos.x,left+11,right-11),Mathf.Clamp(pos.y,top+173,bottom-156));
     }
 
-    bool VisibleArrow(int dir)
+    bool VisibleArrow(int dir,int lane)
     {
-        if(selected<0 || Won || animating>=0 || held && moved)return false;
-        if(hinted)return (hint.Target-motor.Offset(selected))*dir>0;
-        return motor.CanSlide(selected,dir);
+        if(selected<0 || turning || Won || animating>=0 || held && moved)return false;
+        if(RearLock && selected>1 && !AtBack)return false;
+        if(hinted)return lane==hint.Slot && (hint.Target-motor.Offset(selected,lane))*dir>0;
+        return motor.CanSlide(selected,lane,dir);
     }
 
-    int ArrowAt(Vector2 p)
+    int ArrowAt(Vector2 p,out int lane)
     {
+        lane=0;
+        if(selected<0)return 0;
+        float nearest=26;
+        int result=0;
+        for(int l=0;l<motor.AxisCount(selected);l++)
         for(int dir=-1;dir<=1;dir+=2)
-            if(VisibleArrow(dir) && Vector2.Distance(p,ArrowPosition(dir))<=26)return dir;
-        return 0;
+        {
+            if(!VisibleArrow(dir,l))continue;
+            float distance=Vector2.Distance(p,ArrowPosition(dir,l));
+            if(distance>=nearest)continue;
+            nearest=distance;
+            lane=l;
+            result=dir;
+        }
+        return result;
     }
 
     static void Box(Rect rect,Color color,float radius=0)
@@ -174,9 +205,9 @@ public sealed partial class MoonGame
         float y=top+23;
         Star(new Vector2(mid-59,y),5,gold);
         Star(new Vector2(mid+59,y),5,gold);
-        Label(mid-52,y-14,104,28,chapter==0?"BÖLÜM  01":"BÖLÜM  02",14,gold);
+        Label(mid-52,y-14,104,28,chapterLabel,14,gold);
         Label(left,top+59,348,54,Won?"Kilit açıldı!":level.title,42,white);
-        Label(left,top+115,348,28,Won?(chapter==0?"İlk anahtar senin.":"Tutulma çözüldü."):"Altın anahtarı çıkar.",19,lilac,false);
+        Label(left,top+115,348,28,Won?winCaption:"Altın anahtarı çıkar.",19,lilac,false);
     }
 
     void Controls()
@@ -211,11 +242,13 @@ public sealed partial class MoonGame
 
     void Guide()
     {
+        int lanes=selected<0?0:motor.AxisCount(selected);
+        for(int lane=0;lane<lanes;lane++)
         for(int sign=-1;sign<=1;sign+=2)
         {
-            if(!VisibleArrow(sign))continue;
-            var p=ArrowPosition(sign);
-            var axis=Project(selected);
+            if(!VisibleArrow(sign,lane))continue;
+            var p=ArrowPosition(sign,lane);
+            var axis=Project(selected,lane);
             Vector2 d=new Vector2(axis.x,-axis.y).normalized*sign;
             float wave=.5f+.5f*Mathf.Sin(Time.unscaledTime*4);
             var tint=hinted || selected==0?gold:white;
@@ -225,23 +258,26 @@ public sealed partial class MoonGame
         }
         string line;
         if(Time.unscaledTime<messageUntil)line=message;
+        else if(RearLock && !AtBack && !motor.CanExit(0,-1))line="Kilidi çevir, arkasına bak";
         else if(hinted && selected==0 && motor.CanExit(0,-1))line="Anahtarı çıkar";
-        else if(hinted)line=level.pieces[selected].name+" · "+Mathf.Abs(hint.Target-(int)motor.Offset(selected))+" adım";
+        else if(hinted)line=level.pieces[selected].name+" · "+Mathf.Abs(hint.Target-(int)motor.Offset(selected,hint.Slot))+" adım";
         else if(selected==0 && motor.CanExit(0,-1))line="Şimdi anahtarı çek";
+        else if(Maze && selected<=0)line="Yıldızı kanalda sürükle";
+        else if(Shuttle && selected<0)line="Pembe dişler birlikte hareket eder";
         else if(selected>=0 && !motor.CanSlide(selected,-1) && !motor.CanSlide(selected,1))line="Sıkıştı · Diğer sürgüyü dene";
         else if(chapter==0 && history.Count==0 && selected==2 && Project(2).normalized.y>.8f)line="Kırmızı sürgüyü aşağı çek";
         else if(selected>=0)line="Parçayı sürükle veya oka dokun";
         else line="Hareket ettirmek için bir parça seç";
         Label(left,bottom-153,348,30,line,18,white);
-        Label(left,bottom-121,348,23,seenOrbit?(Input.touchSupported?"İki parmakla yakınlaştır":"Fare tekerleğiyle yakınlaştır"):"Boşlukta sürükle ve 360° çevir",14,lilac,false);
+        Label(left,bottom-121,348,23,RearLock && !AtBack?"Boşlukta sağa veya sola sürükle":seenOrbit?(Input.touchSupported?"İki parmakla yakınlaştır":"Fare tekerleğiyle yakınlaştır"):"Boşlukta sürükle ve 360° çevir",14,lilac,false);
     }
 
     void Picker()
     {
         Box(new Rect(0,0,Screen.width/scale,Screen.height/scale),new Color(.04f,.02f,.11f,.79f));
-        Box(new Rect(mid-172,rows[0].y-79,344,242),panel,28);
+        Box(new Rect(mid-172,rows[0].y-79,344,242+(rows.Length-2)*76),panel,28);
         Label(left,rows[0].y-67,348,50,"Bölümler",25,white);
-        for(int i=0;i<2;i++)
+        for(int i=0;i<rows.Length;i++)
         {
             var r=rows[i];
             var meta=chapters[i];
@@ -270,7 +306,7 @@ public sealed partial class MoonGame
                 Star(new Vector2(mid,(top+bottom)*.5f)+radius*direction,5+3*Mathf.Sin(t*3+i),gold);
             }
             Button(advance,true);
-            Label(advance.x,advance.y,advance.width,advance.height,chapter==0?"Sonraki kilit":"Başa dön",21,ink);
+            Label(advance.x,advance.y,advance.width,advance.height,chapter+1<locks.Length?"Sonraki kilit":"Başa dön",21,ink);
             Label(mid-100,bottom-38,200,42,"Tekrar oyna",16,white);
         }
         else {Guide();Controls();}

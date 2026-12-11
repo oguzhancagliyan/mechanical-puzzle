@@ -2,6 +2,7 @@ Shader "Gecme/MoonLacquer"
 {
     Properties {
         _Color ("Enamel", Color) = (1,1,1,1)
+        _Lock ("Lock", Float) = 1
         _Kind ("Piece", Float) = 0
         _Light ("Selection", Float) = 0
         _Flash ("Contact", Float) = 0
@@ -21,7 +22,7 @@ Shader "Gecme/MoonLacquer"
                 float3 world : TEXCOORD2;
             };
             half4 _Color;
-            float _Kind, _Light, _Flash;
+            float _Lock, _Kind, _Light, _Flash;
             float4 _LockVolumes[12];
             float4 _LockExtents[12];
             int _LockCount;
@@ -65,20 +66,60 @@ Shader "Gecme/MoonLacquer"
                     float star=1-smoothstep(.51,.55,sqrt(q.x)+sqrt(q.y));
                     color=lerp(color,float3(1,.93,.52),star*step(.92,abs(n.z)));
                 }
-                if(_Kind>1.5 && n.z<-.96) {
+                if(_Lock<2.5 && _Kind>1.5 && n.z<-.96) {
                     float2 grip = _Kind>3.5 ? p.yx-float2(-2,0) : p.xy-float2(_Kind<2.5?1:-1,1);
                     float d=abs(grip.y-round(grip.y/.15)*.15);
                     float mask=step(abs(grip.y),.2)*etchedLine(max(abs(grip.x)-.2,0),.03);
                     color*=1-.44*mask*etchedLine(d,.026);
                     color+=mask*etchedLine(d-.04,.012)*.12;
                 }
-                if(abs(_Kind-1)<.5 && n.z<-.96 && abs(p.x)>.65 && abs(p.x)<1.38) {
+                if(_Lock<2.5 && abs(_Kind-1)<.5 && n.z<-.96 && abs(p.x)>.65 && abs(p.x)<1.38) {
                     float2 q=p.xy-float2(sign(p.x),p.y>0?1:-3);
                     float r=length(q);
                     float coin=1-smoothstep(.112,.128,r);
                     color=lerp(color,float3(.19,.11,.33),1-smoothstep(.145,.16,r));
                     color=lerp(color,float3(.98,.64,.23)*(.86+q.y*2.2),coin);
                     color*=1-.6*etchedLine(dot(q,float2(.71,.71)),.014)*step(r,.075);
+                }
+                float3 brass=float3(1,.64,.17);
+                if(abs(_Lock-3)<.5) {
+                    if(abs(_Kind-1)<.5 && n.z<-.94 && p.z<-1.45) {
+                        float2 q=p.xy+float2(0,.5);
+                        float r=length(q);
+                        color*=1-.33*(1-smoothstep(1.78,1.84,r));
+                        float moon=(1-smoothstep(1.05,1.08,length(q+float2(.23,0))))
+                            *smoothstep(.96,.99,length(q-float2(.22,.33)));
+                        float2 twinkle=abs(q-float2(.63,.38));
+                        float sparkle=1-smoothstep(.66,.70,sqrt(twinkle.x)+sqrt(twinkle.y));
+                        float trim=etchedLine(r-1.86,.029)+.55*etchedLine(r-2.02,.015);
+                        float rivet=1-smoothstep(.10,.13,length(abs(q)-float2(1.95,2.44)));
+                        color=lerp(color,brass+float3(.18,.16,.19)*q.y,saturate(moon+sparkle+trim+rivet));
+                    }
+                    if(_Kind>1.5 && n.z>.96) {
+                        float2 g=_Kind<2.5?p.xy+float2(1,1):_Kind<3.5?p.yx+float2(2,-.5):p.xy-float2(1,0);
+                        color*=1-.55*step(abs(g.x),.24)*step(abs(g.y),.22)*etchedLine(g.y-round(g.y/.16)*.16,.026);
+                    }
+                }
+                if(abs(_Lock-4)<.5 && n.z<-.96 && p.z<-1.45) {
+                    if(_Kind>1.5) {
+                        float2 q=abs(p.xy-float2(1,0));
+                        float diamond=abs(q.x+abs(q.y-2)-.3);
+                        color=lerp(color,brass,etchedLine(diamond,.047));
+                        color*=1-.45*step(abs(q.y-2),.25)*step(abs(q.x-1),.23)*etchedLine(q.x-1,.035);
+                    } else if(_Kind<.5) {
+                        color=lerp(color,float3(1,.94,.66),1-smoothstep(.23,.26,length(p.xy-float2(4,0))));
+                    }
+                }
+                if(_Lock>4.5) {
+                    if(abs(_Kind-1)<.5 && n.z<-.94 && p.z>0)color*=.17;
+                    if(_Kind<.5 && n.z<-.95 && p.z<-2.42) {
+                        float2 q=abs(p.xy-float2(4,0));
+                        color=lerp(color,float3(1,.98,.83),1-smoothstep(.60,.64,sqrt(q.x)+sqrt(q.y)));
+                    }
+                    if(_Kind>1.5 && n.z<-.94) {
+                        float2 q=abs(p.xy-float2(1.5,.5));
+                        color*=1-.5*step(q.y,.46)*step(q.x,.3)*etchedLine(q.x-round(q.x/.21)*.21,.04);
+                    }
                 }
                 color*=1-.47*saturate(occlusion);
                 color+=edge*float3(.19,.18,.31);
