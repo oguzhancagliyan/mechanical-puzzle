@@ -65,16 +65,18 @@ public static class MoonBuild
                 PlayerSettings.WebGL.decompressionFallback=true;
                 break;
             case BuildTarget.iOS:
-                PlayerSettings.iOS.sdkVersion=iOSSdkVersion.SimulatorSDK;
-                PlayerSettings.iOS.simulatorSdkArchitecture=AppleMobileArchitectureSimulator.ARM64;
+                bool device=Array.IndexOf(Environment.GetCommandLineArgs(),"-moonDevice")>=0;
+                PlayerSettings.iOS.sdkVersion=device?iOSSdkVersion.DeviceSDK:iOSSdkVersion.SimulatorSDK;
+                if(!device)PlayerSettings.iOS.simulatorSdkArchitecture=AppleMobileArchitectureSimulator.ARM64;
+                else PlayerSettings.productName="Ay Kapısı";
                 PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS,"studio.gecme.moon");
-                path="Simulator";
+                path=device?"Device":"Simulator";
                 break;
             case BuildTarget.StandaloneOSX:
                 PlayerSettings.productName="AyKapisi";
                 path="AyKapisi.app";
                 break;
-            default: throw new InvalidOperationException("Use WebGL, standalone macOS or iOS simulator.");
+            default: throw new InvalidOperationException("Use WebGL, standalone macOS or iOS.");
         }
         var result=BuildPipeline.BuildPlayer(new[]{Scene},Path.Combine(output,path),target,BuildOptions.None);
         if(result.summary.result!=BuildResult.Succeeded)throw new Exception("Build failed");

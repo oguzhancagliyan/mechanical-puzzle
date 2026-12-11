@@ -24,7 +24,10 @@ UNITY=/Applications/Unity/Hub/Editor/6000.3.22f1/Unity.app/Contents/MacOS/Unity
 python3 -m http.server 17867 --bind 127.0.0.1 --directory Builds/MoonKey/Web
 ```
 
-Aynı komutta `StandaloneOSX` Mac uygulaması, `iOS` ARM64 simülatör Xcode projesi üretir. Çıktılar `Builds/MoonKey/` altındadır. Simülatörde `studio.gecme.moon` yüklüyken ekran testi için `checks/moon` içindeki Swift ve Ruby dosyalarını boş bir geçici dizine kopyala. Bu dizinde `ruby make_xcode.rb` (xcodeproj gem) ve `xcodebuild test -project TouchQA.xcodeproj -scheme TouchQA -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -parallel-testing-enabled NO` çalıştır. XCTest kayıtları ekran görüntülerini içerir.
+Aynı komutta `StandaloneOSX` Mac uygulaması, `iOS` ARM64 simülatör Xcode projesi üretir. Fiziksel iPhone için `-buildTarget iOS -executeMethod MoonBuild.Build -moonDevice` kullan. Çıktı `Builds/MoonKey/Device/Unity-iPhone.xcodeproj` altındadır. Yeniden dışa aktarırken Unity-iPhone hedefinde mevcut Apple geliştirme takımını ve otomatik imzalamayı kontrol et. `studio.gecme.moon` kimliği ana oyundan ayrıdır.
+
+Derlenen uygulamada `codesign --verify --deep --strict "$APP"` geçmeli. `Info.plist` içinde `DTPlatformName` değeri `iphoneos`, görünen ad `Ay Kapısı` olmalı.
+ Simülatörde `studio.gecme.moon` yüklüyken ekran testi için `checks/moon` içindeki Swift ve Ruby dosyalarını boş bir geçici dizine kopyala. Bu dizinde `ruby make_xcode.rb` (xcodeproj gem) ve `xcodebuild test -project TouchQA.xcodeproj -scheme TouchQA -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -parallel-testing-enabled NO` çalıştır. XCTest kayıtları ekran görüntülerini içerir.
 
 <details>
 <summary>Çözüm ve kontroller</summary>
