@@ -98,11 +98,86 @@ def maze():
     return [star,part('Gövde','19A99C',0,frame,True),part('Turuncu','FF7544',0,bridge)]
 
 
+def lantern():
+    # Three captive window frames, each with a single notch in the pin's plane.
+    case = {(x,y,2) for x in range(-1,4) for y in range(-4,5)}
+    case |= {(x,y,1) for x in range(-1,4) for y in (-4,4)}
+    case |= {(x,0,2) for x in (4,5)} | {(5,0,1),(5,0,0)}
+    parts=[part('Anahtar','FFB329',0,key(4)|{(4,0,-1)}),part('Gövde','6250A8',0,case,True)]
+    for x,bias,name,color in [(-1,1,'Mavi','4ACBFF'),(1,-1,'Pembe','FA5D8C'),(3,1,'Yeşil','47DDB0')]:
+        bar = {(x,y+bias,1) for y in range(-2,3)}
+        bar |= {(x,y+bias,-1) for y in (-2,-1,1,2)}
+        bar |= {(x,y+bias,0) for y in (-2,2)}
+        parts.append(part(name,color,1,bar))
+    return parts
+
+
+def return_lock():
+    # Pressing the cap into the case clears the hooked catch.
+    # The key must move deeper first so the hook can cross its old position.
+    case={(x,y,1) for x in range(0,5) for y in range(-3,4)}
+    case |= {(x,y,z) for x in range(0,5) for y in (-3,3) for z in (0,-1)}
+    case |= {(0,1,0),(4,0,0)}
+    case |= {(2,-2,-2),(2,-3,-2)}
+    case |= {(1,2,-1),(1,2,0),(0,2,0)}
+    return [part('Anahtar','FFB329',0,key(2)|{(2,0,-1)}),
+            part('Gövde','348BBF',0,case,True),
+            part('Kanca','FF6353',1,{(1,0,-1),(1,1,-1),(2,1,-1)}),
+            part('Düğme','7DE08B',2,{(2,-1,-1),(2,-2,-1)})]
+
+
+def twins():
+    # A silver cross-key is itself removable. Moving its latch back frees the gold key.
+    case={(x,y,1) for x in range(-1,4) for y in range(-3,4)}
+    case |= {(x,y,0) for x in range(-1,4) for y in (-3,3)}
+    case |= {(x,-3,-1) for x in range(-1,4)}
+    case |= {(-1,-2,-1),(-1,3,-1),(2,2,-1),(2,2,0),(-1,1,0),(3,0,0)}
+    case |= {(-2,2,-1),(-2,3,-1),(-2,3,0),(-2,2,0),(-1,2,0)}
+    silver={(x,y,-2) for x in (0,1,2) for y in (3,4,5) if (x,y)!=(1,4)}
+    silver |= {(1,y,-1) for y in range(-2,2)} | {(1,1,-2),(1,2,-2)}
+    return [part('Anahtar','FFB329',0,key(2)|{(2,0,-1)}),
+            part('Gövde','7658C5',0,case,True),
+            part('Gümüş anahtar','D3E6FF',1,silver),
+            part('Kırmızı','FF5962',0,{(0,1,-1),(0,2,-1),(1,2,-1)}),
+            part('Yeşil','34D7AD',1,{(-1,-1,-1),(-1,0,-1)})]
+
+
+def mosaic():
+    # Tile lengths and rows share the same physical boundaries as the pin.
+    case={(x,y,1) for x in range(-2,5) for y in range(-3,4)}
+    case |= {(x,y,z) for x in range(-2,5) for y in (-3,3) for z in (0,-1)}
+    case |= {(x,y,-1) for x in (-2,4) for y in range(-2,3) if x==4 or y!=0}
+    case |= {(4,y,0) for y in range(-2,3)}
+    parts=[part('Anahtar','FFB329',0,key(3)|{(3,0,-1)}),part('Gövde','50488B',0,case,True)]
+    for v,t,a,name,color in [(1,3,2,'Kırmızı','FF6058'),(0,3,1,'Mavi','4CABF7'),
+            (1,1,1,'Yeşil','31DAB2'),(1,0,3,'Pembe','FF78AD'),(1,3,0,'Mor','A078F9'),
+            (0,0,1,'Turuncu','FF8438'),(0,4,3,'Açık yeşil','A4DB41'),(1,0,1,'Açık mavi','53DAF4')]:
+        cells={(t-1,a+i-2,-1) if v else (a+i-1,t-2,-1) for i in (0,1)}
+        parts.append(part(name,color,v,cells))
+    return parts
+
+
+def orbit():
+    # Each split ring is beveled as a continuous arc, not approximated by a block grid.
+    case={(x,y,1) for x in range(-3,6) for y in range(-4,5) if (x-1)**2+y*y<=20}
+    case.add((2,0,0))
+    bow={(x,y,0) for x in (-6,-5,-4) for y in (-1,0,1) if (x,y)!=(-5,0)}
+    pin=bow | {(x,0,0) for x in range(-3,2)} | {(1,0,-1)}
+    parts=[part('Anahtar','FFB329',0,pin),part('Gövde','564696',0,case,True)]
+    for index,(name,color) in enumerate([('İç halka','FF6081'),('Orta halka','50D7BD'),('Dış halka','7799FF')]):
+        ring=part(name,color,1,[])
+        ring['ring']=index+1
+        parts.append(ring)
+    return parts
+
+
 if __name__ == '__main__':
     import sys
     for index, (slug,title,create) in enumerate([
         ('dawn','Ay Kapısı',lambda:lock(False)), ('eclipse','Tutulma',lambda:lock(True)),
-        ('shadow','Ayın Arka Yüzü',shadow), ('tide','Gelgit',tide), ('maze','Yıldız Yolu',maze)]):
+        ('shadow','Ayın Arka Yüzü',shadow), ('tide','Gelgit',tide), ('maze','Yıldız Yolu',maze),
+        ('lantern','Fener',lantern), ('return','Ters Mandal',return_lock), ('twins','İkizler',twins),
+        ('mosaic','Mozaik',mosaic), ('orbit','Yörünge',orbit)]):
         if len(sys.argv)>1 and slug not in sys.argv[1:]:
             continue
         data=dict(id=slug,order=index+1,title=title,pieces=create())

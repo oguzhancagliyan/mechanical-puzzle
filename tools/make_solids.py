@@ -57,6 +57,25 @@ def build_mesh(cells):
     me.update()
     return me
 
+def split_ring(n):
+    # Common centre (1,0). Flat parallel cut faces give the pin 0.12 clearance per side.
+    steps = 80
+    verts, faces = [], []
+    for i in range(steps + 1):
+        for radius, z in ((n+.60,-1.46),(n+1.39,-1.46),(n+1.39,-.54),(n+.60,-.54)):
+            half = math.pi - math.asin(.62/radius)
+            a = (2*i/steps-1)*half
+            verts.append((1+radius*math.cos(a),radius*math.sin(a),z))
+        if i:
+            for k in range(4):
+                j, l = i*4+k, i*4+(k+1)%4
+                faces.append((j-4,l-4,l,j))
+    faces.extend([(3,2,1,0),tuple(range(steps*4,steps*4+4))])
+    mesh=bpy.data.meshes.new('split_ring')
+    mesh.from_pydata(verts,[],[face[::-1] for face in faces])
+    mesh.update()
+    return mesh
+
 def main():
     argv = sys.argv
     if '--' not in argv:
@@ -76,10 +95,10 @@ def main():
 
     for idx, piece in enumerate(pieces):
         cells = piece.get('cells', [])
-        if not isinstance(cells, list) or not cells:
+        if not isinstance(cells, list) or (not cells and not piece.get('ring')):
             raise SystemExit(f'Piece {idx}: cells must be a non-empty array')
 
-        me = build_mesh(cells)
+        me = split_ring(piece['ring']) if piece.get('ring') else build_mesh(cells)
         obj = bpy.data.objects.new(f'solid_{idx}', me)
         bpy.context.collection.objects.link(obj)
 
@@ -96,7 +115,7 @@ def main():
         bev.affect = 'EDGES'
         bev.limit_method = 'ANGLE'
         bev.angle_limit = math.radians(20.0)
-        bev.width = 0.105
+        bev.width = .055 if piece.get('ring') else 0.105
         bev.segments = 5
         bev.profile = 0.5
         bev.use_clamp_overlap = True

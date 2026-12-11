@@ -12,13 +12,13 @@ public static class KeyPath
         public Step(int piece, int slot, int target) { Piece = piece; Slot = slot; Target = target; }
     }
 
-    public static bool Escaped(Motion state) => state.Removed(0);
+    public static bool Escaped(MoonDrive state) => state.Removed(0);
 
-    public static bool Next(Motion state, out Step step)
+    public static bool Next(MoonDrive state, out Step step)
     {
         step = default;
         if (Escaped(state)) return false;
-        var queue = new Queue<(Motion state, Step first)>();
+        var queue = new Queue<(MoonDrive state, Step first)>();
         var seen = new HashSet<string> { Key(state) };
         queue.Enqueue((state, default));
         while (queue.Count > 0)
@@ -34,12 +34,13 @@ public static class KeyPath
                     while (trial.CanSlide(i, slot, dir))
                     {
                         float before = trial.Offset(i, slot);
-                        float after = trial.Move(i, slot, dir);
+                        bool release=trial.CanExit(i,slot,dir);
+                        float after = trial.Move(i, slot, release ? trial.ExitTarget(i,slot,dir)-before : dir);
                         if (after == before && !trial.Removed(i)) break;
                         var first = node.state == state ? new Step(i, slot, (int)Math.Round(after)) : node.first;
                         if (Escaped(trial)) { step = first; return true; }
                         if (seen.Add(Key(trial))) queue.Enqueue((trial.Copy(), first));
-                        if (trial.Removed(i)) break;
+                        if (trial.Removed(i) || trial.Dial(i)) break;
                     }
                 }
             }
@@ -47,12 +48,16 @@ public static class KeyPath
         return false;
     }
 
-    static string Key(Motion state)
+    public static string Key(MoonDrive state)
     {
         var points = new char[state.Count * 2];
         for (int i = 0; i < state.Count; i++)
         for (int slot = 0; slot < state.AxisCount(i); slot++)
-            points[i * 2 + slot] = state.Removed(i) ? char.MaxValue : (char)(128 + (int)Math.Round(state.Offset(i, slot)));
+        {
+            int value=(int)Math.Round(state.Offset(i,slot));
+            if(state.Dial(i))value &= 3;
+            points[i*2+slot]=state.Removed(i)?char.MaxValue:(char)(128+value);
+        }
         return new string(points);
     }
 }

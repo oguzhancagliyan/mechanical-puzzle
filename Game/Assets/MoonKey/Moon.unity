@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &863402721
+--- !u!1 &1084134586
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,8 +127,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 863402723}
-  - component: {fileID: 863402722}
+  - component: {fileID: 1084134588}
+  - component: {fileID: 1084134587}
   m_Layer: 0
   m_Name: "Ay Kap\u0131s\u0131"
   m_TagString: Untagged
@@ -136,13 +136,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &863402722
+--- !u!114 &1084134587
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 863402721}
+  m_GameObject: {fileID: 1084134586}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 04d344e6d1f4849a2b795fd22654f94c, type: 3}
@@ -178,15 +178,54 @@ MonoBehaviour:
     - {fileID: 4900000, guid: 6e46344fc8e79420e934f527ef344c7e, type: 3}
     - {fileID: 4900000, guid: c5f4e197223ea4240aa698b4b4adda6d, type: 3}
     - {fileID: 4900000, guid: dc8363b4dd1974aaeb4690ce9e1e00da, type: 3}
+  - level: {fileID: 4900000, guid: 02a12b6b6d41b4b93a1b4927ad43600a, type: 3}
+    pieces:
+    - {fileID: 4900000, guid: 8b2505376bec7402d9b1e8adedc1ce86, type: 3}
+    - {fileID: 4900000, guid: 0496c77d8f1df49cdbb76094cd38a2ab, type: 3}
+    - {fileID: 4900000, guid: 04d8fb441bf3a47cbb00452cd7b37572, type: 3}
+    - {fileID: 4900000, guid: 4a0ab4e14d8ac40a58ee9cf89e042685, type: 3}
+    - {fileID: 4900000, guid: 57835d859bd2d4a339c47f0448101e1d, type: 3}
+  - level: {fileID: 4900000, guid: f1fddd9db89384575bea70da942cc1e8, type: 3}
+    pieces:
+    - {fileID: 4900000, guid: b6257a736f5c44f789e04c2d1e6c64b1, type: 3}
+    - {fileID: 4900000, guid: bbe4cd508804b4320bc234edcfbc0739, type: 3}
+    - {fileID: 4900000, guid: 188f255859f954379944a8b80bd44c75, type: 3}
+    - {fileID: 4900000, guid: a1988bdbcb0af4f49af73e6e9f13fef7, type: 3}
+  - level: {fileID: 4900000, guid: 5e6fd4fe07ebb4fc9bad45c988749c9b, type: 3}
+    pieces:
+    - {fileID: 4900000, guid: b0c7aed5270e74defba5b6e580bcba6e, type: 3}
+    - {fileID: 4900000, guid: 0c31fe9e06d1b42aaaf66662a0aae29a, type: 3}
+    - {fileID: 4900000, guid: 16b543ef5befb46f99650f8b8b661c03, type: 3}
+    - {fileID: 4900000, guid: ea39808a528904699941c0904fcb3ebf, type: 3}
+    - {fileID: 4900000, guid: 30502c38b1df84643852ecc4b5bf588e, type: 3}
+  - level: {fileID: 4900000, guid: 023f8a18bd96c4dbc912018052d12f79, type: 3}
+    pieces:
+    - {fileID: 4900000, guid: 8b5216947e36148968803f56f12ad084, type: 3}
+    - {fileID: 4900000, guid: d65fc4d6f239a4783bf5afe395742050, type: 3}
+    - {fileID: 4900000, guid: c434f7d527be14944b729a653aa17dde, type: 3}
+    - {fileID: 4900000, guid: 0dfae165dd351495fb135aaf31c90544, type: 3}
+    - {fileID: 4900000, guid: 7cdf60864d0cb4991b53963611075a0b, type: 3}
+    - {fileID: 4900000, guid: 9257576a4bd0d44698413f0635977566, type: 3}
+    - {fileID: 4900000, guid: 9e30bc74ea1bd483c87ca5675f896ebb, type: 3}
+    - {fileID: 4900000, guid: bd5b4414ecd304c1684534659dd40e5b, type: 3}
+    - {fileID: 4900000, guid: be4bc7fbf92ac4247ae4241820d87e62, type: 3}
+    - {fileID: 4900000, guid: a4817bf0480954b4b82c2bab33261430, type: 3}
+  - level: {fileID: 4900000, guid: c823a15a545ae4664b21042e52f473d3, type: 3}
+    pieces:
+    - {fileID: 4900000, guid: 215c88510605946e6be457433ac212dc, type: 3}
+    - {fileID: 4900000, guid: 4c67708b65b1045b1b2d69c827c60093, type: 3}
+    - {fileID: 4900000, guid: 2eb63d58746744ba28444c24944745f6, type: 3}
+    - {fileID: 4900000, guid: c357497aabf6a49c89c03c8d5a6ff7ca, type: 3}
+    - {fileID: 4900000, guid: 90138b920a2bd4c6db99c353626430a1, type: 3}
   sky: {fileID: 4800000, guid: b1bb9317df36944e3892aae4a247eac9, type: 3}
   lacquer: {fileID: 4800000, guid: d3b49d40550ed4da7a00a375ef7c222f, type: 3}
---- !u!4 &863402723
+--- !u!4 &1084134588
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 863402721}
+  m_GameObject: {fileID: 1084134586}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -199,4 +238,4 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 863402723}
+  - {fileID: 1084134588}

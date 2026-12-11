@@ -62,7 +62,7 @@ Shader "Gecme/MoonLacquer"
                 if(_Kind<.5) {
                     color+=float3(1,.59,.12)*(.65*band+.3*spec+.17*edge);
                     // Inlaid four-point stars on the gold bow.
-                    float2 q=abs(p.xy-float2(-3,sign(p.y)));
+                    float2 q=abs(p.xy-float2(_Lock>9.5?-5:-3,sign(p.y)));
                     float star=1-smoothstep(.51,.55,sqrt(q.x)+sqrt(q.y));
                     color=lerp(color,float3(1,.93,.52),star*step(.92,abs(n.z)));
                 }
@@ -110,7 +110,7 @@ Shader "Gecme/MoonLacquer"
                         color=lerp(color,float3(1,.94,.66),1-smoothstep(.23,.26,length(p.xy-float2(4,0))));
                     }
                 }
-                if(_Lock>4.5) {
+                if(abs(_Lock-5)<.5) {
                     if(abs(_Kind-1)<.5 && n.z<-.94 && p.z>0)color*=.17;
                     if(_Kind<.5 && n.z<-.95 && p.z<-2.42) {
                         float2 q=abs(p.xy-float2(4,0));
@@ -119,6 +119,43 @@ Shader "Gecme/MoonLacquer"
                     if(_Kind>1.5 && n.z<-.94) {
                         float2 q=abs(p.xy-float2(1.5,.5));
                         color*=1-.5*step(q.y,.46)*step(q.x,.3)*etchedLine(q.x-round(q.x/.21)*.21,.04);
+                    }
+                }
+                if(_Lock>5.5 && n.z<-.94) {
+                    if(_Kind<.5 && p.z<-1.4) {
+                        float2 q=abs(p.xy-float2(_Lock>9.5?1:(_Lock>8.5?3:(_Lock<6.5?4:2)),0));
+                        color=lerp(color,float3(1,.98,.82),1-smoothstep(.59,.64,sqrt(q.x)+sqrt(q.y)));
+                    }
+                    if(_Kind>1.5 && _Lock<6.5) {
+                        float2 q=abs(p.xy-float2(2*_Kind-5,_Kind==3?-1:1));
+                        float mark=etchedLine(q.y-.63,.048)*step(q.x,.37);
+                        color=lerp(color,brass,mark);
+                        color*=1-.42*step(q.x,.25)*step(abs(q.y-1.6),.21)*etchedLine(q.y-1.6-round((q.y-1.6)*6)/6,.024);
+                    }
+                    if(abs(_Lock-7)<.5 && _Kind==3) {
+                        float r=length(p.xy-float2(2,-1));
+                        color=lerp(color,brass,etchedLine(r-.3,.04));
+                        color*=1-.5*(1-smoothstep(.14,.17,r));
+                    }
+                    if(abs(_Lock-8)<.5 && _Kind==2) {
+                        float2 q=abs(p.xy-float2(1,4));
+                        float diamond=abs(abs(q.x-1)+q.y-.24);
+                        color=lerp(color,float3(.24,.49,.79),etchedLine(diamond,.05));
+                    }
+                    if(abs(_Lock-9)<.5 && _Kind>1.5) {
+                        bool up=(_Kind==2 || _Kind==4 || _Kind==5 || _Kind==6 || _Kind==9);
+                        float2 q=abs(frac((up?p.xy:p.yx)+float2(.5,0))-.5);
+                        float grip=step(q.x,.23)*step(q.y,.24)*etchedLine(q.y-round(q.y/.17)*.17,.026);
+                        color*=1-.43*grip;
+                    }
+                    if(_Lock>9.5 && _Kind>1.5) {
+                        float2 q=p.xy-float2(1,0);
+                        float r=length(q)-_Kind;
+                        float a=atan2(q.y,q.x);
+                        float ticks=etchedLine(sin(a*12),.07)*step(abs(r-.18),.096);
+                        float gem=1-smoothstep(.17,.21,abs(r)+abs(q.y))*step(0,q.x);
+                        color=lerp(color,brass,saturate(ticks+gem*step(0,q.x)));
+                        color*=1-.24*etchedLine(r+.27,.022);
                     }
                 }
                 color*=1-.47*saturate(occlusion);

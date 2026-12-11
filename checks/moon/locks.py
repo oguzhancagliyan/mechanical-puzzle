@@ -16,9 +16,10 @@ with tempfile.TemporaryDirectory() as directory:
     d = Path(directory)
     cases = []
     scene = (moon/"Moon.unity").read_text()
-    assert scene.count("- level:") == 5
+    assert scene.count("- level:") == 10
     for slug, length, expected in [('dawn', 2, 9), ('eclipse', 6, 26), ('shadow', 4, 21),
-                                   ('tide', 6, 9), ('maze', 8, 28)]:
+                                   ('tide', 6, 9), ('maze', 8, 28), ('lantern', 4, 108),
+                                   ('return', 4, 14), ('twins', 5, 61), ('mosaic', 8, 139), ('orbit', 6, 176)]:
         path = moon/'Art'/slug
         level = json.loads((path/'Level.json').read_text())
         assert level['order']==len(cases)+1 and level['id']==slug
@@ -35,9 +36,10 @@ with tempfile.TemporaryDirectory() as directory:
         axes = array([p['axis'] for p in pieces])
         axes2 = array([p.get('axis2', dict(x=0,y=0,z=0)) for p in pieces])
         fixed = 'new[]{'+','.join(str(p['anchor']).lower() for p in pieces)+'}'
-        cases.append(f'Run("{slug}",new Motion({array(cells)},{axes},{fixed},{axes2}),{length},{expected});')
+        model = 'null' if slug=='orbit' else f'new Motion({array(cells)},{axes},{fixed},{axes2})'
+        cases.append(f'Run("{slug}",new MoonDrive({model}),{length},{expected});')
     code = (Path(__file__).with_name('Locks.cs')).read_text()
     (d/'Test.cs').write_text(code.replace('// CASES', '\n'.join(cases)))
     subprocess.run(['mcs','-langversion:latest','-out:'+str(d/'test.exe'),str(d/'Test.cs'),
-                    str(assets/'Scripts/Motion.cs'),str(moon/'KeyPath.cs')],check=True)
+                    str(assets/'Scripts/Motion.cs'),str(moon/'MoonDrive.cs'),str(moon/'KeyPath.cs')],check=True)
     subprocess.run(['mono',str(d/'test.exe')],check=True,timeout=20)

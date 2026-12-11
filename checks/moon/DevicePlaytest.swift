@@ -116,4 +116,30 @@ class MoonPlayer: XCTestCase {
         }
         shot("again")
     }
+    func testSecondPage() throws {
+        app.launch()
+        Thread.sleep(forTimeInterval:2)
+        tap(48,106)
+        tap(340,245)
+        shot("pageTwo")
+        tap(204,318)
+        for (id,steps) in [("lantern",4),("hook",4),("twins",5),("mosaic",8),("orbit",6)] {
+            shot(id)
+            if id=="orbit" {
+                // Move the inner ring by its upper edge before following the remaining hints.
+                pt(240,403).press(forDuration:0.12,thenDragTo:pt(163,407))
+                shot("turn")
+            }
+            for step in (id=="orbit" ? 2 : 1)...steps {
+                tap(321,803)
+                if step==1 || step==3 || step==steps {shot(id+String(step))}
+                try follow()
+                if id=="twins" && step==2 {Thread.sleep(forTimeInterval:0.6)}
+            }
+            Thread.sleep(forTimeInterval:0.8)
+            shot(id+"Won")
+            tap(204,765)
+        }
+        shot("restart")
+    }
 }

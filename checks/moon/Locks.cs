@@ -9,7 +9,7 @@ class Locks
     }
 
     // Golden paths are independent of the hint search. Replay the UI sweep + detach contract.
-    static void Replay(Motion start, params (int piece, int slot, int delta)[] moves)
+    static void Replay(MoonDrive start, params (int piece, int slot, int delta)[] moves)
     {
         var test=start.Copy();
         foreach(var m in moves)
@@ -23,20 +23,48 @@ class Locks
         if(!test.Removed(0)) throw new Exception("Key did not leave the lock");
     }
 
-    static void Run(string name, Motion start, int minimum, int expected)
+    static void Run(string name, MoonDrive start, int minimum, int expected)
     {
         if(name=="shadow")Replay(start,(2,0,1),(3,0,-1),(4,0,-1),(0,0,-5));
         if(name=="tide")Replay(start,(2,0,-1),(0,0,-2),(2,0,1),(0,0,-2),(2,0,-1),(0,0,-2));
         if(name=="maze")Replay(start,(0,1,2),(0,0,-2),(2,0,-1),(0,1,-4),(0,0,-2),(2,0,1),(0,1,2),(0,0,-2));
-        var states = new Queue<Motion>();
+        if(name=="lantern")Replay(start,(4,0,-1),(2,0,-1),(3,0,1),(0,0,-6));
+        if(name=="return")Replay(start,(3,0,1),(0,0,1),(2,0,-2),(0,0,-4));
+        if(name=="twins")Replay(start,(3,0,-1),(2,0,6),(3,0,1),(4,0,2),(0,0,-5));
+        if(name=="mosaic")Replay(start,(8,0,-2),(2,0,1),(0,0,-2),(6,0,1),(7,0,1),(4,0,-1),(9,0,-1),(0,0,-4));
+        if(name=="orbit")
+        {
+            Replay(start,(4,0,1),(4,0,1),(3,0,1),(3,0,1),(2,0,1),(0,0,-5));
+            var dial=start.Copy();
+            if(dial.Move(0,0,-7)!=-1)throw new Exception("Passed a closed inner band");
+            dial.Move(2,0,-1);
+            if(dial.Move(0,0,-7)!=-3 || dial.CanSlide(4,0,1))throw new Exception("Pin failed to bind middle band");
+        }
+        var states = new Queue<MoonDrive>();
         states.Enqueue(start);
         var seen = new HashSet<string>();
         int max = 0;
         while (states.Count > 0)
         {
             var state = states.Dequeue();
-            state.ExportState(out float[] positions, out float[] second, out _);
-            if (!seen.Add(string.Join(",", positions)+":"+string.Join(",",second))) continue;
+            if(!seen.Add(KeyPath.Key(state)))continue;
+            if(seen.Count>3500)throw new Exception("Large space "+name);
+            if(name=="orbit")
+            {
+                // A closed band may not occupy the pin's cell. Check the actual
+                // neighbours moved by each input, including those moved indirectly.
+                int radius=(int)-state.Offset(0);
+                if(radius>=2 && radius<=4)
+                {
+                    if(state.Angle(radius)%4!=0)throw new Exception("Ring crossed pin");
+                    for(int dial=2;dial<=4;dial++)
+                    {
+                        var spun=state.Copy();
+                        spun.Slide(dial,0,.5f,out _);
+                        if(spun.Angle(radius)!=state.Angle(radius))throw new Exception("Coupled ring crossed pin");
+                    }
+                }
+            }
             var path = state.Copy();
             int steps = 0;
             while (!path.Removed(0))
@@ -45,8 +73,8 @@ class Locks
                 float delta = hint.Target - path.Offset(hint.Piece,hint.Slot);
 
                 // A clear pull runs to separation automatically in the view.
-                if (hint.Piece == 0 && path.CanExit(0, hint.Slot, Math.Sign(delta)) &&
-                    hint.Target != path.ExitTarget(0, hint.Slot, Math.Sign(delta))) throw new Exception("Premature stop");
+                if (path.CanExit(hint.Piece, hint.Slot, Math.Sign(delta)) &&
+                    hint.Target != path.ExitTarget(hint.Piece, hint.Slot, Math.Sign(delta))) throw new Exception("Premature stop");
                 if (delta == 0 || path.Move(hint.Piece,hint.Slot,delta)!=hint.Target) throw new Exception("Unreachable hint");
             }
             if (state == start && steps != minimum) throw new Exception(name+" opening path "+steps);
@@ -55,6 +83,7 @@ class Locks
             for (int slot=0; slot<state.AxisCount(i); slot++)
             for (int sign=-1; sign<=1; sign+=2)
             {
+                if(state.Removed(i))continue;
                 var next = state.Copy();
                 float offset = next.Offset(i,slot);
                 next.Move(i,slot,sign);
@@ -76,7 +105,11 @@ class Locks
                     if(reverse.Move(i,slot,-sign)!=offset || reverse.Removed(i))
                         throw new Exception(name+" irreversible move");
                 }
-                if (next.Removed(i) && i!=0) throw new Exception("Lost captive slider");
+                if(next.Removed(i) && i!=0)
+                {
+                    if(name!="twins" || i!=2)throw new Exception("Lost captive slider "+name+" "+i);
+                    states.Enqueue(next);
+                }
                 if (!next.Removed(i) && next.Offset(i,slot)!=offset) states.Enqueue(next);
             }
         }

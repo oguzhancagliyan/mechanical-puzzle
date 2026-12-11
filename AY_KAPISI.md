@@ -1,6 +1,6 @@
 # Geçme · Ay Kapısı
 
-Beş bölümlük bağımsız Unity denemesi. Alpha'nın açılış sahnesi, otuz bölümü, kayıtları ve hareket motoru korunuyor. Unity'de `Game/Assets/MoonKey/Moon.unity` sahnesini açıp Play'e bas.
+On bölümlük bağımsız Unity denemesi. Alpha'nın açılış sahnesi, otuz bölümü, kayıtları ve hareket motoru korunuyor. Unity'de `Game/Assets/MoonKey/Moon.unity` sahnesini açıp Play'e bas.
 
 <img src="docs/moon/ay-kapisi.png" alt="Ay Kapısı" width="265"> <img src="docs/moon/tutulma.png" alt="Tutulma" width="265">
 
@@ -20,6 +20,20 @@ Kullanıcı testinde ilk dokunuştan önce oyuncuya yön tarif etme. Hedefi kend
 - **Ayın Arka Yüzü** · Ön yüz kapalı. Çevirince birbirinin yolunu açan üç sürgü görünüyor. İpucu istenirse kamera arka yüze döner.
 - **Gelgit** · Pembe parçanın alt ve üst sıraları tek bir gövdeyle bağlı. Anahtarın ucu her kapıdan geçtikçe o kapıyı yeniden kapatmak gerekebilir.
 - **Yıldız Yolu** · Anahtardaki yıldız fiziksel kanalda ilerler. Sürüklemenin ilk yönü o hareketin eksenini belirler. Köşede bırakıp yeniden tut veya okları kullan. Turuncu köprü iki koridoru aynı anda açık bırakamaz.
+
+## İkinci sayfa
+
+Bölüm menüsünün üstündeki oklar iki sayfa arasında geçiş yapar. Önceki kayıtların bölüm kimlikleri değişmedi.
+
+<img src="docs/moon/fener.png" alt="Fener" width="175"> <img src="docs/moon/ters-mandal.png" alt="Ters Mandal" width="175"> <img src="docs/moon/ikizler.png" alt="İkizler" width="175">
+
+<img src="docs/moon/mozaik.png" alt="Mozaik" width="210"> <img src="docs/moon/yorunge.png" alt="Yörünge" width="210">
+
+- **Fener** · Üç renkli pencereyi tek bir geçide dönüştür. Sürgünün okuna dokunmak bir kademe ilerletir.
+- **Ters Mandal** · Anahtar, bir kanca ve derinlik ekseninde hareket eden düğme birbirini tutuyor. Düğmeyi yandan incelemek için gövdeyi döndür.
+- **İkizler** · Birbirini kesen iki anahtar var. Gümüş anahtarı çıkardıktan sonra da son hamleyi geri alabilirsin.
+- **Mozaik** · Taşlar aynı boşluğu paylaşır. Taşın üzerindeki çizgiler hareket yönüne diktir.
+- **Yörünge** · Halkayı kenarından sürükle veya oka dokun. Her hareket çeyrek turdur. Dış ve orta halkalar, içlerindeki ilk komşuyu ters yöne çevirir. Yarığa giren pim halkanın dönüşünü fiziksel olarak engeller.
 
 ## Üretim ve denetim
 
@@ -47,6 +61,12 @@ Derlenen uygulamada `codesign --verify --deep --strict "$APP"` geçmeli. `Info.p
 4. Gelgit · Pembeyi indir, anahtarı iki birim çek. Pembeyi kaldır, iki birim daha çek. Pembeyi indir ve anahtarı çıkar. 9 düzen, en kısa açılış 6 hamle.
 5. Yıldız Yolu · Yıldızı yukarı ve sola götür. Köprüyü sola al. Yıldızı aşağı, sonra sola götür. Köprüyü sağa geri al. Yıldızı iki birim yukarı ve sonra sola çek. 28 düzen, en kısa açılış 8 hamle.
 
-Bu sayılar sürükleme sırasında geçilen kesirli konumları kapsamaz. Denetim her erişilebilir duraktan C# hareket motoruyla ipuçlarını oynatır. Beş kilitte de yalnızca anahtar ayrılabilmelidir.
+6. Fener · Maviyi indir, pembeyi kaldır, yeşili indir. Anahtarı çek. 108 düzen, 4 hamle.
+7. Ters Mandal · Anahtarı bir birim içeri it, düğmeye bastır, kancayı iki birim indir ve anahtarı çıkar. 14 düzen, 4 hamle.
+8. İkizler · Kırmızıyı sola al, gümüşü yukarı çıkar. Kırmızıyı sağa geri al, yeşili kaldır ve altını çıkar. 61 düzen, 5 hamle.
+9. Mozaik · Üstteki açık yeşili iki birim sola, kırmızıyı yukarı, yıldızı iki birim sola al. Moru yukarı, turuncuyu sağa, yeşili ve açık maviyi aşağı kaydır. Anahtarı çek. 139 düzen, 8 hamle.
+10. Yörünge · Dışı iki, ortayı iki, içi bir çeyrek tur saat yönünün tersine döndür. Anahtarı çek. 176 düzen, 6 hamle.
+
+Bu sayılar sürükleme sırasında geçilen kesirli konumları kapsamaz. Denetim her erişilebilir duraktan C# hareket motoruyla ipuçlarını oynatır. İkizler'de gümüş anahtar da çıkabilir. Diğer tüm bölümlerde yalnızca altın anahtar çıkabilir. Sayım motorun birer birimlik hareketlerle ulaşabildiği 591 düzeni içerir. Arayüzde otomatik çıkışın atlayabildiği ara duraklar da bu sayıya dahildir. Yörünge için tam tur farkları aynı düzen sayılır.
 
 </details>

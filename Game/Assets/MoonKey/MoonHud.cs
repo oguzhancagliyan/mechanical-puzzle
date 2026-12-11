@@ -9,11 +9,14 @@ public sealed partial class MoonGame
     float scale,left,right,top,bottom,mid;
     Rect levels,sound,undo,reset,help,recenter,advance;
     Rect[] rows;
+    Rect previousPage,nextPage;
+    int page;
+    const int PageSize=5;
     string chapterLabel,winCaption;
 
     void SetupHud()
     {
-        rows=new Rect[locks.Length];
+        rows=new Rect[PageSize];
         regular=Resources.Load<Font>("Type/Barlow-Regular");
         bold=Resources.Load<Font>("Type/Barlow-SemiBold");
         Layout();
@@ -36,6 +39,8 @@ public sealed partial class MoonGame
         help=new Rect(right-118,bottom-66,118,65);
         advance=new Rect(mid-139,bottom-100,278,60);
         for(int i=0;i<rows.Length;i++)rows[i]=new Rect(mid-151,(top+bottom)*.5f-50-(rows.Length-2)*38+i*76,302,64);
+        previousPage=new Rect(mid-157,rows[0].y-67,54,50);
+        nextPage=new Rect(mid+103,rows[0].y-67,54,50);
     }
 
     Vector2 GuiPoint(Vector2 p) => new Vector2(p.x,Screen.height-p.y)/scale;
@@ -44,13 +49,23 @@ public sealed partial class MoonGame
     {
         if(menu)
         {
+            if(previousPage.Contains(p) || nextPage.Contains(p))
+            {
+                int pages=(locks.Length+PageSize-1)/PageSize;
+                page=(page+(nextPage.Contains(p)?1:-1)+pages)%pages;
+                Play(pick);
+                return true;
+            }
             menu=false;
             for(int i=0;i<rows.Length;i++)
-                if(rows[i].Contains(p) && i!=chapter)Load(i);
+            {
+                int num=page*PageSize+i;
+                if(rows[i].Contains(p) && num<locks.Length && num!=chapter)Load(num);
+            }
             Play(pick);
             return true;
         }
-        if(levels.Contains(p)){menu=true;Play(pick);return true;}
+        if(levels.Contains(p)){page=chapter/PageSize;menu=true;Play(pick);return true;}
         if(sound.Contains(p)){muted=!muted;PlayerPrefs.SetInt(Save+"mute",muted?1:0);Play(pick);return true;}
         if(Won)
         {
@@ -73,7 +88,31 @@ public sealed partial class MoonGame
         var body=bodies[selected];
         Vector3 pivot=body.bounds.center;
         float reach=selected==0?1.65f:selected==4?1.8f:2.4f;
-        if(Maze)
+        if(motor.Dial(selected))
+        {
+            pivot=new Vector3(1,selected,-1.46f);
+            reach=1.45f;
+        }
+        else if(chapter>=5)
+        {
+            if(selected==0)
+            {
+                pivot=body.transform.position+new Vector3(Orrery?1:Lantern?4:Mosaic?3:2,0,-1);
+                reach=1.22f;
+            }
+            else if(Twins && selected==2)
+            {
+                pivot=body.transform.position+new Vector3(1,4,-2);
+                reach=1.65f;
+            }
+            else if(Lantern)
+            {
+                pivot.z=-1;
+                reach=3.1f;
+            }
+            else reach=1.34f;
+        }
+        else if(Maze)
         {
             if(selected==0)pivot=body.transform.position+new Vector3(4,0,-2);
             reach=selected==0?1.25f:1.65f;
@@ -259,9 +298,20 @@ public sealed partial class MoonGame
         string line;
         if(Time.unscaledTime<messageUntil)line=message;
         else if(RearLock && !AtBack && !motor.CanExit(0,-1))line="Kilidi çevir, arkasına bak";
+        else if(hinted && motor.Dial(selected))line=level.pieces[selected].name+" · Çeyrek tur";
+        else if(hinted && Twins && selected==2)line="Gümüş anahtarı çıkar";
         else if(hinted && selected==0 && motor.CanExit(0,-1))line="Anahtarı çıkar";
         else if(hinted)line=level.pieces[selected].name+" · "+Mathf.Abs(hint.Target-(int)motor.Offset(selected,hint.Slot))+" adım";
         else if(selected==0 && motor.CanExit(0,-1))line="Şimdi anahtarı çek";
+        else if(Twins && !motor.Removed(2) && motor.CanExit(2,1))line="Gümüş anahtarı çek";
+        else if(Lantern)line="Üç pencereyi aynı hizaya getir";
+        else if(Hook && selected==3)line="Yeşil düğmeyi içeri it";
+        else if(Hook && selected<0)line="Anahtar iki yöne de gider";
+        else if(Twins && !motor.Removed(2))line="İki anahtar birbirini tutuyor";
+        else if(Mosaic && selected<0)line="Taşları kaydır, yıldızın yolunu aç";
+        else if(Orrery && selected>=2 && !motor.CanSlide(selected,1))line="Altın pim halkayı tutuyor";
+        else if(Orrery && selected>=2)line="Halkayı çevir veya oka dokun";
+        else if(Orrery)line="Halkaların yarıklarını sola hizala";
         else if(Maze && selected<=0)line="Yıldızı kanalda sürükle";
         else if(Shuttle && selected<0)line="Pembe dişler birlikte hareket eder";
         else if(selected>=0 && !motor.CanSlide(selected,-1) && !motor.CanSlide(selected,1))line="Sıkıştı · Diğer sürgüyü dene";
@@ -269,22 +319,27 @@ public sealed partial class MoonGame
         else if(selected>=0)line="Parçayı sürükle veya oka dokun";
         else line="Hareket ettirmek için bir parça seç";
         Label(left,bottom-153,348,30,line,18,white);
-        Label(left,bottom-121,348,23,RearLock && !AtBack?"Boşlukta sağa veya sola sürükle":seenOrbit?(Input.touchSupported?"İki parmakla yakınlaştır":"Fare tekerleğiyle yakınlaştır"):"Boşlukta sürükle ve 360° çevir",14,lilac,false);
+        Label(left,bottom-121,348,23,Orrery?"Dış halkalar komşularını da çevirir":RearLock && !AtBack?"Boşlukta sağa veya sola sürükle":seenOrbit?(Input.touchSupported?"İki parmakla yakınlaştır":"Fare tekerleğiyle yakınlaştır"):"Boşlukta sürükle ve 360° çevir",14,lilac,false);
     }
 
     void Picker()
     {
         Box(new Rect(0,0,Screen.width/scale,Screen.height/scale),new Color(.04f,.02f,.11f,.79f));
         Box(new Rect(mid-172,rows[0].y-79,344,242+(rows.Length-2)*76),panel,28);
-        Label(left,rows[0].y-67,348,50,"Bölümler",25,white);
+        Label(left,rows[0].y-67,348,50,page==0?"Bölümler  1–5":"Bölümler  6–10",22,white);
+        Button(previousPage);Button(nextPage);
+        Pointer(previousPage.center,Vector2.left,8,white);
+        Pointer(nextPage.center,Vector2.right,8,white);
         for(int i=0;i<rows.Length;i++)
         {
             var r=rows[i];
-            var meta=chapters[i];
+            int num=page*PageSize+i;
+            if(num>=chapters.Length)break;
+            var meta=chapters[num];
             bool done=PlayerPrefs.GetInt(Save+meta.id)==1;
-            Button(r,i==chapter);
-            Label(r.x,r.y,r.width,r.height,(i+1)+"   "+meta.title,20,i==chapter?ink:white);
-            if(done)Star(new Vector2(r.xMax-26,r.center.y),9,i==chapter?ink:gold);
+            Button(r,num==chapter);
+            Label(r.x,r.y,r.width,r.height,(num+1)+"   "+meta.title,20,num==chapter?ink:white);
+            if(done)Star(new Vector2(r.xMax-26,r.center.y),9,num==chapter?ink:gold);
         }
     }
 
