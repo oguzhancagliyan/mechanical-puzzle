@@ -6,7 +6,8 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse,#302443,#100e21);height:100vh;height:100dvh;display:grid;place-items:center;color:#fff9ed;font:600 17px system-ui;overflow:hidden}
-canvas{width:min(100vw,54vh);height:100%;display:block;outline:none;touch-action:none;box-shadow:0 0 100px #0e0c1e99}
+/* Keep Unity’s backing buffer out of grid sizing on high-DPI screens. */
+canvas{width:min(100vw,54vh);height:100vh;height:100dvh;display:block;outline:none;touch-action:none;box-shadow:0 0 100px #0e0c1e99}
 @media (max-aspect-ratio:3/4){canvas{width:100vw}}
 #load{position:absolute;text-align:center}
 progress{display:block;height:6px;margin:18px auto;accent-color:#ffcf70}
