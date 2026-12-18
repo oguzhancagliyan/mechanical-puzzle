@@ -198,7 +198,7 @@ public sealed partial class MoonGame
 
     void DrawReward()
     {
-        Tray(reward,21);
+        if(Dawn)Button(reward);else Tray(reward,21);
         Star(new Vector2(reward.x+23,reward.center.y),8,gold);
         Label(reward.x+20,reward.y,reward.width-40,reward.height,prize,17,white);
         Pointer(new Vector2(reward.xMax-23,reward.center.y),Vector2.right,6,gold);

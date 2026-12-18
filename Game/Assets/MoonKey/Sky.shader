@@ -1,5 +1,6 @@
 Shader "Gecme/MoonSky"
 {
+    Properties { _Bay ("Moonlit bay", 2D) = "black" {} }
     SubShader {
         Tags { "Queue"="Background" }
         Pass {
@@ -23,10 +24,38 @@ Shader "Gecme/MoonSky"
                 a+=dot(a,a.yzx+33.33);
                 return frac((a.x+a.y)*a.z);
             }
+            sampler2D _Bay;
+            float _Dawn;
+            // Keep the horizon behind the lock and reserve the water below for the controls.
+            float3 moonBay(float2 uv, float2 p) {
+                float2 tex=uv+.5;
+                float aspect=_ScreenParams.x/_ScreenParams.y;
+                // On desktops fade the portrait artwork into the night sky at either side.
+                tex.x=uv.x*(aspect<.44?aspect/.44:max(1,aspect/.61))+.5;
+                float3 col=tex2D(_Bay,tex).rgb;
+                float side=smoothstep(.61,.81,aspect)*smoothstep(.41,.5,abs(tex.x-.5));
+                col=lerp(col,float3(.002,.004,.023),side);
+                float under=1-smoothstep(.195,.262,uv.y+.5);
+                col=lerp(col,float3(.002,.005,.027),.81*under);
+                float2 grid=p*11.5;
+                float2 cell=floor(grid);
+                float2 d=frac(grid)-.2-.6*float2(hash(cell),hash(cell+29.3));
+                float seed=hash(cell+7.8);
+                float twinkle=.57+.42*sin(1.6*_Time.y+seed*132);
+                float light=1-smoothstep(.004,.029,length(d));
+                if(seed>.94) {
+                    float2 a=abs(d);
+                    light+=exp(-92*min(a.x,a.y)-21*max(a.x,a.y));
+                }
+                float quiet=smoothstep(.22,.32,abs(uv.x))+.86*(1-smoothstep(.23,.29,uv.y));
+                col+=float3(.86,.67,.40)*light*pow(seed,3)*twinkle*smoothstep(.45,.63,tex.y)*saturate(quiet+.06);
+                return col;
+            }
             float _Gallery;
             float4 _Dial;
             float4 frag(V i) : SV_Target {
                 float2 p=i.uv*_ScreenParams.xy/min(_ScreenParams.x,_ScreenParams.y);
+                if(_Dawn>.5 && _Gallery<.5)return float4(moonBay(i.uv,p),1);
                 float2 q=p-float2(0,.025);
                 float halo=exp(-dot(q,q)*3.85);
                 float3 col=float3(.011,.008,.033)+halo*float3(.084,.051,.175);

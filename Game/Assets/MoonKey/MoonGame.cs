@@ -9,6 +9,10 @@ public sealed partial class MoonGame : MonoBehaviour
     public Lock[] locks;
     public Shader sky, lacquer;
     public Texture2D miniatures;
+    public Shader dawn;
+    public Texture2D bay;
+    public Font dawnTitle;
+    bool Dawn => chapter==0 && screen==ScreenKind.Play;
 
     Camera lens;
     AudioSource audioOut;
@@ -101,6 +105,8 @@ public sealed partial class MoonGame : MonoBehaviour
     void Load(int index)
     {
         chapter=index;
+        night.SetFloat("_Dawn",Dawn?1:0);
+        if(Dawn)night.SetTexture("_Bay",bay);
         foreach(var body in bodies)
         {
             body.gameObject.SetActive(false);
@@ -128,7 +134,7 @@ public sealed partial class MoonGame : MonoBehaviour
                 handle.size=Vector3.one;
             }
             var body=go.AddComponent<MeshRenderer>();
-            var mat=new Material(lacquer);
+            var mat=new Material(Dawn?dawn:lacquer);
             mat.color=StudioArt.Hex(part.color);
             mat.SetFloat("_Kind",i);
             mat.SetFloat("_Lock",index+1);
@@ -239,7 +245,23 @@ public sealed partial class MoonGame : MonoBehaviour
             boxes[count]=new Vector4(p.x,p.y,p.z,i);
             extents[count++]=size*.5f;
         }
-        if(chapter>=5)
+        if(Dawn)
+        {
+            // Match the open bow, fork and slider foot for contact shadows through the cutouts.
+            Volume(0,new Vector3(-4,0,0),Vector3.one);
+            Volume(0,new Vector3(-3,1,0),new Vector3(3,1,1));
+            Volume(0,new Vector3(-3,-1,0),new Vector3(3,1,1));
+            Volume(0,Vector3.zero,new Vector3(5,1,1));
+            Volume(0,new Vector3(2,-1,0),Vector3.one);
+            Volume(1,new Vector3(-.5f,-2,0),new Vector3(2,1,1));
+            Volume(1,new Vector3(0,-1,1),new Vector3(3,5,1));
+            Volume(1,new Vector3(0,1,0),new Vector3(3,1,1));
+            Volume(1,new Vector3(0,-3,-.5f),new Vector3(3,1,2));
+            Volume(1,new Vector3(-1,-.5f,-1),new Vector3(1,4,1));
+            Volume(2,new Vector3(1,.5f,-1),new Vector3(1,4,1));
+            Volume(2,new Vector3(1,-1,0),Vector3.one);
+        }
+        else if(chapter>=5)
         {
             Volume(0,new Vector3(0,0,0),new Vector3(5,1,1));
             if(!Auger)Volume(1,new Vector3(1,0,Lantern?2:1),new Vector3(5,6,1));

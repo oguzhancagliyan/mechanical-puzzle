@@ -19,6 +19,9 @@ public static class MoonBuild
         var game = new GameObject("Ay Kapısı").AddComponent<MoonGame>();
         game.sky = AssetDatabase.LoadAssetAtPath<Shader>(Folder+"Sky.shader");
         game.lacquer = AssetDatabase.LoadAssetAtPath<Shader>(Folder+"Lacquer.shader");
+        game.dawn = AssetDatabase.LoadAssetAtPath<Shader>(Folder+"Dawn.shader");
+        game.bay = AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"MoonBay.png");
+        game.dawnTitle = AssetDatabase.LoadAssetAtPath<Font>(Folder+"CormorantGaramond-SemiBold.ttf");
         game.miniatures = AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"Miniatures.png");
         game.locks = Array.ConvertAll(new[]{"dawn","eclipse","shadow","tide","maze","lantern","return","twins","mosaic","orbit","echo","lift","cocoon","auger","duet"}, id => {
             string dir=Folder+"Art/"+id+"/";

@@ -18,9 +18,26 @@ Eski `moon.key.<id>` yıldızları ve ses tercihi korunur. İlerleme bu cihazda 
 
 Kabul testi için bir kilitte birkaç hamle yap, uygulamayı kapat, yeniden aç ve devam et. Önceki hamleyi geri al. Başka bir bölüme geçip önceki kilide dön. Çözülen kilidi koleksiyonda çevir, tekrar çöz ve toplam yıldız sayısının artmadığını doğrula. Testi hem yeni kurulumda hem eski sürümün kayıtlarıyla yap.
 
+## İlk bölümün gece görünümü
+
+[Önceki sürüm](docs/moon/ay-kapisi.png) ve [yeni WebGL görüntüsü](docs/moon/ay-kapisi-gece.png) aynı bulmacayı gösteriyor. [Kısa WebGL kaydında](docs/moon/ay-kapisi-gece.mp4) kilidin dönüşünü ve iki hamlelik çözümü izleyebilirsin. Gece görünümü ilk bölümün oyun ve zafer ekranlarında etkin. Koleksiyon ve diğer bölümler önceki malzemeyi kullanıyor.
+
+- Kilidi çevirdiğinde pirinçteki parlama yer değiştirmeli, işlemeler yüzeye bağlı kalmalı ve arkada ay kadranı görünmeli. Kırmızı sürgüyü indirince gölge yeni konuma geçmeli.
+- `python3 checks/moon/locks.py` ilk kilidin dokuz erişilebilir durumunu ve iki hamlelik açılışını diğer bölümlerle birlikte denetler.
+- Derlenmiş WebGL sürümünü aşağıdaki komutlarla sun. Chrome, Playwright WebKit, `playwright-core` ve `pngjs` kurulu bir ortamda `node checks/moon/web.cjs http://127.0.0.1:17867/` çalıştır. Test gökyüzünü, anahtarı ve sürgünün hareketini denetler. Zafer ekranında sürgünün kaybolmasını ve Tutulma açıldığında önceki arka plana dönülmesini doğrular. PNG kayıtları geçerli dizine yazılır.
+
+Başlıkta [Cormorant Garamond SemiBold](https://github.com/CatharsisFonts/Cormorant) kullanıldı. [SIL OFL 1.1 lisansı](Game/Assets/MoonKey/Cormorant-OFL.txt) yazı tipinin yanında. [Koy manzarası](Game/Assets/MoonKey/MoonBay.png) yerleşik görsel üretim aracıyla oluşturuldu. Kilidi ve hareketli yıldızları Unity çiziyor.
+
+<details>
+<summary>Manzara için kullanılan istem</summary>
+
+Tall 9:19 portrait full bleed background illustration for an exquisite mobile puzzle game, background environment only. A quiet, magical Aegean midnight, painted like a lavish hand crafted animated fantasy feature, elegant shape design and exquisite layered light. Inky navy blue upper 25% of sky kept very dark and empty for future title, tiny gold pinprick stars. A small, razor sharp luminous ivory crescent moon with a soft halo at x=24%, y=29% from top. Ethereal blue-violet clouds lit at their edges framing the sides of a luminous deep sapphire, periwinkle and turquoise sky in the middle. Leave the central 70% of frame clear and calm for a floating game object that will be added later. At 69% from top a thin warm peach horizon separating a misty mountain archipelago from a tranquil shimmering sea below. Tiny elegant old observatory domes and tall cypress trees silhouetted on cliffs at far right and far left edges with just a few glowing golden windows. Broken moonlight ripples on water. Very dark midnight blue in bottom quarter, subtle foreground leaves on very bottom corners only. Beautiful gradients, painterly, premium, immersive depth, restrained stars, rich jewel tones. No lettering, no UI, no borders, no game pieces, no people, no objects in the center, no logos, no constellations.
+
+</details>
+
 ## İlk beş kilit
 
-<img src="docs/moon/ay-kapisi.png" alt="Ay Kapısı" width="265"> <img src="docs/moon/tutulma.png" alt="Tutulma" width="265">
+<img src="docs/moon/ay-kapisi-gece.png" alt="Ay Kapısı" width="265"> <img src="docs/moon/tutulma.png" alt="Tutulma" width="265">
 
 <img src="docs/moon/arka-yuz.png" alt="Ayın Arka Yüzü" width="205"> <img src="docs/moon/gelgit.png" alt="Gelgit" width="205"> <img src="docs/moon/yildiz-yolu.png" alt="Yıldız Yolu" width="205">
 

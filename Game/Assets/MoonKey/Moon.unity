@@ -256,6 +256,9 @@ MonoBehaviour:
     - {fileID: 4900000, guid: b0b4d2644e6a3435298ac8a633e5a8d6, type: 3}
   sky: {fileID: 4800000, guid: b1bb9317df36944e3892aae4a247eac9, type: 3}
   lacquer: {fileID: 4800000, guid: d3b49d40550ed4da7a00a375ef7c222f, type: 3}
+  dawn: {fileID: 4800000, guid: 2e10eed2b7b64fd69ea3e998ee38d492, type: 3}
+  bay: {fileID: 2800000, guid: d2f2ad20c6c045f9b971fb5eeb25a012, type: 3}
+  dawnTitle: {fileID: 12800000, guid: 7b41e76d4d4849549af6b62cb8a9a23f, type: 3}
   miniatures: {fileID: 2800000, guid: 4618ab9b800c04b39b1ba86fe16cd367, type: 3}
 --- !u!4 &1397739504
 Transform:

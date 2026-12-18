@@ -198,9 +198,9 @@ public sealed partial class MoonGame
         Stroke(c+d*size,c+(d*.18f+n*.8f)*size,2.5f,color);
         Stroke(c+d*size,c+(d*.18f-n*.8f)*size,2.5f,color);
     }
-    void Label(float x,float y,float width,float height,string text,int size,Color color,bool heavy=true)
+    void Label(float x,float y,float width,float height,string text,int size,Color color,bool heavy=true,Font face=null)
     {
-        style.font=heavy?bold:regular;
+        style.font=face?face:heavy?bold:regular;
         style.fontSize=Mathf.RoundToInt(scale*size);
         style.normal.textColor=color;
         var matrix=GUI.matrix;
@@ -211,6 +211,15 @@ public sealed partial class MoonGame
 
     void Button(Rect r,bool bright=false)
     {
+        if(Dawn)
+        {
+            float radius=r.height*.4f;
+            Box(new Rect(r.x,r.y+3,r.width,r.height),bright?new Color(.43f,.181f,.031f):new Color(0,0,.04f,.6f),radius);
+            Box(r,bright?new Color(1,.91f,.57f):new Color(1,.81f,.46f,.55f),radius);
+            Box(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),
+                bright?new Color(1,.66f,.216f):new Color(.009f,.025f,.082f),radius-1);
+            return;
+        }
         Box(new Rect(r.x,r.y+3,r.width,r.height),bright?StudioArt.Hex("D99B37"):new Color(.03f,.02f,.1f,.44f),r.height*.42f);
         Box(r,bright?gold:new Color(.91f,.89f,1,.11f),r.height*.42f);
     }
@@ -252,7 +261,13 @@ public sealed partial class MoonGame
         Star(new Vector2(mid-59,y),5,gold);
         Star(new Vector2(mid+59,y),5,gold);
         Label(mid-52,y-14,104,28,chapterLabel,14,gold);
-        Label(left,top+59,348,54,Won?"Kilit açıldı!":level.title,42,white);
+        if(Dawn)
+        {
+            Stroke(new Vector2(mid-95,y),new Vector2(mid-70,y),1,gold);
+            Stroke(new Vector2(mid+95,y),new Vector2(mid+70,y),1,gold);
+            Label(left,top+48,348,64,Won?"Kilit açıldı!":level.title,48,white,true,dawnTitle);
+        }
+        else Label(left,top+59,348,54,Won?"Kilit açıldı!":level.title,42,white);
         Label(left,top+115,348,28,Won?winCaption:"Altın anahtarı çıkar.",19,lilac,false);
     }
 

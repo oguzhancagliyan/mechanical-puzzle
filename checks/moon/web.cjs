@@ -17,19 +17,31 @@ async function check(engine, mobile) {
     const box = await canvas.boundingBox();
     const x = viewport.width/2, h = viewport.height, w = box.width;
     const press = (x,y) => mobile ? page.touchscreen.tap(x,y) : page.mouse.click(x,y,{delay:180});
-    async function slider(stage) {
+    async function inspect(stage, bay=true) {
       const rect = await canvas.boundingBox();
       assert(Math.abs(rect.y)<1 && Math.abs(rect.height-h)<1, JSON.stringify(rect));
       const shot = await page.screenshot({scale:'css',path:engine.name()+'-'+stage+'.png'});
       const {width,data} = PNG.sync.read(shot);
-      let count=0, sum=0;
+      let count=0, sum=0, sky=0, brass=0, broken=0;
       for(let row=0;row<h;row++) for(let col=0;col<width;col++) {
         const i=4*(row*width+col);
-        if(data[i]>190 && data[i+1]<155 && data[i+2]>75 && data[i+2]<160) {
+        const r=data[i], g=data[i+1], b=data[i+2];
+        if(Math.abs(col-x)>w/2)continue;
+        if(r>240 && b>240 && g<20)broken++;
+        // The sky beside the moving pieces is blue on Dawn and purple on Eclipse.
+        if(Math.abs(col-x)>.39*w && Math.abs(row-h/2)<w*.2 && b>130 && b-r>75)sky++;
+        if(Math.abs(row-h/2)>.38*w)continue;
+        if(r>165 && g>93 && g<r*.9 && b<g*.75)brass++;
+        if(col>x+.04*w && col<x+.22*w && r>170 && r>g*1.65 && r>b*1.65) {
           count++;
           sum+=row;
         }
       }
+      assert(broken<5, 'Unity shader fallback');
+      assert.equal(sky>w*w*.016,bay,stage+' backdrop');
+      assert(brass>w*w*.019,stage+' missing brass key');
+      if(!bay)return;
+      if(stage==='won')return assert(count<w*w*.002,'Slider still visible after release');
       assert(count>w*w*.015, 'Missing red slider');
       console.log(engine.name(),stage,rect.height,sum/count);
       return sum/count;
@@ -37,13 +49,19 @@ async function check(engine, mobile) {
     await page.waitForTimeout(1500);
     await press(x,h-w*144/390);
     await page.waitForTimeout(1000);
-    const start=await slider('start');
+    const start=await inspect('start');
     assert(Math.abs(start-h/2)<w*.12);
     await page.waitForTimeout(5000);
-    assert(Math.abs(await slider('idle')-start)<2, 'Lock drifted');
+    assert(Math.abs(await inspect('idle')-start)<2, 'Lock drifted');
     await press(x+w*.12,h/2+w*.19);
     await page.waitForTimeout(1000);
-    assert(await slider('move')>start+w*.035, 'Slider did not move down');
+    assert(await inspect('move')>start+w*.035, 'Slider did not move down');
+    await press(x-w*.37,h/2-w*.15);
+    await page.waitForTimeout(1600);
+    await inspect('won');
+    await press(x,h-w*94/390);
+    await page.waitForTimeout(1000);
+    await inspect('eclipse',false);
   } finally { await browser.close(); }
 }
 Promise.all([check(chromium,false),check(webkit,true)]).catch(e=>{console.error(e);process.exitCode=1});
