@@ -4,7 +4,7 @@ public sealed partial class MoonGame
 {
     readonly Color hair=new Color(.91f,.83f,1,.18f),
         bronze=new Color(1,.72f,.34f,.35f);
-    readonly string[] series={"İlk Işık","Gökyüzü","Gece Yarısı"};
+    readonly string[] series={"İlk Işık","Gökyüzü","Gece Yarısı","Yıldız Haritası","Gök Kubbe","Şafak"};
 
     void Tray(Rect rect,float radius,bool active=false)
     {
@@ -133,7 +133,7 @@ public sealed partial class MoonGame
         Pointer(previousPage.center,Vector2.left,8,white);
         Pointer(nextPage.center,Vector2.right,8,white);
         Label(mid-112,y-26,224,32,series[page],23,white);
-        for(int i=0;i<series.Length;i++)Dot(new Vector2(mid+12*(i-1),y+16),i==page?3.6f:2.6f,i==page?gold:hair);
+        for(int i=0;i<series.Length;i++)Dot(new Vector2(mid+12*(i-(series.Length-1)*.5f),y+16),i==page?3.6f:2.6f,i==page?gold:hair);
         for(int i=0;i<rows.Length;i++)
         {
             var r=rows[i];
@@ -162,16 +162,27 @@ public sealed partial class MoonGame
         Button(sound);
         GridIcon(sound.center);
         Label(left,top-4,348,48,"Koleksiyon",30,white);
-        Label(left,top+43,348,29,countCaption,17,gold);
+        int cabPages=(chapters.Length+CabinetSize-1)/CabinetSize;
+        if(cabPages>1)
+        {
+            Button(collectionPrev);
+            Button(collectionNext);
+            Pointer(collectionPrev.center,Vector2.left,7,white);
+            Pointer(collectionNext.center,Vector2.right,7,white);
+        }
+        Label(left,top+43,348,29,cabPages>1?countCaption+"  ·  "+(cabinetPage+1)+" / "+cabPages:countCaption,17,gold);
         ProgressLine(top+83);
+        int start=cabinetPage*CabinetSize;
         for(int i=0;i<tiles.Length;i++)
         {
+            int idx=start+i;
+            if(idx>=chapters.Length)break;
             var r=tiles[i];
             Tray(r,18);
-            Portrait(i,r.center+Vector2.up*4,Mathf.Min(73,r.height-20),!earned[i]);
-            Label(r.x+5,r.y+3,26,22,numbers[i],13,earned[i]?white:lilac);
+            Portrait(idx,r.center+Vector2.up*4,Mathf.Min(73,r.height-20),!earned[idx]);
+            Label(r.x+5,r.y+3,26,22,numbers[idx],13,earned[idx]?white:lilac);
             var c=new Vector2(r.xMax-15,r.y+15);
-            if(earned[i])Star(c,7,gold);
+            if(earned[idx])Star(c,7,gold);
             else Pointer(c,Vector2.right,5,lilac);
         }
         Label(left,bottom-40,348,38,total==0?"İlk kilidini kazanmak için birine dokun":
@@ -198,7 +209,7 @@ public sealed partial class MoonGame
 
     void DrawReward()
     {
-        if(Dawn)Button(reward);else Tray(reward,21);
+        if(ShowcasePlay)Button(reward);else Tray(reward,21);
         Star(new Vector2(reward.x+23,reward.center.y),8,gold);
         Label(reward.x+20,reward.y,reward.width-40,reward.height,prize,17,white);
         Pointer(new Vector2(reward.xMax-23,reward.center.y),Vector2.right,6,gold);

@@ -105,6 +105,21 @@ class Locks
         if(name=="cocoon")Replay(start,(0,0,1),(5,0,-1),(4,0,-3),(3,0,5),(2,0,5),(5,0,1),(0,0,-5));
         if(name=="auger")Replay(start,(0,1,1),(0,0,-2),(0,1,1),(0,1,1),(0,0,-2),(0,1,1),(0,0,-2));
         if(name=="duet")Replay(start,(0,1,-2),(2,0,1),(0,0,-4),(0,1,2),(2,0,-1),(0,0,2),(0,1,2),(3,0,-1),(0,0,-4));
+        if(name=="kutup")Replay(start,(2,0,-1),(0,0,-3),(2,0,1),(5,0,1),(4,0,1),(3,0,-1),(0,0,-3));
+        if(name=="kemer")Replay(start,(3,0,-1),(4,0,1),(2,0,1),(0,0,-2),(2,0,-1),(4,0,-1),(3,0,1),(0,0,-6));
+        if(name=="sarkac")Replay(start,(3,0,1),(4,0,1),(2,0,-1),(0,0,-2),(2,0,1),(4,0,-1),(3,0,-1),(5,0,-1),(0,0,-3),(3,0,1),(5,0,1),(4,0,1),(2,0,-1),(0,0,-3));
+        if(name=="pusula")Replay(start,(0,1,-2),(0,0,-3),(2,0,1),(0,1,2),(3,0,1),(0,0,-3));
+        if(name=="kervan")Replay(start,(3,0,1),(4,0,1),(5,0,1),(2,0,-1),(0,0,-2),(2,0,1),(5,0,-1),(4,0,-1),(0,0,-7));
+        if(name=="kiragi")Replay(start,(0,0,-1),(5,0,-1),(3,0,1),(4,0,-1),(2,0,1),(0,0,-5));
+        if(name=="koz")Replay(start,(0,0,1),(4,0,-1),(3,0,1),(2,0,5),(3,0,-1),(4,0,1),(0,0,-7));
+        if(name=="mercan")Replay(start,(0,0,-2),(4,0,-1),(3,0,1),(2,0,1),(0,0,-3));
+        if(name=="kubbe")Replay(start,(3,0,-1),(5,0,-1),(4,0,1),(0,0,-2),(4,0,-1),(5,0,1),(2,0,1),(0,0,-5));
+        if(name=="firtina")Replay(start,(0,1,2),(0,0,-2),(2,0,2),(3,0,1),(0,1,-4),(0,0,-2),(4,0,2),(0,1,2),(0,0,-2));
+        if(name=="buzul")Replay(start,(5,0,1),(4,0,-1),(3,0,-1),(2,0,1),(0,0,-2),(2,0,-1),(3,0,1),(4,0,1),(0,0,-4));
+        if(name=="sarnic")Replay(start,(5,0,-1),(6,0,1),(2,0,1),(3,0,1),(4,0,1),(0,0,-9));
+        if(name=="can")Replay(start,(3,0,-1),(0,0,1),(4,0,1),(2,0,-2),(0,0,-6));
+        if(name=="saat")Replay(start,(0,1,1),(2,0,-1),(0,0,-2),(0,1,-2),(2,0,1),(4,0,1),(3,0,1),(0,0,-2),(0,1,1),(0,0,-2));
+        if(name=="safak")Replay(start,(0,1,-2),(0,0,-2),(5,0,1),(4,0,-1),(3,0,2),(0,1,4),(2,0,4),(0,0,-2),(0,1,-2),(0,0,-2));
         CheckResume(start);
         var states = new Queue<MoonDrive>();
         states.Enqueue(start);
@@ -185,7 +200,7 @@ class Locks
                 }
                 if(next.Removed(i) && i!=0)
                 {
-                    if(!(name=="twins" && i==2 || name=="cocoon" && i>=2 && i<=4))throw new Exception("Lost captive slider "+name+" "+i);
+                    if(!((name=="twins" || name=="koz" || name=="safak") && i==2 || name=="cocoon" && i>=2 && i<=4))throw new Exception("Lost captive slider "+name+" "+i);
                     states.Enqueue(next);
                 }
                 if (!next.Removed(i) && next.Offset(i,slot)!=offset) states.Enqueue(next);

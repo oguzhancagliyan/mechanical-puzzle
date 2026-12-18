@@ -30,11 +30,14 @@ with tempfile.TemporaryDirectory() as directory:
     d = Path(directory)
     cases = []
     scene = (moon/"Moon.unity").read_text()
-    assert scene.count("- level:") == 15
+    assert scene.count("- level:") == 30
     for slug, length, expected in [('dawn', 2, 9), ('eclipse', 6, 26), ('shadow', 4, 21),
                                    ('tide', 6, 9), ('maze', 8, 28), ('lantern', 4, 108),
                                    ('return', 4, 14), ('twins', 5, 61), ('mosaic', 8, 139), ('orbit', 6, 176),
-                                   ('echo', 6, 176), ('lift', 5, 92), ('cocoon', 7, 429), ('auger', 7, 15), ('duet', 9, 57)]:
+                                   ('echo', 6, 176), ('lift', 5, 92), ('cocoon', 7, 429), ('auger', 7, 15), ('duet', 9, 57),
+                                   ('kutup', 7, 31), ('kemer', 8, 33), ('sarkac', 14, 36), ('pusula', 6, 78), ('kervan', 9, 54),
+                                   ('kiragi', 6, 24), ('koz', 7, 91), ('mercan', 5, 156), ('kubbe', 8, 84), ('firtina', 9, 198),
+                                   ('buzul', 9, 33), ('sarnic', 6, 83), ('can', 5, 36), ('saat', 10, 100), ('safak', 10, 422)]:
         path = moon/'Art'/slug
         level = json.loads((path/'Level.json').read_text())
         assert level['order']==len(cases)+1 and level['id']==slug

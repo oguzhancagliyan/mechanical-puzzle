@@ -81,6 +81,54 @@ public sealed partial class MoonGame
             pivot=new Vector3(1,selected,-1.46f);
             reach=1.45f;
         }
+        else if(chapter>=15)
+        {
+            reach=1.45f;
+            if(selected==0)
+            {
+                if(level.id=="pusula" || level.id=="firtina" || level.id=="safak")
+                {
+                    pivot=body.transform.position+new Vector3(4,0,-2);
+                    reach=1.22f;
+                }
+                else if(level.id=="mercan")
+                {
+                    pivot=body.transform.position+new Vector3(3,0,-2);
+                    reach=1.22f;
+                }
+                else if(level.id=="saat")
+                {
+                    pivot=body.transform.position+new Vector3(4,0,0);
+                    reach=1.35f;
+                }
+                else if(level.id=="can")
+                {
+                    pivot=body.transform.position+new Vector3(2,0,-1.5f);
+                    reach=1.35f;
+                }
+                else
+                {
+                    pivot=body.transform.position+Vector3.left*3;
+                    reach=1.65f;
+                }
+            }
+            else if(RearLock && selected>1)
+            {
+                pivot.z=1;
+                reach=1.55f;
+            }
+            else if(level.id=="kubbe" && selected>=2 && selected<=4)
+            {
+                pivot.z=-1;
+                reach=2.6f;
+            }
+            else if((RemovableWedge || DawnFinale) && selected==2)
+            {
+                pivot=body.transform.position+new Vector3(RemovableWedge?1.5f:.5f,3.5f,-1.5f);
+                reach=1.6f;
+            }
+            else reach=1.55f;
+        }
         else if(chapter>=10)
         {
             reach=1.45f;
@@ -211,7 +259,7 @@ public sealed partial class MoonGame
 
     void Button(Rect r,bool bright=false)
     {
-        if(Dawn)
+        if(ShowcasePlay)
         {
             float radius=r.height*.4f;
             Box(new Rect(r.x,r.y+3,r.width,r.height),bright?new Color(.43f,.181f,.031f):new Color(0,0,.04f,.6f),radius);
@@ -261,7 +309,7 @@ public sealed partial class MoonGame
         Star(new Vector2(mid-59,y),5,gold);
         Star(new Vector2(mid+59,y),5,gold);
         Label(mid-52,y-14,104,28,chapterLabel,14,gold);
-        if(Dawn)
+        if(ShowcasePlay)
         {
             Stroke(new Vector2(mid-95,y),new Vector2(mid-70,y),1,gold);
             Stroke(new Vector2(mid+95,y),new Vector2(mid+70,y),1,gold);
@@ -325,9 +373,17 @@ public sealed partial class MoonGame
         else if(hinted && Cocoon && selected>1 && motor.CanExit(selected,(int)Mathf.Sign(hint.Target-motor.Offset(selected))))line=level.pieces[selected].name+" · Çıkar";
         else if(hinted && motor.Dial(selected))line=level.pieces[selected].name+" · Çeyrek tur";
         else if(hinted && Twins && selected==2)line="Gümüş anahtarı çıkar";
+        else if(hinted && RemovableWedge && selected==2 && motor.CanExit(2,1))line="Kırmızı kamayı çıkar";
+        else if(hinted && DawnFinale && selected==2 && motor.CanExit(2,1))line="Gümüş mührü çıkar";
         else if(hinted && selected==0 && motor.CanExit(0,-1))line="Anahtarı çıkar";
         else if(hinted)line=level.pieces[selected].name+" · "+Mathf.Abs(hint.Target-(int)motor.Offset(selected,hint.Slot))+" adım";
         else if(selected==0 && motor.CanExit(0,-1))line="Şimdi anahtarı çek";
+        else if(RemovableWedge && !motor.Removed(2) && motor.CanExit(2,1))line="Kırmızı kamayı yukarı çek";
+        else if(DawnFinale && !motor.Removed(2) && motor.CanExit(2,1))line="Gümüş mührü yukarı çıkar";
+        else if(level.id=="saat")line="İki yıldız aynı anda ilerler";
+        else if(level.id=="mercan" && selected<=0)line="Mercan taşlarını kaydır, yolu aç";
+        else if((level.id=="kiragi" || level.id=="can") && selected<0)line="Derinlik pimlerini it veya çek";
+        else if(StarMaze && selected<=0)line="Yıldızı kanalda sürükle";
         else if(Echo)line="Tuşlar komşularını da değiştirir";
         else if(Lift)line=motor.Carrying(2)||motor.Carrying(3)?"Kabini yıldızla birlikte kaydır":"Yıldızı kabine taşı";
         else if(Cocoon)line="Kafesi katman katman sök";

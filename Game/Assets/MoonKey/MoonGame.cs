@@ -11,8 +11,15 @@ public sealed partial class MoonGame : MonoBehaviour
     public Texture2D miniatures;
     public Shader dawn;
     public Texture2D bay;
+    public Shader eclipse;
+    public Texture2D eclipseBay;
+    public Shader relic;
+    public Texture2D[] backdrops;
     public Font dawnTitle;
     bool Dawn => chapter==0 && screen==ScreenKind.Play;
+    bool Eclipse => chapter==1 && screen==ScreenKind.Play;
+    bool Relic => chapter>=2 && screen==ScreenKind.Play && relic!=null;
+    bool ShowcasePlay => screen==ScreenKind.Play;
 
     Camera lens;
     AudioSource audioOut;
@@ -25,8 +32,13 @@ public sealed partial class MoonGame : MonoBehaviour
     readonly TouchOwnership touches = new TouchOwnership();
     readonly List<MeshRenderer> bodies = new List<MeshRenderer>();
     readonly Vector4[] boxes = new Vector4[12], extents = new Vector4[12];
+    readonly Vector4[] eclipseBoxes = new Vector4[18], eclipseExtents = new Vector4[18];
+    readonly Vector4[] relicBoxes = new Vector4[32], relicExtents = new Vector4[32];
+    struct MergedVolume { public int piece; public Vector3 center, size; }
+    readonly List<MergedVolume> mergedVolumes = new List<MergedVolume>();
+    float eclipseGlow;
     int chapter, selected, owner, arrow, touched, slot;
-    bool RearLock => level.id=="shadow";
+    bool RearLock => level.id=="shadow" || level.id=="buzul";
     bool Shuttle => level.id=="tide";
     bool Maze => level.id=="maze";
     bool Lantern => level.id=="lantern";
@@ -39,6 +51,9 @@ public sealed partial class MoonGame : MonoBehaviour
     bool Cocoon => level.id=="cocoon";
     bool Auger => level.id=="auger";
     bool Duet => level.id=="duet";
+    bool RemovableWedge => level.id=="koz";
+    bool DawnFinale => level.id=="safak";
+    bool StarMaze => Maze || level.id=="pusula" || level.id=="mercan" || level.id=="firtina" || level.id=="saat" || level.id=="safak";
     AudioClip[] bells;
     bool AtBack => Vector3.Dot(lens.transform.forward,Vector3.forward)<-.35f;
     bool turning;
@@ -105,8 +120,17 @@ public sealed partial class MoonGame : MonoBehaviour
     void Load(int index)
     {
         chapter=index;
-        night.SetFloat("_Dawn",Dawn?1:0);
+        eclipseGlow=0;
+        bool hasBackdrop=backdrops!=null && index<backdrops.Length && backdrops[index]!=null;
+        night.SetFloat("_Dawn",Dawn?1:Eclipse?2:(Relic && hasBackdrop)?index+1:0);
+        night.SetFloat("_EclipseGlow",0);
         if(Dawn)night.SetTexture("_Bay",bay);
+        else if(Eclipse)night.SetTexture("_Bay",eclipseBay);
+        else if(Relic && hasBackdrop)
+        {
+            night.SetTexture("_Bay",backdrops[index]);
+            ApplySkyTheme(index);
+        }
         foreach(var body in bodies)
         {
             body.gameObject.SetActive(false);
@@ -134,18 +158,21 @@ public sealed partial class MoonGame : MonoBehaviour
                 handle.size=Vector3.one;
             }
             var body=go.AddComponent<MeshRenderer>();
-            var mat=new Material(Dawn?dawn:lacquer);
-            mat.color=StudioArt.Hex(part.color);
+            var mat=new Material(Dawn?dawn:Eclipse?eclipse:Relic?relic:lacquer);
+            var col=StudioArt.Hex(part.color);
+            mat.color=col;
             mat.SetFloat("_Kind",i);
             mat.SetFloat("_Lock",index+1);
+            if(Relic)ConfigureRelicMaterial(mat,index,i,part,col,mesh.bounds);
             body.sharedMaterial=mat;
             bodies.Add(body);
         }
+        BuildMergedVolumes();
         motor=new MoonDrive(Orrery?null:level.StartMotion(),level.id);
         if(Echo && bells==null)MakeBells();
         journal.Clear();
         history.Clear();
-        selected=index==0?2:(Maze || Lift || Auger || Duet)?0:-1;
+        selected=index==0?2:(StarMaze || Lift || Auger || Duet)?0:-1;
         held=hinted=escaping=turning=false;
         animating=-1;
         messageUntil=flashUntil=0;
@@ -166,6 +193,27 @@ public sealed partial class MoonGame : MonoBehaviour
         if(Lift || Duet)orientation=Quaternion.Euler(7,-9,0);
         if(Cocoon)orientation=Quaternion.Euler(19,-32,0);
         if(Auger)orientation=Quaternion.Euler(23,-42,0);
+        if(chapter>=15)
+        {
+            switch(level.id)
+            {
+                case "kutup":   orientation=Quaternion.Euler(18,-28,0); break;
+                case "kemer":   orientation=Quaternion.Euler(17,-24,0); break;
+                case "sarkac":  orientation=Quaternion.Euler(17,-25,0); break;
+                case "pusula":  orientation=Quaternion.Euler(10,-11,0); break;
+                case "kervan":  orientation=Quaternion.Euler(16,-22,0); break;
+                case "kiragi":  orientation=Quaternion.Euler(20,-32,0); break;
+                case "koz":     orientation=Quaternion.Euler(15,-22,0); break;
+                case "mercan":  orientation=Quaternion.Euler(8,-10,0); break;
+                case "kubbe":   orientation=Quaternion.Euler(12,-16,0); break;
+                case "firtina": orientation=Quaternion.Euler(9,-11,0); break;
+                case "buzul":   orientation=Quaternion.Euler(14,-24,0); break;
+                case "sarnic":  orientation=Quaternion.Euler(14,-20,0); break;
+                case "can":     orientation=Quaternion.Euler(21,-34,0); break;
+                case "saat":    orientation=Quaternion.Euler(8,-10,0); break;
+                case "safak":   orientation=Quaternion.Euler(11,-15,0); break;
+            }
+        }
         zoom=1;
         extension=KeyExtension();
         FrameCamera();
@@ -182,6 +230,27 @@ public sealed partial class MoonGame : MonoBehaviour
         if(Orrery)width=13.2f;
         if(Echo || Lift || Auger || Duet)width=12.7f;
         if(Cocoon)width=11.6f;
+        if(chapter>=15)
+        {
+            switch(level.id)
+            {
+                case "kutup":   width=11.6f; break;
+                case "kemer":   width=13.2f; break;
+                case "sarkac":  width=13.2f; break;
+                case "pusula":  width=12.2f; break;
+                case "kervan":  width=13.2f; break;
+                case "kiragi":  width=12.4f; break;
+                case "koz":     width=13.2f; break;
+                case "mercan":  width=11.8f; break;
+                case "kubbe":   width=12.6f; break;
+                case "firtina": width=12.2f; break;
+                case "buzul":   width=10.6f; break;
+                case "sarnic":  width=13.4f; break;
+                case "can":     width=13.0f; break;
+                case "saat":    width=12.8f; break;
+                case "safak":   width=12.6f; break;
+            }
+        }
         width+=extension*(Maze || Mosaic || Lantern || Orrery || chapter>=10?.96f:.58f);
         lens.orthographicSize=Mathf.Max(width/lens.aspect,12.8f)*.5f/zoom;
         Vector3 center=chapter==0?new Vector3(-.8f,-.73f,0):new Vector3(-.91f,-.7f,-.3f);
@@ -198,6 +267,27 @@ public sealed partial class MoonGame : MonoBehaviour
         if(Cocoon)center=new Vector3(.05f,.45f,0);
         if(Auger)center=new Vector3(.7f,-.35f,0);
         if(Duet)center=new Vector3(.6f,0,0);
+        if(chapter>=15)
+        {
+            switch(level.id)
+            {
+                case "kutup":   center=new Vector3(0f,0f,0f); break;
+                case "kemer":   center=new Vector3(.75f,0f,0f); break;
+                case "sarkac":  center=new Vector3(.75f,0f,0f); break;
+                case "pusula":  center=new Vector3(.45f,0f,-.35f); break;
+                case "kervan":  center=new Vector3(.65f,0f,0f); break;
+                case "kiragi":  center=new Vector3(.35f,0f,-.4f); break;
+                case "koz":     center=new Vector3(.65f,.35f,-.2f); break;
+                case "mercan":  center=new Vector3(0f,0f,-.35f); break;
+                case "kubbe":   center=new Vector3(.55f,0f,0f); break;
+                case "firtina": center=new Vector3(.45f,0f,-.35f); break;
+                case "buzul":   center=new Vector3(-.35f,0f,0f); break;
+                case "sarnic":  center=new Vector3(.75f,0f,0f); break;
+                case "can":     center=new Vector3(.85f,0f,-.4f); break;
+                case "saat":    center=new Vector3(.45f,0f,-.2f); break;
+                case "safak":   center=new Vector3(.35f,.35f,-.3f); break;
+            }
+        }
         center.x-=extension*.53f;
         float shift=(Screen.safeArea.center.y/Screen.height-.5f)*2*lens.orthographicSize;
         lens.transform.SetPositionAndRotation(center-orientation*new Vector3(0,shift,24),orientation);
@@ -239,11 +329,19 @@ public sealed partial class MoonGame : MonoBehaviour
                 +level.pieces[i].AxisVector(1)*motor.Offset(i,1);
         }
         int count=0;
+        var targetBoxes=Eclipse?eclipseBoxes:Relic?relicBoxes:boxes;
+        var targetExtents=Eclipse?eclipseExtents:Relic?relicExtents:extents;
         void Volume(int i,Vector3 p,Vector3 size)
         {
-            p+=bodies[i].transform.position;
-            boxes[count]=new Vector4(p.x,p.y,p.z,i);
-            extents[count++]=size*.5f;
+            if(count>=targetBoxes.Length)return;
+            var tr=bodies[i].transform;
+            Vector3 wp=tr.TransformPoint(p);
+            Vector3 ws=tr.rotation==Quaternion.identity?size:new Vector3(
+                Mathf.Abs(tr.right.x)*size.x+Mathf.Abs(tr.up.x)*size.y+Mathf.Abs(tr.forward.x)*size.z,
+                Mathf.Abs(tr.right.y)*size.x+Mathf.Abs(tr.up.y)*size.y+Mathf.Abs(tr.forward.y)*size.z,
+                Mathf.Abs(tr.right.z)*size.x+Mathf.Abs(tr.up.z)*size.y+Mathf.Abs(tr.forward.z)*size.z);
+            targetBoxes[count]=new Vector4(wp.x,wp.y,wp.z,i);
+            targetExtents[count++]=ws*.5f;
         }
         if(Dawn)
         {
@@ -260,6 +358,37 @@ public sealed partial class MoonGame : MonoBehaviour
             Volume(1,new Vector3(-1,-.5f,-1),new Vector3(1,4,1));
             Volume(2,new Vector3(1,.5f,-1),new Vector3(1,4,1));
             Volume(2,new Vector3(1,-1,0),Vector3.one);
+        }
+        else if(Eclipse)
+        {
+            // Exact 18-volume decomposition across all 5 moving/fixed pieces of Tutulma.
+            Volume(0,new Vector3(-4,0,0),Vector3.one);
+            Volume(0,new Vector3(-3,1,0),new Vector3(3,1,1));
+            Volume(0,new Vector3(-3,-1,0),new Vector3(3,1,1));
+            Volume(0,Vector3.zero,new Vector3(5,1,1));
+            Volume(0,new Vector3(2,-1,0),Vector3.one);
+            Volume(1,new Vector3(-.5f,-3,0),new Vector3(4,1,3));
+            Volume(1,new Vector3(0,-1,1),new Vector3(3,5,1));
+            Volume(1,new Vector3(0,1,0),new Vector3(3,1,1));
+            Volume(1,new Vector3(0,-2,0),Vector3.one);
+            Volume(1,new Vector3(-2,-2,-.5f),new Vector3(1,1,4));
+            Volume(1,new Vector3(3,-2,-.5f),new Vector3(1,1,4));
+            Volume(1,new Vector3(2,-2,1),Vector3.one);
+            Volume(2,new Vector3(1,.5f,-1),new Vector3(1,4,1));
+            Volume(2,new Vector3(1,-1,0),Vector3.one);
+            Volume(3,new Vector3(-1,.5f,-1),new Vector3(1,4,1));
+            Volume(3,new Vector3(-1,-1,0),Vector3.one);
+            Volume(4,new Vector3(0,-2,-2),new Vector3(3,1,1));
+            Volume(4,new Vector3(-.5f,-2,-1),new Vector3(2,1,1));
+        }
+        else if(Relic)
+        {
+            // Exact auto-merged 3D volumes across all cells of every active piece (L03-L15).
+            foreach(var v in mergedVolumes)
+            {
+                if(motor.Removed(v.piece))continue;
+                Volume(v.piece,v.center,v.size);
+            }
         }
         else if(chapter>=5)
         {
@@ -311,8 +440,8 @@ public sealed partial class MoonGame : MonoBehaviour
         foreach(var body in bodies)
         {
             var m=body.sharedMaterial;
-            m.SetVectorArray("_LockVolumes",boxes);
-            m.SetVectorArray("_LockExtents",extents);
+            m.SetVectorArray("_LockVolumes",targetBoxes);
+            m.SetVectorArray("_LockExtents",targetExtents);
             m.SetInt("_LockCount",count);
         }
         Physics.SyncTransforms();
@@ -511,7 +640,7 @@ public sealed partial class MoonGame : MonoBehaviour
         float delta=moved?now-startOffset:arrow;
         int dir=delta<0?-1:1;
         float target=Mathf.Round(now);
-        bool toExit=(selected==0 || Twins && selected==2 || Cocoon) && Mathf.Abs(delta)>.39f && motor.CanExit(selected,slot,dir);
+        bool toExit=(selected==0 || (Twins || RemovableWedge || DawnFinale) && selected==2 || Cocoon) && Mathf.Abs(delta)>.39f && motor.CanExit(selected,slot,dir);
         if(toExit)target=motor.ExitTarget(selected,slot,dir);
         else if(!moved)
         {
@@ -565,7 +694,7 @@ public sealed partial class MoonGame : MonoBehaviour
         else if(Lift && selected==0 && motor.Carrying(3))selected=3;
         else if(Lift && selected>1 && motor.Carrying(selected) && (motor.CanSlide(0,1) || motor.CanSlide(0,-1)))selected=0;
         else if(Echo)selected=-1;
-        else if(Twins && motor.CanExit(2,1))selected=2;
+        else if((Twins || RemovableWedge || DawnFinale) && motor.CanExit(2,1))selected=2;
         else if(Shuttle && selected==0 && motor.Offset(0)<0)
         {
             selected=-1;
@@ -693,17 +822,182 @@ public sealed partial class MoonGame : MonoBehaviour
             if(Input.GetMouseButtonUp(0)){Drag(-1,mouse);End(-1);}
             if(!held && (screen==ScreenKind.Play || screen==ScreenKind.Exhibit) && !Won && !turning)zoom=Mathf.Clamp(zoom*Mathf.Exp(.1f*Input.mouseScrollDelta.y),.74f,1.45f);
         }
+        if(Eclipse || Relic)
+        {
+            float targetGlow=Won?1f:Mathf.Clamp01(-motor.Offset(0)/5f)*.22f;
+            eclipseGlow=Mathf.MoveTowards(eclipseGlow,targetGlow,Time.unscaledDeltaTime*(Won?1.35f:2.5f));
+            night.SetFloat("_EclipseGlow",eclipseGlow);
+        }
         for(int i=0;i<bodies.Count;i++)
         {
             var mat=bodies[i].sharedMaterial;
             float light=selected<0?0:i==selected?1:-.5f;
             mat.SetFloat("_Light",Mathf.MoveTowards(mat.GetFloat("_Light"),light,Time.deltaTime*7));
             mat.SetFloat("_Flash",(flash&(1u<<i))==0?0:Mathf.Clamp01((flashUntil-Time.unscaledTime)*3));
+            if(Eclipse)mat.SetFloat("_EclipseGlow",eclipseGlow);
+            else if(Relic)mat.SetFloat("_UnlockGlow",eclipseGlow);
         }
     }
 
     void OnApplicationFocus(bool focus)
     {
         if(!focus){End(owner,true);touches.Cancel();PlayerPrefs.Save();}
+    }
+
+    // Per-level world lighting harmony, optical material assignment & auto-merged 3D shadow volumes (L03-L15).
+    void ApplySkyTheme(int index)
+    {
+        // (fxFamily: 0=celestial halo, 1=water/ripple, 2=lanterns/fireflies, 3=aurora; focalX, focalY, 0)
+        Vector4 fx=new Vector4(0,.34f,.72f,0);
+        Color tint=new Color(1,.78f,.38f,1);
+        switch(index)
+        {
+            case 2: fx=new Vector4(0,.29f,.71f,0); tint=new Color(.76f,.84f,1f,1); break;     // shadow: silver moon
+            case 3: fx=new Vector4(1,.27f,.72f,0); tint=new Color(.24f,.96f,.94f,1); break;   // tide: bioluminescent surf
+            case 4: fx=new Vector4(0,.25f,.76f,0); tint=new Color(1f,.84f,.45f,1); break;     // maze: desert star
+            case 5: fx=new Vector4(2,.50f,.64f,0); tint=new Color(1f,.72f,.34f,1); break;     // lantern: sky lanterns
+            case 6: fx=new Vector4(2,.27f,.71f,0); tint=new Color(1f,.68f,.35f,1); break;     // return: autumn citadel
+            case 7: fx=new Vector4(0,.77f,.72f,0); tint=new Color(.96f,.86f,.68f,1); break;   // twins: gold & silver
+            case 8: fx=new Vector4(2,.21f,.70f,0); tint=new Color(1f,.78f,.36f,1); break;     // mosaic: courtyard lanterns
+            case 9: fx=new Vector4(0,.25f,.69f,0); tint=new Color(.92f,.80f,.52f,1); break;   // orbit: ringed planet
+            case 10: fx=new Vector4(1,.32f,.72f,0); tint=new Color(.68f,.58f,1f,1); break;    // echo: crystal cavern
+            case 11: fx=new Vector4(0,.29f,.72f,0); tint=new Color(.94f,.88f,.66f,1); break;  // lift: cloud viaduct
+            case 12: fx=new Vector4(2,.27f,.71f,0); tint=new Color(.82f,.96f,.52f,1); break;  // cocoon: firefly conservatory
+            case 13: fx=new Vector4(1,.86f,.69f,0); tint=new Color(.42f,.90f,.92f,1); break;  // auger: spiral lighthouse
+            case 14: fx=new Vector4(3,.52f,.72f,0); tint=new Color(.34f,.96f,.78f,1); break;  // duet: twin aurora finale
+            case 15: fx=new Vector4(0,.16f,.82f,0); tint=new Color(.68f,.88f,1f,1); break;    // kutup: arctic North Star
+            case 16: fx=new Vector4(1,.50f,.72f,0); tint=new Color(.32f,.92f,.76f,1); break;  // kemer: aqueduct emerald water
+            case 17: fx=new Vector4(2,.22f,.74f,0); tint=new Color(1f,.80f,.42f,1); break;    // sarkac: clocktower dusk sparks
+            case 18: fx=new Vector4(0,.18f,.82f,0); tint=new Color(.96f,.84f,.48f,1); break;  // pusula: cloud terrace crescent
+            case 19: fx=new Vector4(2,.68f,.70f,0); tint=new Color(1f,.76f,.36f,1); break;    // kervan: caravanserai lanterns
+            case 20: fx=new Vector4(0,.78f,.80f,0); tint=new Color(.62f,.94f,.98f,1); break;  // kiragi: frost lunar halo
+            case 21: fx=new Vector4(2,.28f,.72f,0); tint=new Color(1f,.48f,.22f,1); break;    // koz: volcanic basalt embers
+            case 22: fx=new Vector4(1,.50f,.84f,0); tint=new Color(.24f,.96f,.94f,1); break;  // mercan: sunken reef shafts
+            case 23: fx=new Vector4(1,.30f,.72f,0); tint=new Color(1f,.80f,.38f,1); break;    // kubbe: Bosphorus golden water
+            case 24: fx=new Vector4(0,.22f,.78f,0); tint=new Color(.74f,.72f,1f,1); break;    // firtina: tempest violet flash
+            case 25: fx=new Vector4(3,.50f,.72f,0); tint=new Color(.56f,.90f,1f,1); break;    // buzul: polar cathedral aurora
+            case 26: fx=new Vector4(1,.50f,.74f,0); tint=new Color(1f,.72f,.32f,1); break;    // sarnic: basilica candlelight
+            case 27: fx=new Vector4(0,.54f,.70f,0); tint=new Color(1f,.74f,.62f,1); break;    // can: mountain pre-dawn mist
+            case 28: fx=new Vector4(0,.50f,.71f,0); tint=new Color(1f,.76f,.38f,1); break;    // saat: desert sundial twilight
+            case 29: fx=new Vector4(0,.34f,.70f,0); tint=new Color(1f,.82f,.52f,1); break;    // safak: grand Aegean sunrise!
+        }
+        night.SetVector("_ThemeFX",fx);
+        night.SetColor("_ThemeTint",tint);
+    }
+
+    static void ThemeLights(int index, out Color keyLight, out Color rimLight)
+    {
+        keyLight=new Color(1.22f,.98f,.76f,1);
+        rimLight=new Color(.14f,.34f,.68f,1);
+        switch(index)
+        {
+            case 2: keyLight=new Color(1.06f,1.08f,1.24f,1); rimLight=new Color(.30f,.24f,.66f,1); break; // shadow: silver-violet
+            case 3: keyLight=new Color(1.14f,1.02f,.88f,1); rimLight=new Color(.08f,.56f,.66f,1); break;  // tide: turquoise rim
+            case 4: keyLight=new Color(1.28f,.98f,.68f,1); rimLight=new Color(.12f,.42f,.64f,1); break;   // maze: golden starlight
+            case 5: keyLight=new Color(1.30f,.94f,.66f,1); rimLight=new Color(.38f,.22f,.58f,1); break;   // lantern: warm amber dusk
+            case 6: keyLight=new Color(1.26f,.92f,.66f,1); rimLight=new Color(.18f,.30f,.58f,1); break;   // return: autumn copper
+            case 7: keyLight=new Color(1.24f,1.00f,.74f,1); rimLight=new Color(.24f,.46f,.82f,1); break;  // twins: gold vs silver
+            case 8: keyLight=new Color(1.24f,.98f,.72f,1); rimLight=new Color(.12f,.36f,.78f,1); break;   // mosaic: royal sapphire
+            case 9: keyLight=new Color(1.22f,.98f,.74f,1); rimLight=new Color(.20f,.38f,.78f,1); break;   // orbit: cosmic indigo
+            case 10: keyLight=new Color(1.12f,1.00f,1.18f,1); rimLight=new Color(.24f,.54f,.76f,1); break;// echo: amethyst-cyan
+            case 11: keyLight=new Color(1.18f,1.04f,.86f,1); rimLight=new Color(.22f,.42f,.74f,1); break; // lift: high-altitude moon
+            case 12: keyLight=new Color(1.22f,1.04f,.76f,1); rimLight=new Color(.12f,.52f,.52f,1); break; // cocoon: firefly emerald
+            case 13: keyLight=new Color(1.24f,1.02f,.74f,1); rimLight=new Color(.08f,.46f,.62f,1); break; // auger: beacon & sea teal
+            case 14: keyLight=new Color(1.18f,1.06f,.86f,1); rimLight=new Color(.14f,.64f,.58f,1); break; // duet: aurora emerald-gold
+            case 15: keyLight=new Color(1.08f,1.10f,1.24f,1); rimLight=new Color(.16f,.52f,.86f,1); break;// kutup: polar cobalt-silver
+            case 16: keyLight=new Color(1.24f,1.00f,.74f,1); rimLight=new Color(.12f,.56f,.58f,1); break; // kemer: emerald aqueduct
+            case 17: keyLight=new Color(1.26f,.96f,.70f,1); rimLight=new Color(.32f,.24f,.68f,1); break;  // sarkac: plum clocktower gold
+            case 18: keyLight=new Color(1.24f,1.02f,.76f,1); rimLight=new Color(.18f,.44f,.86f,1); break; // pusula: royal cloud navy
+            case 19: keyLight=new Color(1.30f,.96f,.66f,1); rimLight=new Color(.36f,.24f,.68f,1); break;  // kervan: desert amber-violet
+            case 20: keyLight=new Color(1.08f,1.12f,1.22f,1); rimLight=new Color(.24f,.68f,.78f,1); break;// kiragi: crystalline frost mint
+            case 21: keyLight=new Color(1.32f,.84f,.58f,1); rimLight=new Color(.56f,.20f,.18f,1); break;  // koz: obsidian volcanic ember
+            case 22: keyLight=new Color(1.12f,1.10f,.98f,1); rimLight=new Color(.10f,.66f,.74f,1); break; // mercan: deep turquoise reef
+            case 23: keyLight=new Color(1.28f,1.00f,.70f,1); rimLight=new Color(.16f,.40f,.84f,1); break; // kubbe: sapphire & dome gold
+            case 24: keyLight=new Color(1.10f,1.06f,1.26f,1); rimLight=new Color(.36f,.36f,.78f,1); break;// firtina: tempest electric-violet
+            case 25: keyLight=new Color(1.14f,1.08f,1.20f,1); rimLight=new Color(.28f,.62f,.82f,1); break;// buzul: glacier polar-rose
+            case 26: keyLight=new Color(1.32f,.94f,.62f,1); rimLight=new Color(.42f,.28f,.24f,1); break;  // sarnic: warm marble candlelight
+            case 27: keyLight=new Color(1.26f,.98f,.84f,1); rimLight=new Color(.44f,.30f,.62f,1); break;  // can: mountain lavender-peach
+            case 28: keyLight=new Color(1.30f,.96f,.68f,1); rimLight=new Color(.42f,.26f,.52f,1); break;  // saat: desert apricot-plum
+            case 29: keyLight=new Color(1.34f,1.02f,.74f,1); rimLight=new Color(.58f,.38f,.54f,1); break; // safak: grand rose-gold dawn
+        }
+    }
+
+    static float ClassifyMaterial(int index, int pieceIdx, Color col)
+    {
+        if(pieceIdx==0)return 0f; // Brushed antique brass key
+        if(pieceIdx==1)return 1f; // Matte-satin hammered astronomical housing
+        if((index==7 || index==29) && pieceIdx==2)return 7f; // L08 Twins Silver Key & L30 Safak Lunar Silver Dawn Seal!
+        Color.RGBToHSV(col,out float h,out float s,out float v);
+        if(s<.25f && v>.75f)return 7f;            // Silver/platinum
+        if(h<.028f || h>.84f)return 2f;           // Ruby / crimson / rose-coral lacquer
+        if(h<.14f)return 6f;                      // Warm amber-topaz / burnt copper (Turuncu!)
+        if(h<.49f)return 4f;                      // Imperial emerald-jade / peridot
+        if(h<.69f)return 3f;                      // Celestial lapis-sapphire with gold flecks
+        return 5f;                                // Luminous imperial amethyst
+    }
+
+    void ConfigureRelicMaterial(Material mat, int index, int pieceIdx, PuzzlePart part, Color col, Bounds bounds)
+    {
+        mat.SetFloat("_Mat",ClassifyMaterial(index,pieceIdx,col));
+        mat.SetVector("_BoxCenter",new Vector4(bounds.center.x,bounds.center.y,bounds.center.z,0));
+        mat.SetVector("_BoxHalf",new Vector4(bounds.extents.x,bounds.extents.y,bounds.extents.z,0));
+        var ax=part.axis.Vector;
+        bool multi=part.AxisVector(1).sqrMagnitude>.5f || motor!=null && motor.Dial(pieceIdx);
+        mat.SetVector("_MoveAxis",new Vector4(Mathf.Abs(ax.x),Mathf.Abs(ax.y),Mathf.Abs(ax.z),multi?1f:0f));
+        ThemeLights(index,out var kl,out var rl);
+        mat.SetColor("_TintKey",kl);
+        mat.SetColor("_TintRim",rl);
+    }
+
+    void BuildMergedVolumes()
+    {
+        mergedVolumes.Clear();
+        if(!Relic)return;
+        for(int i=0;i<level.pieces.Length;i++)
+        {
+            var cells=level.pieces[i].cells;
+            if(cells==null || cells.Length==0)continue;
+            var set=new HashSet<Vector3Int>();
+            foreach(var c in cells)set.Add(new Vector3Int(c.x,c.y,c.z));
+            while(set.Count>0 && mergedVolumes.Count<32)
+            {
+                Vector3Int min=default;
+                bool first=true;
+                foreach(var c in set)
+                {
+                    if(first || c.x<min.x || (c.x==min.x && (c.y<min.y || (c.y==min.y && c.z<min.z))))
+                    { min=c; first=false; }
+                }
+                int x1=min.x;
+                while(set.Contains(new Vector3Int(x1+1,min.y,min.z)))x1++;
+                int y1=min.y;
+                while(true)
+                {
+                    bool ok=true;
+                    for(int x=min.x;x<=x1;x++)if(!set.Contains(new Vector3Int(x,y1+1,min.z))){ok=false;break;}
+                    if(!ok)break;
+                    y1++;
+                }
+                int z1=min.z;
+                while(true)
+                {
+                    bool ok=true;
+                    for(int x=min.x;x<=x1 && ok;x++)
+                        for(int y=min.y;y<=y1;y++)
+                            if(!set.Contains(new Vector3Int(x,y,z1+1))){ok=false;break;}
+                    if(!ok)break;
+                    z1++;
+                }
+                for(int x=min.x;x<=x1;x++)
+                    for(int y=min.y;y<=y1;y++)
+                        for(int z=min.z;z<=z1;z++)
+                            set.Remove(new Vector3Int(x,y,z));
+                mergedVolumes.Add(new MergedVolume {
+                    piece=i,
+                    center=new Vector3((min.x+x1)*.5f,(min.y+y1)*.5f,(min.z+z1)*.5f),
+                    size=new Vector3(x1-min.x+1,y1-min.y+1,z1-min.z+1)
+                });
+            }
+        }
     }
 }

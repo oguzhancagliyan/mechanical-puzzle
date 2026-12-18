@@ -11,12 +11,13 @@ public sealed partial class MoonGame
     const string Last=Save+"last";
     string Trail => Save+"moves."+level.id;
     bool[] earned;
-    int total,resume,nextLock;
+    const int CabinetSize=15;
+    int total,resume,nextLock,cabinetPage;
     string[] numbers,captions;
     string tally,countCaption,recommendation,action,prize,exhibitAction;
     Material night;
     float entered,heroY,heroSize;
-    Rect primary,pickList,shelf,reward,backHome,prior,following;
+    Rect primary,pickList,shelf,reward,backHome,prior,following,collectionPrev,collectionNext;
     Rect[] tiles;
     Vector3 focus;
     float diameter;
@@ -27,7 +28,7 @@ public sealed partial class MoonGame
         numbers=new string[chapters.Length];
         captions=new string[chapters.Length];
         earned=new bool[chapters.Length];
-        tiles=new Rect[chapters.Length];
+        tiles=new Rect[Mathf.Min(CabinetSize,chapters.Length)];
         for(int i=0;i<chapters.Length;i++)
         {
             numbers[i]=(i+1).ToString("00");
@@ -127,6 +128,8 @@ public sealed partial class MoonGame
 
     void OpenCollection()
     {
+        int anchor=screen==ScreenKind.Play?chapter:resume;
+        cabinetPage=anchor/CabinetSize;
         Change(ScreenKind.Collection);
         Play(pick);
     }
@@ -192,6 +195,8 @@ public sealed partial class MoonGame
         heroSize=Mathf.Min(336,height-366);
         prior=new Rect(left,bottom-207,54,52);
         following=new Rect(right-54,bottom-207,54,52);
+        collectionPrev=new Rect(mid-132,top+41,38,34);
+        collectionNext=new Rect(mid+94,top+41,38,34);
         float h=(height-161)/5;
         for(int i=0;i<tiles.Length;i++)tiles[i]=new Rect(left+118*(i%3),top+110+i/3*h,112,h-7);
     }
@@ -232,13 +237,20 @@ public sealed partial class MoonGame
         }
         else if(screen==ScreenKind.Collection)
         {
+            int cabPages=(chapters.Length+CabinetSize-1)/CabinetSize;
             if(levels.Contains(p))Home();
             else if(sound.Contains(p))OpenPicker();
+            else if(cabPages>1 && (collectionPrev.Contains(p) || collectionNext.Contains(p)))
+            {
+                cabinetPage=(cabinetPage+(collectionNext.Contains(p)?1:-1)+cabPages)%cabPages;
+                Play(pick);
+            }
             else for(int i=0;i<tiles.Length;i++)
             {
-                if(!tiles[i].Contains(p))continue;
-                if(earned[i])Inspect(i);
-                else StartLevel(i);
+                int idx=cabinetPage*CabinetSize+i;
+                if(idx>=chapters.Length || !tiles[i].Contains(p))continue;
+                if(earned[idx])Inspect(idx);
+                else StartLevel(idx);
                 break;
             }
         }

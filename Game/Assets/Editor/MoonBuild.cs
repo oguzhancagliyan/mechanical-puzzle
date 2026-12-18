@@ -21,9 +21,35 @@ public static class MoonBuild
         game.lacquer = AssetDatabase.LoadAssetAtPath<Shader>(Folder+"Lacquer.shader");
         game.dawn = AssetDatabase.LoadAssetAtPath<Shader>(Folder+"Dawn.shader");
         game.bay = AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"MoonBay.png");
+        game.eclipse = AssetDatabase.LoadAssetAtPath<Shader>(Folder+"Eclipse.shader");
+        game.eclipseBay = AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"EclipseBay.png");
+        game.relic = AssetDatabase.LoadAssetAtPath<Shader>(Folder+"Relic.shader");
         game.dawnTitle = AssetDatabase.LoadAssetAtPath<Font>(Folder+"CormorantGaramond-SemiBold.ttf");
         game.miniatures = AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"Miniatures.png");
-        game.locks = Array.ConvertAll(new[]{"dawn","eclipse","shadow","tide","maze","lantern","return","twins","mosaic","orbit","echo","lift","cocoon","auger","duet"}, id => {
+        var ids = new[]{
+            "dawn","eclipse","shadow","tide","maze","lantern","return","twins","mosaic","orbit",
+            "echo","lift","cocoon","auger","duet",
+            "kutup","kemer","sarkac","pusula","kervan",
+            "kiragi","koz","mercan","kubbe","firtina",
+            "buzul","sarnic","can","saat","safak"
+        };
+        game.backdrops = new Texture2D[ids.Length];
+        for (int i = 2; i < ids.Length; i++)
+        {
+            string texPath = Folder+"Backdrops/"+(i+1).ToString("00")+"_"+ids[i]+".png";
+            var imp = AssetImporter.GetAtPath(texPath) as TextureImporter;
+            if (imp != null && (imp.maxTextureSize != 1024 || imp.mipmapEnabled || !imp.crunchedCompression || imp.wrapMode != TextureWrapMode.Clamp))
+            {
+                imp.maxTextureSize = 1024;
+                imp.mipmapEnabled = false;
+                imp.crunchedCompression = true;
+                imp.compressionQuality = 85;
+                imp.wrapMode = TextureWrapMode.Clamp;
+                imp.SaveAndReimport();
+            }
+            game.backdrops[i] = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+        }
+        game.locks = Array.ConvertAll(ids, id => {
             string dir=Folder+"Art/"+id+"/";
             var level=AssetDatabase.LoadAssetAtPath<TextAsset>(dir+"Level.json");
             var pieces=new TextAsset[JsonUtility.FromJson<TableData>(level.text).pieces.Length];

@@ -26,6 +26,9 @@ Shader "Gecme/MoonSky"
             }
             sampler2D _Bay;
             float _Dawn;
+            float _EclipseGlow;
+            float4 _ThemeFX;
+            float4 _ThemeTint;
             // Keep the horizon behind the lock and reserve the water below for the controls.
             float3 moonBay(float2 uv, float2 p) {
                 float2 tex=uv+.5;
@@ -49,6 +52,69 @@ Shader "Gecme/MoonSky"
                 }
                 float quiet=smoothstep(.22,.32,abs(uv.x))+.86*(1-smoothstep(.23,.29,uv.y));
                 col+=float3(.86,.67,.40)*light*pow(seed,3)*twinkle*smoothstep(.45,.63,tex.y)*saturate(quiet+.06);
+                if(_Dawn>1.5 && _Dawn<2.5) {
+                    // Level 2 (Tutulma): live golden corona shimmer + diamond-ring bloom on unlock.
+                    float2 ec=float2(.3352,.7105);
+                    float2 de=(tex-ec)*float2(.4723,1);
+                    float er=length(de);
+                    float pulse=.5+.5*sin(_Time.y*1.45);
+                    float ring=exp(-pow((er-.040)/.020,2))*(.09+.05*pulse+_EclipseGlow*.52);
+                    float halo=exp(-er*10.5)*(.05+.025*pulse+_EclipseGlow*.48);
+                    float2 dr=(tex-(ec+float2(.055,.011)))*float2(.4723,1);
+                    float diamond=exp(-length(dr)*58)*(.12+.08*pulse+_EclipseGlow*1.35);
+                    float rays=(exp(-135*abs(dr.y)-18*abs(dr.x))+exp(-135*abs(dr.x)-18*abs(dr.y)))*(.06+_EclipseGlow*.85);
+                    float water=smoothstep(.40,.25,tex.y)*smoothstep(.15,.25,tex.y)*exp(-pow((tex.x-.35)/.14,2));
+                    float ripple=.5+.5*sin(tex.y*165-_Time.y*2.4+sin(tex.x*32)*1.5);
+                    col+=float3(1,.74,.30)*(ring+halo+rays)*(1-side);
+                    col+=float3(1,.92,.70)*diamond*(1-side);
+                    col+=float3(1,.72,.28)*water*ripple*(.035+_EclipseGlow*.20)*(1-side);
+                } else if(_Dawn>2.5) {
+                    // Levels 3-15: bespoke per-level ambient atmosphere & celestial unlock bloom!
+                    float fx=_ThemeFX.x;
+                    float2 focal=_ThemeFX.yz;
+                    float3 tint=_ThemeTint.rgb;
+                    float pulse=.5+.5*sin(_Time.y*1.35);
+                    float2 df=(tex-focal)*float2(.4723,1);
+                    float fr=length(df);
+                    // Gentle focal celestial bloom (intensifies dramatically on unlock)
+                    float halo=exp(-fr*9.0)*(.045+.025*pulse+_EclipseGlow*.52);
+                    float crossRays=(exp(-120*abs(df.y)-14*abs(df.x))+exp(-120*abs(df.x)-14*abs(df.y)))*_EclipseGlow*.75;
+                    col+=tint*(halo+crossRays)*(1-side);
+                    if(fx<.5) {
+                        // Family 0 (Celestial Halo & Star Shimmer): shadow, maze, twins, orbit, lift
+                        float water=smoothstep(.39,.24,tex.y)*smoothstep(.14,.24,tex.y)*exp(-pow((tex.x-.5)/.34,2));
+                        float sh=.5+.5*sin(tex.y*150-_Time.y*2.0+sin(tex.x*24)*1.4);
+                        col+=tint*water*sh*(.03+_EclipseGlow*.18)*(1-side);
+                    } else if(fx<1.5) {
+                        // Family 1 (Tide / Acoustic Ripples / Whirlpool): tide, echo, auger
+                        float2 wc=(tex-float2(.50,.28))*float2(.4723,1);
+                        float wr=length(wc);
+                        float ringWave=.5+.5*sin(wr*82-_Time.y*2.8);
+                        float mask=smoothstep(.42,.25,tex.y)*smoothstep(.14,.23,tex.y)*exp(-wr*7.5);
+                        col+=tint*mask*ringWave*(.09+_EclipseGlow*.34)*(1-side);
+                    } else if(fx<2.5) {
+                        // Family 2 (Drifting Lanterns / Fireflies in margins): lantern, return, mosaic, cocoon
+                        float2 mGrid=float2(tex.x*7.5,tex.y*13.0-_Time.y*.22);
+                        float2 mCell=floor(mGrid);
+                        float2 mPos=frac(mGrid)-.5-.24*float2(sin(_Time.y*.9+hash(mCell)*19),cos(_Time.y*.7+hash(mCell+5)*17));
+                        float mSeed=hash(mCell+13.1);
+                        float md=dot(mPos,mPos);
+                        float mote=(exp(-md*150)*.65+exp(-md*620)*1.35)*step(.76,mSeed)*(.55+.45*sin(_Time.y*2.2+mSeed*40));
+                        float edgeMask=smoothstep(.20,.36,abs(tex.x-.5))*smoothstep(.20,.34,tex.y)*smoothstep(.76,.62,tex.y);
+                        col+=tint*mote*edgeMask*(.42+_EclipseGlow*.75)*(1-side);
+                        float pool=smoothstep(.38,.23,tex.y)*smoothstep(.14,.23,tex.y)*exp(-pow((tex.x-.5)/.30,2));
+                        col+=tint*pool*(.025+_EclipseGlow*.16)*(1-side);
+                    } else {
+                        // Family 3 (Grand Finale Twin Aurora & Comets): duet
+                        float wave=sin(tex.x*9.5+_Time.y*.75+sin(tex.y*5.0-_Time.y*.45)*1.4);
+                        float curtain=exp(-pow((tex.y-.68-.05*wave)/.11,2))*smoothstep(.08,.30,abs(tex.x-.5)+.06);
+                        float shimmer=.5+.5*sin(tex.x*26-_Time.y*1.8);
+                        float3 aurCol=lerp(float3(.16,.95,.72),float3(.72,.45,1.0),.5+.5*sin(tex.x*5.2+_Time.y*.4));
+                        col+=aurCol*curtain*(.08+.06*shimmer+_EclipseGlow*.36)*(1-side);
+                        float refl=smoothstep(.40,.24,tex.y)*smoothstep(.14,.24,tex.y)*exp(-pow((tex.x-.5)/.36,2));
+                        col+=aurCol*refl*(.04+.03*shimmer+_EclipseGlow*.22)*(1-side);
+                    }
+                }
                 return col;
             }
             float _Gallery;
