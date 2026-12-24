@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as directory:
     d = Path(directory)
     cases = []
     scene = (moon/"Moon.unity").read_text()
-    assert scene.count("- level:") == 60
+    assert scene.count("- level:") == 65
     for slug, length, expected in [('dawn', 2, 9), ('eclipse', 6, 26), ('shadow', 4, 21),
                                    ('tide', 6, 9), ('maze', 8, 28), ('lantern', 4, 108),
                                    ('return', 4, 14), ('twins', 5, 61), ('mosaic', 8, 139), ('orbit', 6, 176),
@@ -43,7 +43,8 @@ with tempfile.TemporaryDirectory() as directory:
                                    ('emanet', 6, 48), ('nobet', 7, 96), ('iskele', 8, 80), ('medcezir', 9, 160), ('sedef', 11, 136),
                                    ('yuva', 5, 371), ('civi', 7, 265), ('soket', 8, 155), ('mengene', 9, 305), ('hazne', 10, 522),
                                    ('gezgin', 5, 151), ('kavsak', 6, 251), ('kosegen', 7, 256), ('labirent', 8, 430), ('sancak', 9, 724),
-                                   ('derin', 5, 146), ('kademe', 6, 325), ('esik', 7, 628), ('dehliz', 8, 1205), ('mihrap', 9, 1501)]:
+                                   ('derin', 5, 146), ('kademe', 6, 325), ('esik', 7, 628), ('dehliz', 8, 1205), ('mihrap', 9, 1501),
+                                   ('galeri', 5, 198), ('sundurma', 6, 480), ('gecit', 7, 282), ('koridor', 8, 819), ('hisar', 9, 761)]:
         path = moon/'Art'/slug
         level = json.loads((path/'Level.json').read_text())
         assert level['order']==len(cases)+1 and level['id']==slug
@@ -78,7 +79,7 @@ with tempfile.TemporaryDirectory() as directory:
         axes2 = array([p.get('axis2', dict(x=0,y=0,z=0)) for p in pieces])
         fixed = 'new[]{'+','.join(str(p['anchor']).lower() for p in pieces)+'}'
         model = 'null' if slug in ('orbit', 'emanet', 'nobet', 'iskele', 'medcezir', 'sedef') else f'new Motion({array(cells)},{axes},{fixed},{axes2})'
-        cases.append(f'Run("{slug}",new MoonDrive({model},"{slug}"),{length},{expected});')
+        cases.append(f'() => Run("{slug}",new MoonDrive({model},"{slug}"),{length},{expected}),')
     code = (Path(__file__).with_name('Locks.cs')).read_text()
     code = code.replace('/* fits */', auger_fits)
     (d/'Test.cs').write_text(code.replace('// CASES', '\n'.join(cases)))

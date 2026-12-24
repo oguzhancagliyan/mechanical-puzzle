@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 class Locks
 {
@@ -10,7 +11,12 @@ class Locks
         var earned=new[]{true,false,true,false};
         if(MoonJournal.Next(earned,2)!=3 || MoonJournal.Next(earned,4)!=1 ||
            MoonJournal.Next(new[]{true,true},1)!=-1)throw new Exception("Progress order");
-        // CASES
+        var cases = new Func<string>[] {
+            // CASES
+        };
+        var lines = new string[cases.Length];
+        Parallel.For(0, cases.Length, i => lines[i] = cases[i]());
+        foreach (var line in lines) Console.WriteLine(line);
     }
 
     // Golden paths are independent of the hint search. Replay the UI sweep + detach contract.
@@ -61,7 +67,7 @@ class Locks
         }
     }
 
-    static void Run(string name, MoonDrive start, int minimum, int expected)
+    static string Run(string name, MoonDrive start, int minimum, int expected)
     {
         if(name=="shadow")Replay(start,(2,0,1),(3,0,-1),(4,0,-1),(0,0,-5));
         if(name=="tide")Replay(start,(2,0,-1),(0,0,-2),(2,0,1),(0,0,-2),(2,0,-1),(0,0,-2));
@@ -178,6 +184,11 @@ class Locks
         if(name=="esik"){if(start.AxisCount(2)!=2 || start.AxisCount(3)!=2)throw new Exception("esik must have X+Z and X+Y pieces");Replay(start,(3,0,-1),(3,1,-2),(4,0,-1),(5,0,-2),(2,0,1),(2,1,-1),(0,0,-7));}
         if(name=="dehliz"){if(start.AxisCount(2)!=2 || start.AxisCount(3)!=2)throw new Exception("dehliz must have dual 3D X+Z pieces");Replay(start,(5,0,-2),(3,0,1),(3,1,-1),(6,0,1),(4,0,-2),(2,0,-1),(2,1,-1),(0,0,-7));}
         if(name=="mihrap")Replay(start,(2,0,-1),(5,0,-1),(6,0,-2),(3,0,1),(3,1,-1),(4,0,1),(4,1,1),(7,0,2),(0,0,-7));
+        if(name=="galeri"){if(start.AxisCount(2)!=2)throw new Exception("galeri must have 3D Y+Z piece");Replay(start,(3,0,-1),(2,0,1),(2,1,-1),(4,0,-2),(0,0,-7));}
+        if(name=="sundurma")Replay(start,(5,0,-2),(4,0,-3),(3,0,-1),(2,0,1),(2,1,-1),(0,0,-7));
+        if(name=="gecit")Replay(start,(4,0,-1),(3,0,-1),(2,0,1),(2,1,-1),(3,0,1),(4,0,1),(0,0,-7));
+        if(name=="koridor")Replay(start,(4,0,-1),(3,0,-1),(2,0,1),(2,1,-1),(3,0,1),(4,0,1),(6,0,1),(0,0,-7));
+        if(name=="hisar")Replay(start,(2,0,-1),(5,0,-1),(4,0,-1),(3,0,1),(3,1,-1),(6,0,2),(5,0,-2),(7,0,-2),(0,0,-7));
         CheckResume(start);
         var states = new Queue<MoonDrive>();
         states.Enqueue(start);
@@ -265,6 +276,6 @@ class Locks
             }
         }
         if(seen.Count!=expected) throw new Exception(name+" reachable count "+seen.Count);
-        Console.WriteLine($"{name}: {seen.Count} reachable stops, all solved, opening {minimum}, max {max}");
+        return $"{name}: {seen.Count} reachable stops, all solved, opening {minimum}, max {max}";
     }
 }

@@ -111,6 +111,13 @@ public sealed partial class MoonGame
                     new TutStep(3, 1, -1, "Alt yuvaya indir")
                 };
                 break;
+            case "galeri":
+                tutorialSteps = new[] {
+                    new TutStep(3, 0, -1, "Üst mandalı sola kaydır"),
+                    new TutStep(2, 0,  1, "Dikey gezgini pencereye kaldır"),
+                    new TutStep(2, 1, -1, "Şimdi yan pencereden öne çek")
+                };
+                break;
         }
 
         if (TutorialActive)

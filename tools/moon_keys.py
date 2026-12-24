@@ -1078,6 +1078,97 @@ def mihrap():
     ]
 
 
+def side_arch_frame(open_top=(), open_bot=(), right_gaps=(2,), extra=()):
+    f = gezgin_frame(open_top=open_top, open_bot=open_bot)
+    # Sculpted right-side vertical brass arch at x=4..5, z=-2..-3 with carved cutout at right_gaps!
+    f |= {(5, y, -2) for y in range(-3, 4)}
+    f |= {(5, y, -3) for y in range(-3, 4)}
+    f |= {(4, y, -3) for y in range(-3, 4)}
+    f |= {(4, y, -2) for y in range(-3, 4) if y not in right_gaps}
+    f |= {(4, 1, 0), (4, -1, 0)}
+    f |= set(extra)
+    return f
+
+
+def galeri():
+    # L61: Seri XIII Giriş — 3D Y+Z Dikey Derinlik Gezgini + Right Vertical Brass Arch (5 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = side_arch_frame(open_top=(0, 1, 2, 3, 4), open_bot=(1,), right_gaps=(2,),
+                            extra={(-1, 1, -1), (-1, -1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '2B4075', 0, frame, True),
+        part('Dikey Gezgin', '42DFA8', 1, {(3, -1, -1), (3, 0, -1), (3, 1, -1), (4, 1, -1)}, lane2=2),
+        part('Üst Mandal', 'FF9238', 0, {(2, 2, -1), (3, 2, -1)}),
+        part('Mavi Pim', '4BC8FF', 1, {(1, 0, -1), (1, 1, -1)}),
+    ]
+
+
+def sundurma():
+    # L62: Sundurma — Y+Z Vertical-Depth Gezgin + Bottom Latch (6 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = side_arch_frame(open_top=(0, 1, 2, 3, 4), open_bot=(1,), right_gaps=(2,),
+                            extra={(-1, 1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '343A78', 0, frame, True),
+        part('Dikey Gezgin', '42DFA8', 1, {(3, -1, -1), (3, 0, -1), (3, 1, -1), (4, 1, -1)}, lane2=2),
+        part('Üst Mandal', 'FF9238', 0, {(2, 2, -1), (3, 2, -1)}),
+        part('Mavi Pim', '4BC8FF', 1, {(1, 1, -1), (1, 2, -1)}),
+        part('Alt Mandal', 'FA6088', 0, {(1, -1, -1), (2, -1, -1)}),
+    ]
+
+
+def gecit():
+    # L63: Geçit — Y+Z Vertical-Depth Gezgin + Pin Return Reversal (7 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = side_arch_frame(open_top=(0, 1, 2, 3, 4), open_bot=(1,), right_gaps=(2,),
+                            extra={(-1, 1, -1), (-1, -1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '244A6E', 0, frame, True),
+        part('Dikey Gezgin', '42DFA8', 1, {(3, -1, -1), (3, 0, -1), (3, 1, -1), (4, 1, -1)}, lane2=2),
+        part('Üst Mandal', 'FF9238', 0, {(2, 2, -1), (3, 2, -1)}),
+        part('Mavi Pim', '4BC8FF', 1, {(1, 1, -1), (1, 2, -1)}),
+        part('Alt Mandal', 'FA6088', 0, {(0, -1, -1), (1, -1, -1)}),
+    ]
+
+
+def koridor():
+    # L64: Koridor — Y+Z Reversal + Crimson Gate Pin (8 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = side_arch_frame(open_top=(0, 1, 2, 3, 4), open_bot=(0, 1), right_gaps=(2,),
+                            extra={(-1, 1, -1), (-1, -1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '3F3377', 0, frame, True),
+        part('Dikey Gezgin', '42DFA8', 1, {(3, -1, -1), (3, 0, -1), (3, 1, -1), (4, 1, -1)}, lane2=2),
+        part('Üst Mandal', 'FF9238', 0, {(2, 2, -1), (3, 2, -1)}),
+        part('Mavi Pim', '4BC8FF', 1, {(1, 1, -1), (1, 2, -1)}),
+        part('Alt Mandal', 'FA6088', 0, {(0, -1, -1), (1, -1, -1)}),
+        part('Kırmızı Pim', 'FF5D62', 1, {(0, 0, -1), (0, 1, -1)}),
+    ]
+
+
+def hisar():
+    # L65: Seri XIII Usta Kilit — Bottom Z-Depth Pin + Y+Z Vertical-Depth Arch Gezgin + Full Reversal (9 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = side_arch_frame(open_top=(1, 2, 3, 4), open_bot=(0, 1), right_gaps=(2,), extra={
+        (-1, 1, -1), (-1, -1, -1), (4, -1, -1),
+        (0, -3, -2), (0, -3, -3), (0, -3, -4), (0, -2, -4),
+    })
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '283268', 0, frame, True),
+        part('Derinlik Pimi', 'B084FF', 2, {(0, -2, -1), (0, -2, -2)}),
+        part('Dikey Gezgin', '42DFA8', 1, {(3, -1, -1), (3, 0, -1), (3, 1, -1), (4, 1, -1)}, lane2=2),
+        part('Üst Mandal', 'FF9238', 0, {(2, 2, -1), (3, 2, -1)}),
+        part('Mavi Pim', '4BC8FF', 1, {(1, 1, -1), (1, 2, -1)}),
+        part('Alt Mandal', 'FA6088', 0, {(0, -1, -1), (1, -1, -1)}),
+        part('Kırmızı Pim', 'FF5D62', 1, {(0, 0, -1), (0, 1, -1)}),
+    ]
+
+
 if __name__ == '__main__':
     import sys
     for index, (slug,title,create) in enumerate([
@@ -1104,7 +1195,9 @@ if __name__ == '__main__':
         ('gezgin','Gezgin Taş',gezgin), ('kavsak','Kavşak',kavsak), ('kosegen','Köşegen',kosegen),
         ('labirent','İç Geçit',labirent), ('sancak','Büyük Sancak',sancak),
         ('derin','Derinlik Gezgini',derin), ('kademe','Kademe',kademe), ('esik','Eşik',esik),
-        ('dehliz','Dehliz',dehliz), ('mihrap','Büyük Mihrap',mihrap)]):
+        ('dehliz','Dehliz',dehliz), ('mihrap','Büyük Mihrap',mihrap),
+        ('galeri','Galeri',galeri), ('sundurma','Sundurma',sundurma), ('gecit','Geçit',gecit),
+        ('koridor','Koridor',koridor), ('hisar','Büyük Hisar',hisar)]):
         if len(sys.argv)>1 and slug not in sys.argv[1:]:
             continue
         data=dict(id=slug,order=index+1,title=title,pieces=create())
