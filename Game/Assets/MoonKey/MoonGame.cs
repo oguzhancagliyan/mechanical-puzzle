@@ -327,11 +327,11 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "iskele":
                 case "medcezir":
                 case "sedef":    width=13.6f; break;
-                case "yuva":     width=13.2f; break;
+                case "yuva":     width=13.6f; break;
                 case "civi":
-                case "soket":    width=14.4f; break;
+                case "soket":    width=15.6f; break;
                 case "mengene":
-                case "hazne":    width=15.6f; break;
+                case "hazne":    width=17.4f; break;
                 default:
                     if(bodies.Count>0)
                     {
@@ -392,11 +392,11 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "iskele":
                 case "medcezir":
                 case "sedef":    center=new Vector3(.2f,0f,-.45f); break;
-                case "yuva":     center=new Vector3(.1f,.35f,-.5f); break;
+                case "yuva":     center=new Vector3(.2f,.3f,-.5f); break;
                 case "civi":
-                case "soket":    center=new Vector3(.75f,.35f,-.5f); break;
+                case "soket":    center=new Vector3(1.4f,.3f,-.5f); break;
                 case "mengene":
-                case "hazne":    center=new Vector3(1.55f,.35f,-.5f); break;
+                case "hazne":    center=new Vector3(2.2f,.3f,-.5f); break;
                 default:
                     if(bodies.Count>0)
                     {
