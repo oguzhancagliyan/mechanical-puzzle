@@ -25,8 +25,8 @@ public sealed partial class MoonGame : MonoBehaviour
     AudioSource audioOut, musicOut;
     AudioClip pick, click, contact, chime, release, undoClip, chestClip, uiTap, ambientMusic;
     int harmonicStep;
-    // Exact D-minor pentatonic intervals from D5 (D, F, G, A, G, F) so every move sings in key with AmbientMusic!
-    static readonly float[] harmonicPitches = { 1f, 1.1892f, 1.3348f, 1.4983f, 1.3348f, 1.1892f };
+    // Warm mid-register D-minor pentatonic intervals (A4, C5, D5, F5, D5, C5) — blends seamlessly inside AmbientMusic!
+    static readonly float[] harmonicPitches = { .749f, .891f, 1f, 1.189f, 1f, .891f };
     TableData level;
     TableData[] chapters;
     float wonAt, extension;
@@ -117,13 +117,13 @@ public sealed partial class MoonGame : MonoBehaviour
         Home();
     }
 
-    void Play(AudioClip clip, float vol = .65f, float pitch = 1f)
+    void Play(AudioClip clip, float vol = .48f, float pitch = 1f)
     {
         if(muted || !clip)return;
         audioOut.pitch=pitch;
         audioOut.PlayOneShot(clip, vol);
     }
-    void PlayUi() { Play(uiTap ? uiTap : pick, .52f, 1f); }
+    void PlayUi() { Play(uiTap ? uiTap : pick, .42f, 1f); }
     void EnsureMusic()
     {
         if(!musicOut || !ambientMusic)return;
@@ -821,18 +821,18 @@ public sealed partial class MoonGame : MonoBehaviour
         animating=selected;
         escaping=toExit;
         exitDirection=dir;
-        if(escaping)Play(release, .74f);
+        if(escaping)Play(release, .56f);
     }
 
     void Settled()
     {
         Record(false);
         OnCommittedMove();
-        if(Echo && selected>=2)Play(bells[selected-2], .68f, 1f);
+        if(Echo && selected>=2)Play(bells[selected-2], .60f, 1f);
         else
         {
             float p=harmonicPitches[harmonicStep++ % harmonicPitches.Length];
-            Play(click, .70f, p);
+            Play(click, .48f, p);
         }
         if(motor.CanExit(0,-1))selected=0;
         else if(Emanet && motor.EmanetAligned())selected=4;
