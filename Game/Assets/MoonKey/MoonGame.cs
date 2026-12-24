@@ -23,7 +23,7 @@ public sealed partial class MoonGame : MonoBehaviour
 
     Camera lens;
     AudioSource audioOut;
-    AudioClip pick, click, contact, chime, release;
+    AudioClip pick, click, contact, chime, release, undoClip, chestClip, uiTap;
     TableData level;
     TableData[] chapters;
     float wonAt, extension;
@@ -61,6 +61,8 @@ public sealed partial class MoonGame : MonoBehaviour
     Quaternion turnTarget;
     float zoom, span, startOffset, flashUntil, messageUntil, animationTime, animationFrom, animationTo;
     int animating = -1, exitDirection;
+    bool undoAnimating;
+    MoonDrive undoTargetState;
     bool muted, held, rotating, moved, bumped, hinted, escaping, seenOrbit;
     uint flash;
     KeyPath.Step hint;
@@ -91,6 +93,9 @@ public sealed partial class MoonGame : MonoBehaviour
         contact=Resources.Load<AudioClip>("Audio/Contact");
         chime=Resources.Load<AudioClip>("Audio/Win");
         release=Resources.Load<AudioClip>("Audio/Release");
+        undoClip=Resources.Load<AudioClip>("Audio/Undo");
+        chestClip=Resources.Load<AudioClip>("Audio/ChestOpen");
+        uiTap=Resources.Load<AudioClip>("Audio/UiTap");
         muted=PlayerPrefs.GetInt(Save+"mute")==1;
         chapters=Array.ConvertAll(locks,l=>JsonUtility.FromJson<TableData>(l.level.text));
         SetupHud();
@@ -98,7 +103,8 @@ public sealed partial class MoonGame : MonoBehaviour
         Home();
     }
 
-    void Play(AudioClip clip) { if(!muted && clip)audioOut.PlayOneShot(clip,.65f); }
+    void Play(AudioClip clip, float vol = .65f) { if(!muted && clip)audioOut.PlayOneShot(clip, vol); }
+    void PlayUi() { Play(uiTap ? uiTap : pick, .55f); }
 
     void MakeBells()
     {
@@ -169,6 +175,7 @@ public sealed partial class MoonGame : MonoBehaviour
             bodies.Add(body);
         }
         BuildMergedVolumes();
+        ApplyActiveSkinToMaterials();
         motor=new MoonDrive(Orrery?null:level.StartMotion(),level.id);
         if(Echo && bells==null)MakeBells();
         journal.Clear();
@@ -486,15 +493,41 @@ public sealed partial class MoonGame : MonoBehaviour
 
     void Undo()
     {
-        if(history.Count==0)return;
-        motor=history.Pop();
+        if(history.Count==0 || animating>=0 || modal!=ModalKind.None)return;
+        var prev=history.Pop();
         journal.Undo();
         Store();
         selected=chapter==0 && history.Count==0?2:-1;
         hinted=false;
         messageUntil=flashUntil=0;
+        // Animate single-piece reverse undo for crisp mechanical juice!
+        int movedPiece=-1, movedSlot=0, changedCount=0;
+        for(int i=0;i<motor.Count;i++)
+        {
+            if(motor.Removed(i)!=prev.Removed(i)){changedCount=99;break;}
+            for(int l=0;l<motor.AxisCount(i);l++)
+            {
+                if(Mathf.Abs(motor.Offset(i,l)-prev.Offset(i,l))>.01f)
+                {
+                    movedPiece=i;movedSlot=l;changedCount++;
+                }
+            }
+        }
+        Play(undoClip?undoClip:click);
+        if(changedCount==1 && movedPiece>=0 && !Echo && !Lift)
+        {
+            slot=movedSlot;
+            animationFrom=motor.Offset(movedPiece,movedSlot);
+            animationTo=prev.Offset(movedPiece,movedSlot);
+            animationTime=Time.unscaledTime;
+            animating=movedPiece;
+            undoAnimating=true;
+            undoTargetState=prev;
+            escaping=false;
+            return;
+        }
+        motor=prev;
         Sync();
-        Play(click);
     }
 
     void Suggest()
@@ -537,7 +570,19 @@ public sealed partial class MoonGame : MonoBehaviour
 
     void Begin(int id,Vector2 p)
     {
-        if(held || turning || animating>=0 || ActionAt(GuiPoint(p)) || Won)return;
+        if(held || turning || animating>=0)return;
+        if(modal!=ModalKind.None){HandleModalTap(GuiPoint(p));return;}
+        if(screen==ScreenKind.Home)
+        {
+            if(BeginAtlasDrag(p))
+            {
+                owner=id;press=last=p;held=true;moved=false;
+                return;
+            }
+            BrowseAtlas(GuiPoint(p));
+            return;
+        }
+        if(ActionAt(GuiPoint(p)) || Won)return;
         owner=id;
         press=last=p;
         held=true;
@@ -598,6 +643,7 @@ public sealed partial class MoonGame : MonoBehaviour
     void Drag(int id,Vector2 p)
     {
         if(!held || id!=owner)return;
+        if(atlasDragging){UpdateAtlasDrag(p);last=p;return;}
         if(!moved && (p-press).magnitude<6*scale)return;
         // Lock the gesture to the projected rail on the first deliberate motion.
         if(!moved && !rotating && arrow==0 && Lift && selected==0)
@@ -649,6 +695,12 @@ public sealed partial class MoonGame : MonoBehaviour
     {
         if(!held || id!=owner)return;
         held=false;
+        if(atlasDragging)
+        {
+            bool wasDrag=EndAtlasDrag(last);
+            if(!wasDrag && !cancel)BrowseAtlas(GuiPoint(press));
+            return;
+        }
         if(rotating)
         {
             if(Showcase)return;
@@ -712,12 +764,13 @@ public sealed partial class MoonGame : MonoBehaviour
         animating=selected;
         escaping=toExit;
         exitDirection=dir;
-        if(escaping)Play(release);
+        if(escaping)Play(release, .74f);
     }
 
     void Settled()
     {
         Record(false);
+        OnCommittedMove();
         if(Echo && selected>=2)Play(bells[selected-2]);
         else Play(click);
         if(motor.CanExit(0,-1))selected=0;
@@ -741,8 +794,22 @@ public sealed partial class MoonGame : MonoBehaviour
     void Animate()
     {
         int i=animating;
-        float t=Mathf.Clamp01((Time.unscaledTime-animationTime)/(escaping?.48f:.16f));
+        float dur=undoAnimating?.14f:escaping?.48f:.16f;
+        float t=Mathf.Clamp01((Time.unscaledTime-animationTime)/dur);
         float value=Mathf.SmoothStep(animationFrom,animationTo,t);
+        if(undoAnimating)
+        {
+            motor.Slide(i,slot,value-motor.Offset(i,slot),out _);
+            if(t>=1)
+            {
+                motor=undoTargetState;
+                undoTargetState=null;
+                undoAnimating=false;
+                animating=-1;
+            }
+            Sync();
+            return;
+        }
         motor.Slide(i,slot,value-motor.Offset(i,slot),out _);
         if(t>=1)
         {
@@ -753,6 +820,7 @@ public sealed partial class MoonGame : MonoBehaviour
                 if(i!=0)
                 {
                     Record(true);
+                    OnCommittedMove();
                     selected=-1;
                     escaping=false;
                     Play(click);
@@ -762,7 +830,7 @@ public sealed partial class MoonGame : MonoBehaviour
                 }
                 wonAt=Time.unscaledTime;
                 flashUntil=0;
-                Play(chime);
+                Play(chime, .78f);
                 selected=-1;
                 Award();
             }
@@ -832,6 +900,8 @@ public sealed partial class MoonGame : MonoBehaviour
     {
         Layout();
         LayoutCollection();
+        TickLives();
+        TickAdPlayback();
         if(!held && animating<0)
             extension=Mathf.MoveTowards(extension,KeyExtension(),Time.unscaledDeltaTime*11);
         if(turning)
@@ -839,7 +909,8 @@ public sealed partial class MoonGame : MonoBehaviour
             orientation=Quaternion.RotateTowards(orientation,turnTarget,Time.unscaledDeltaTime*285);
             turning=Quaternion.Angle(orientation,turnTarget)>.05f;
         }
-        if(Showcase)ShowpieceCamera();
+        if(screen==ScreenKind.Home)TickAtlas();
+        else if(Showcase)ShowpieceCamera();
         else if(screen==ScreenKind.Play)FrameCamera();
         if(animating>=0)Animate();
         if(screen==ScreenKind.Play && Won)PresentKey();
@@ -851,7 +922,8 @@ public sealed partial class MoonGame : MonoBehaviour
             if(Input.GetMouseButtonDown(0))Begin(-1,mouse);
             if(Input.GetMouseButton(0))Drag(-1,mouse);
             if(Input.GetMouseButtonUp(0)){Drag(-1,mouse);End(-1);}
-            if(!held && (screen==ScreenKind.Play || screen==ScreenKind.Exhibit) && !Won && !turning)zoom=Mathf.Clamp(zoom*Mathf.Exp(.1f*Input.mouseScrollDelta.y),.74f,1.45f);
+            if(screen==ScreenKind.Home && Mathf.Abs(Input.mouseScrollDelta.y)>.01f)AtlasScrollWheel(Input.mouseScrollDelta.y);
+            else if(!held && (screen==ScreenKind.Play || screen==ScreenKind.Exhibit) && !Won && !turning)zoom=Mathf.Clamp(zoom*Mathf.Exp(.1f*Input.mouseScrollDelta.y),.74f,1.45f);
         }
         if(Eclipse || Relic)
         {

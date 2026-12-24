@@ -16,11 +16,23 @@ public static class KeyPath
 
     public static bool Next(MoonDrive state, out Step step)
     {
+        return Search(state, out step, out _);
+    }
+
+    public static int Distance(MoonDrive state)
+    {
+        if (Escaped(state)) return 0;
+        return Search(state, out _, out int dist) ? dist : -1;
+    }
+
+    static bool Search(MoonDrive state, out Step step, out int distance)
+    {
         step = default;
-        if (Escaped(state)) return false;
-        var queue = new Queue<(MoonDrive state, Step first)>();
+        distance = -1;
+        if (Escaped(state)) { distance = 0; return false; }
+        var queue = new Queue<(MoonDrive state, Step first, int depth)>();
         var seen = new HashSet<string> { Key(state) };
-        queue.Enqueue((state, default));
+        queue.Enqueue((state, default, 0));
         while (queue.Count > 0)
         {
             var node = queue.Dequeue();
@@ -37,9 +49,9 @@ public static class KeyPath
                         bool release=trial.CanExit(i,slot,dir);
                         float after = trial.Move(i, slot, release ? trial.ExitTarget(i,slot,dir)-before : dir);
                         if (after == before && !trial.Removed(i)) break;
-                        var first = node.state == state ? new Step(i, slot, (int)Math.Round(after)) : node.first;
-                        if (Escaped(trial)) { step = first; return true; }
-                        if (seen.Add(Key(trial))) queue.Enqueue((trial.Copy(), first));
+                        var first = node.depth == 0 ? new Step(i, slot, (int)Math.Round(after)) : node.first;
+                        if (Escaped(trial)) { step = first; distance = node.depth + 1; return true; }
+                        if (seen.Add(Key(trial))) queue.Enqueue((trial.Copy(), first, node.depth + 1));
                         if (trial.Removed(i) || trial.Dial(i) || trial.Turning(i,slot)) break;
                     }
                 }

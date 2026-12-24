@@ -3,7 +3,7 @@ using UnityEngine;
 
 public sealed partial class MoonGame
 {
-    enum ScreenKind { Home, Picker, Play, Collection, Exhibit }
+    enum ScreenKind { Home, Picker, Play, Collection, Exhibit, Events, Shop }
     ScreenKind screen;
     bool Showcase => screen==ScreenKind.Home || screen==ScreenKind.Exhibit;
     bool fromGame,spun;
@@ -16,7 +16,7 @@ public sealed partial class MoonGame
     string[] numbers,captions;
     string tally,countCaption,recommendation,action,prize,exhibitAction;
     Material night;
-    float entered,heroY,heroSize;
+    float entered,heroX,heroY,heroSize;
     Rect primary,pickList,shelf,reward,backHome,prior,following,collectionPrev,collectionNext;
     Rect[] tiles;
     Vector3 focus;
@@ -41,6 +41,8 @@ public sealed partial class MoonGame
         resume=last>=0?last:Math.Max(0,MoonJournal.Next(earned,0));
         RefreshProgress();
         LayoutCollection();
+        SetupEconomy();
+        SetupAtlas();
     }
 
     void RefreshProgress()
@@ -81,6 +83,7 @@ public sealed partial class MoonGame
         PlayerPrefs.Save();
         RefreshProgress();
         prize=total==chapters.Length?"Koleksiyon tamamlandı":fresh?"Koleksiyona eklendi":"Koleksiyonda";
+        OnLevelWonEconomy(fresh);
     }
 
     void StartLevel(int index,bool restart=false)
@@ -95,7 +98,10 @@ public sealed partial class MoonGame
             ResetCamera();
             Sync();
         }
+        InitAttemptForCurrentLevel(restart || history.Count==0);
         resume=index;
+        atlasFocus=index;
+        atlasTargetScroll=index*AtlasNodeStep;
         PlayerPrefs.SetString(Last,level.id);
         PlayerPrefs.Save();
         RefreshProgress();
@@ -114,7 +120,10 @@ public sealed partial class MoonGame
     void Home()
     {
         RefreshProgress();
-        Display(2,true);
+        atlasFocus=Mathf.Clamp(resume,0,Math.Max(0,chapters.Length-1));
+        atlasScroll=atlasTargetScroll=atlasFocus*AtlasNodeStep;
+        atlasVel=0;
+        Display(atlasFocus,true);
     }
 
     void OpenPicker()
@@ -144,6 +153,11 @@ public sealed partial class MoonGame
     void Display(int index,bool home)
     {
         Change(home?ScreenKind.Home:ScreenKind.Exhibit);
+        LoadShowcaseModel(index,home);
+    }
+
+    void LoadShowcaseModel(int index,bool home)
+    {
         Load(index);
         selected=-1;
         var bounds=bodies[0].bounds;
@@ -165,13 +179,14 @@ public sealed partial class MoonGame
         bool home=screen==ScreenKind.Home;
         var view=orientation;
         if(!spun)view*=Quaternion.Euler(Mathf.Sin(t*.95f)*3,Mathf.Sin(t*.72f)*11,Mathf.Sin(t*.85f)*2.4f);
-        float pixels=heroSize*scale*(home?1.1f:1.04f)*zoom;
-        float units=diameter/pixels;
+        float pixels=heroSize*scale*(home?1.08f:1.04f)*zoom;
+        float units=diameter/Mathf.Max(1f,pixels);
         lens.orthographicSize=Screen.height*.5f*units;
-        float y=heroY+Mathf.Sin(t*1.6f)*4+12*(1-Mathf.SmoothStep(0,1,t/.43f));
-        var offset=new Vector3(mid*scale-Screen.width*.5f,Screen.height*.5f-y*scale,0);
+        float cx=home?heroX:mid;
+        float y=heroY+Mathf.Sin(t*1.6f)*(home?2.5f:4f)+(home?0f:12*(1-Mathf.SmoothStep(0,1,t/.43f)));
+        var offset=new Vector3(cx*scale-Screen.width*.5f,Screen.height*.5f-y*scale,0);
         lens.transform.SetPositionAndRotation(focus-view*(offset*units+Vector3.forward*24),view);
-        night.SetVector("_Dial",new Vector4(mid*scale/Screen.width,1-heroY*scale/Screen.height,
+        night.SetVector("_Dial",new Vector4(cx*scale/Screen.width,1-heroY*scale/Screen.height,
             heroSize*scale/Screen.height,.5f*scale/Screen.height));
     }
 
@@ -191,26 +206,24 @@ public sealed partial class MoonGame
         shelf=new Rect(mid+6,bottom-74,150,62);
         reward=new Rect(mid-146,bottom-171,292,50);
         backHome=sound;
+        heroX=mid;
         heroY=top+(height-90)*.5f;
         heroSize=Mathf.Min(336,height-366);
         prior=new Rect(left,bottom-207,54,52);
         following=new Rect(right-54,bottom-207,54,52);
         collectionPrev=new Rect(mid-132,top+41,38,34);
         collectionNext=new Rect(mid+94,top+41,38,34);
-        float h=(height-161)/5;
-        for(int i=0;i<tiles.Length;i++)tiles[i]=new Rect(left+118*(i%3),top+110+i/3*h,112,h-7);
+        float h=(height-192)/5;
+        for(int i=0;i<tiles.Length;i++)tiles[i]=new Rect(left+118*(i%3),top+106+i/3*h,112,h-7);
+        LayoutAtlas();
     }
 
     bool Browse(Vector2 p)
     {
-        if(screen==ScreenKind.Home)
-        {
-            if(sound.Contains(p))ToggleSound();
-            else if(primary.Contains(p))StartLevel(resume);
-            else if(pickList.Contains(p))OpenPicker();
-            else if(shelf.Contains(p) || new Rect(left,top,90,46).Contains(p))OpenCollection();
-            else return false;
-        }
+        if(HandleModalTap(p))return true;
+        if(screen==ScreenKind.Home)return BrowseAtlas(p);
+        if(screen==ScreenKind.Events)return BrowseEvents(p);
+        if(screen==ScreenKind.Shop)return BrowseShop(p);
         else if(screen==ScreenKind.Picker)
         {
             if(previousPage.Contains(p) || nextPage.Contains(p))
@@ -231,12 +244,13 @@ public sealed partial class MoonGame
                 int n=page*PageSize+i;
                 if(n>=chapters.Length || !rows[i].Contains(p))continue;
                 if(fromGame && n==chapter && !Won)Change(ScreenKind.Play);
-                else StartLevel(n);
+                else { weeklyActive=false; TryStartLevelWithEconomy(n); }
                 break;
             }
         }
         else if(screen==ScreenKind.Collection)
         {
+            if(HandleBottomNavTap(p))return true;
             int cabPages=(chapters.Length+CabinetSize-1)/CabinetSize;
             if(levels.Contains(p))Home();
             else if(sound.Contains(p))OpenPicker();
@@ -250,7 +264,7 @@ public sealed partial class MoonGame
                 int idx=cabinetPage*CabinetSize+i;
                 if(idx>=chapters.Length || !tiles[i].Contains(p))continue;
                 if(earned[idx])Inspect(idx);
-                else StartLevel(idx);
+                else { weeklyActive=false; TryStartLevelWithEconomy(idx); }
                 break;
             }
         }
@@ -258,7 +272,7 @@ public sealed partial class MoonGame
         {
             if(levels.Contains(p))OpenCollection();
             else if(backHome.Contains(p))Home();
-            else if(advance.Contains(p))StartLevel(chapter);
+            else if(advance.Contains(p)){ weeklyActive=false; TryStartLevelWithEconomy(chapter); }
             else if(total>1 && (prior.Contains(p) || following.Contains(p)))
             {
                 int index=chapter,dir=prior.Contains(p)?-1:1;

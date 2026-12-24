@@ -47,6 +47,7 @@ public sealed partial class MoonGame
 
     bool ActionAt(Vector2 p)
     {
+        if(HandleModalTap(p))return true;
         if(screen!=ScreenKind.Play)return Browse(p);
         if(levels.Contains(p)){OpenPicker();return true;}
         if(sound.Contains(p)){ToggleSound();return true;}
@@ -55,14 +56,14 @@ public sealed partial class MoonGame
             if(advance.Contains(p))
             {
                 if(nextLock<0)OpenCollection();
-                else StartLevel(nextLock);
+                else TryStartLevelWithEconomy(nextLock);
             }
-            else if(new Rect(mid-100,bottom-39,200,48).Contains(p))StartLevel(chapter,true);
+            else if(new Rect(mid-100,bottom-39,200,48).Contains(p))TryStartLevelWithEconomy(chapter,true);
             else if(reward.Contains(p))Inspect(chapter);
             return true;
         }
         if(undo.Contains(p))Undo();
-        else if(reset.Contains(p)){StartLevel(chapter,true);Play(click);}
+        else if(reset.Contains(p))RequestRestart();
         else if(recenter.Contains(p)){ResetCamera();Play(pick);}
         else if(help.Contains(p))Suggest();
         else return false;
@@ -252,15 +253,17 @@ public sealed partial class MoonGame
         Stroke(c+d*size,c+(d*.18f+n*.8f)*size,2.5f,color);
         Stroke(c+d*size,c+(d*.18f-n*.8f)*size,2.5f,color);
     }
-    void Label(float x,float y,float width,float height,string text,int size,Color color,bool heavy=true,Font face=null)
+    void Label(float x,float y,float width,float height,string text,int size,Color color,bool heavy=true,Font face=null,bool wrap=false)
     {
         style.font=face?face:heavy?bold:regular;
         style.fontSize=Mathf.RoundToInt(scale*size);
         style.normal.textColor=color;
+        style.wordWrap=wrap;
         var matrix=GUI.matrix;
         GUI.matrix=Matrix4x4.identity;
         GUI.Label(new Rect(x*scale,y*scale,width*scale,height*scale),text,style);
         GUI.matrix=matrix;
+        style.wordWrap=false;
     }
 
     void Button(Rect r,bool bright=false)
@@ -438,12 +441,44 @@ public sealed partial class MoonGame
                 float radius=Mathf.SmoothStep(48,137+21*Mathf.Sin(i*6.7f),t/.66f);
                 Star(new Vector2(mid,(top+bottom)*.5f)+radius*direction,5+3*Mathf.Sin(t*3+i),gold);
             }
+            if(lastWinDust>0)
+            {
+                var dustBadge=new Rect(mid-92,reward.y-36,184,28);
+                Box(dustBadge,new Color(.12f,.08f,.24f,.86f),14);
+                Star(new Vector2(dustBadge.x+18,dustBadge.center.y),6,gold);
+                Label(dustBadge.x+24,dustBadge.y,dustBadge.width-28,dustBadge.height,"+"+lastWinDust+" Ay Tozu",14,gold);
+            }
             DrawReward();
             Button(advance,true);
             Label(advance.x,advance.y,advance.width,advance.height,nextLock>=0?"Sonraki kilit":"Koleksiyonum",21,ink);
             Label(mid-100,bottom-38,200,42,"Tekrar oyna",16,white);
         }
-        else {Guide();Controls();}
+        else
+        {
+            if(chapter>=5)
+            {
+                int rem=Mathf.Max(0,MovesRemaining);
+                bool urgent=EcoActive && rem<=2;
+                bool low=EcoActive && rem<=4;
+                var pill=new Rect(mid-102,top+144,204,26);
+                Box(pill,urgent?new Color(.42f,.10f,.16f,.85f):new Color(.05f,.04f,.14f,.72f),13);
+                if(masterPack)
+                {
+                    Star(new Vector2(pill.x+18,pill.center.y),5.5f,gold);
+                    Label(pill.x+22,pill.y,pill.width-28,pill.height,"Usta Paketi · Zen",13,gold);
+                }
+                else
+                {
+                    var mc=new Vector2(pill.x+19,pill.center.y);
+                    Dot(mc,6.5f,gold);
+                    Dot(mc+new Vector2(2.6f,-1.4f),5.2f,urgent?new Color(.42f,.10f,.16f):new Color(.05f,.04f,.14f));
+                    Label(pill.x+26,pill.y,pill.width-32,pill.height,lives+" Can  ·  "+rem+" hamle",13,urgent?new Color(1,.62f,.62f):low?gold:white);
+                }
+            }
+            Guide();
+            Controls();
+        }
+        DrawModal();
         GUI.matrix=matrix;
     }
 }

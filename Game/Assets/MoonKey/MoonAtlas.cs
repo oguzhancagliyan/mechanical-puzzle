@@ -1,0 +1,640 @@
+using System;
+using UnityEngine;
+
+// Gökküre Atlası (scrollable winding astrolabe saga map), Top Economy Bar,
+// Bottom 4-Tab Navigation (Atlas / Koleksiyon / Etkinlik / Atölye),
+// Weekly Event screen, and Atölye Shop & Skins screen.
+public sealed partial class MoonGame
+{
+    int atlasFocus;
+    float atlasScroll, atlasTargetScroll, atlasVel;
+    bool atlasDragging, atlasDragged;
+    float atlasDragStartY, atlasDragLastY;
+    const float AtlasNodeStep = 94f;
+
+    Rect topLivesPill, topDustPill, topGridBtn;
+    Rect atlasPlayBtn, atlasRecenterBtn;
+    readonly Rect[] navTabs = new Rect[4];
+
+    static readonly string[] roman = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII" };
+
+    void SetupAtlas()
+    {
+        atlasFocus = Mathf.Clamp(resume, 0, Math.Max(0, chapters.Length - 1));
+        atlasScroll = atlasTargetScroll = atlasFocus * AtlasNodeStep;
+        LayoutAtlas();
+    }
+
+    void LayoutAtlas()
+    {
+        topLivesPill = new Rect(left, top + 1, 102, 42);
+        topDustPill = new Rect(left + 110, top + 1, 114, 42);
+        topGridBtn = new Rect(right - 98, top + 1, 44, 42);
+        // Keep primary CTA right in the classic vertical zone (~bottom-144..bottom-88) for muscle memory & web.cjs.
+        atlasPlayBtn = new Rect(mid - 156, bottom - 138, 312, 58);
+        atlasRecenterBtn = new Rect(right - 122, top + 96, 122, 32);
+        float navW = 348f / 4f;
+        for (int i = 0; i < 4; i++)
+            navTabs[i] = new Rect(left + i * navW, bottom - 64, navW, 58);
+    }
+
+    float AtlasViewTop => top + 90;
+    float AtlasViewBottom => bottom - 148;
+    float AtlasCenterY => (AtlasViewTop + AtlasViewBottom) * .5f + 10f;
+    float AtlasMaxScroll => Math.Max(0, (chapters.Length - 1) * AtlasNodeStep);
+
+    Vector2 AtlasNodePos(int idx)
+    {
+        float y = AtlasCenterY - (idx * AtlasNodeStep - atlasScroll);
+        float x = mid + Mathf.Sin(idx * .92f + .35f) * 86f;
+        return new Vector2(x, y);
+    }
+
+    Vector2 AtlasChestPos(int seriesIdx)
+    {
+        int lastIdx = Math.Min(chapters.Length - 1, seriesIdx * PageSize + PageSize - 1);
+        var p = AtlasNodePos(lastIdx);
+        float side = p.x >= mid ? -1f : 1f;
+        return new Vector2(side > 0 ? right - 42f : left + 42f, p.y - 6f);
+    }
+
+    void FocusAtlas(int index, bool snapImmediate = false)
+    {
+        index = Mathf.Clamp(index, 0, Math.Max(0, chapters.Length - 1));
+        bool changed = atlasFocus != index || level == null || chapter != index;
+        atlasFocus = index;
+        atlasTargetScroll = index * AtlasNodeStep;
+        if (snapImmediate) { atlasScroll = atlasTargetScroll; atlasVel = 0; }
+        if (changed && screen == ScreenKind.Home)
+        {
+            LoadShowcaseModel(index, true);
+        }
+    }
+
+    void TickAtlas()
+    {
+        if (screen != ScreenKind.Home) return;
+        float dt = Time.unscaledDeltaTime;
+        if (!atlasDragging)
+        {
+            if (Mathf.Abs(atlasVel) > 2f)
+            {
+                atlasScroll += atlasVel * dt;
+                atlasVel *= Mathf.Exp(-6.5f * dt);
+                atlasTargetScroll = Mathf.Clamp(atlasScroll, 0, AtlasMaxScroll);
+            }
+            else
+            {
+                atlasVel = 0;
+                atlasScroll = Mathf.Lerp(atlasScroll, Mathf.Clamp(atlasTargetScroll, 0, AtlasMaxScroll), 1f - Mathf.Exp(-10f * dt));
+            }
+            atlasScroll = Mathf.Clamp(atlasScroll, -32f, AtlasMaxScroll + 32f);
+        }
+        // Position the live 3D lock directly on the focused Atlas node when visible!
+        var focusPos = AtlasNodePos(atlasFocus);
+        bool visible = focusPos.y > AtlasViewTop + 26 && focusPos.y < AtlasViewBottom - 26 && modal == ModalKind.None;
+        foreach (var b in bodies) if (b) b.enabled = visible;
+        if (visible)
+        {
+            heroX = focusPos.x;
+            heroY = focusPos.y;
+            heroSize = 148f;
+            ShowpieceCamera();
+        }
+        else
+        {
+            night.SetVector("_Dial", Vector4.zero);
+        }
+    }
+
+    void AtlasScrollWheel(float deltaY)
+    {
+        if (screen != ScreenKind.Home || modal != ModalKind.None) return;
+        atlasTargetScroll = Mathf.Clamp(atlasTargetScroll + deltaY * 42f, 0, AtlasMaxScroll);
+        atlasVel = 0;
+    }
+
+    bool BeginAtlasDrag(Vector2 screenPos)
+    {
+        if (screen != ScreenKind.Home || modal != ModalKind.None) return false;
+        var p = GuiPoint(screenPos);
+        if (p.y < AtlasViewTop || p.y > AtlasViewBottom) return false;
+        atlasDragging = true;
+        atlasDragged = false;
+        atlasDragStartY = atlasDragLastY = p.y;
+        atlasVel = 0;
+        return true;
+    }
+
+    void UpdateAtlasDrag(Vector2 screenPos)
+    {
+        if (!atlasDragging) return;
+        var p = GuiPoint(screenPos);
+        float dy = p.y - atlasDragLastY;
+        if (Mathf.Abs(p.y - atlasDragStartY) > 9f) atlasDragged = true;
+        if (atlasDragged)
+        {
+            atlasScroll = Mathf.Clamp(atlasScroll + dy, -32f, AtlasMaxScroll + 32f);
+            atlasTargetScroll = Mathf.Clamp(atlasScroll, 0, AtlasMaxScroll);
+            atlasVel = dy / Mathf.Max(0.008f, Time.unscaledDeltaTime);
+        }
+        atlasDragLastY = p.y;
+    }
+
+    bool EndAtlasDrag(Vector2 screenPos)
+    {
+        if (!atlasDragging) return false;
+        atlasDragging = false;
+        if (atlasDragged)
+        {
+            atlasDragged = false;
+            return true;
+        }
+        return false;
+    }
+
+    void DrawEconomyTopBar(bool showGrid)
+    {
+        // Lives pill (Ay Işığı)
+        Tray(topLivesPill, 21, lives == 0 && !masterPack);
+        // Crescent emblem
+        var lc = new Vector2(topLivesPill.x + 21, topLivesPill.center.y);
+        Dot(lc, 10, masterPack || lives > 0 ? gold : new Color(.95f, .42f, .44f));
+        Dot(lc + new Vector2(4, -2), 8, new Color(.065f, .044f, .145f));
+        Label(topLivesPill.x + 34, topLivesPill.y + 2, 62, 20, masterPack ? "∞ Zen" : lives + " / " + MaxLives, 14, white);
+        Label(topLivesPill.x + 34, topLivesPill.y + 20, 62, 16, LifeTimerText(), 10, masterPack || lives == MaxLives ? gold : lilac, false);
+
+        // Ay Tozu pill
+        Tray(topDustPill, 21);
+        Star(new Vector2(topDustPill.x + 20, topDustPill.center.y), 8, gold);
+        Label(topDustPill.x + 32, topDustPill.y, 52, topDustPill.height, dust.ToString(), 15, white);
+        var plusC = new Vector2(topDustPill.xMax - 18, topDustPill.center.y);
+        Dot(plusC, 11, gold);
+        Stroke(plusC + new Vector2(-5, 0), plusC + new Vector2(5, 0), 2.2f, ink);
+        Stroke(plusC + new Vector2(0, -5), plusC + new Vector2(0, 5), 2.2f, ink);
+
+        if (showGrid)
+        {
+            Button(topGridBtn);
+            GridIcon(topGridBtn.center);
+        }
+        SoundIcon();
+    }
+
+    void DrawBottomNav(int activeIndex)
+    {
+        var bar = new Rect(left, bottom - 64, 348, 58);
+        Tray(bar, 22);
+        string[] labels = { "Atlas", "Koleksiyon", "Etkinlik", "Atölye" };
+        for (int i = 0; i < 4; i++)
+        {
+            var r = navTabs[i];
+            bool act = i == activeIndex;
+            if (act)
+            {
+                Box(new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8), new Color(1, .84f, .45f, .14f), 16);
+                Box(new Rect(r.center.x - 14, r.y + 3, 28, 3), gold, 1.5f);
+            }
+            var ic = new Vector2(r.center.x, r.y + 21);
+            var col = act ? gold : lilac;
+            if (i == 0)
+            {
+                Star(ic, 7, col);
+                Arc(ic, 10, 20, 340, 1.4f, new Color(col.r, col.g, col.b, .55f));
+            }
+            else if (i == 1)
+            {
+                Medal(ic);
+            }
+            else if (i == 2)
+            {
+                Arc(ic, 8, 0, 360, 1.8f, col);
+                Dot(ic, 3.2f, col);
+                if (!IsWeeklyCompleted()) Dot(ic + new Vector2(12, -8), 3.5f, gold);
+            }
+            else
+            {
+                // Atölye emblem (compass/diamond)
+                Stroke(ic + new Vector2(0, -8), ic + new Vector2(8, 0), 2f, col);
+                Stroke(ic + new Vector2(8, 0), ic + new Vector2(0, 8), 2f, col);
+                Stroke(ic + new Vector2(0, 8), ic + new Vector2(-8, 0), 2f, col);
+                Stroke(ic + new Vector2(-8, 0), ic + new Vector2(0, -8), 2f, col);
+                Dot(ic, 2.5f, col);
+            }
+            Label(r.x, r.y + 34, r.width, 20, labels[i], 11, act ? gold : lilac, act);
+        }
+    }
+
+    bool HandleBottomNavTap(Vector2 p)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            if (!navTabs[i].Contains(p)) continue;
+            if (i == 0 && screen != ScreenKind.Home) Home();
+            else if (i == 1 && screen != ScreenKind.Collection) OpenCollection();
+            else if (i == 2 && screen != ScreenKind.Events) OpenEvents();
+            else if (i == 3 && screen != ScreenKind.Shop) OpenShop();
+            return true;
+        }
+        return false;
+    }
+
+    void DrawAtlasHome()
+    {
+        float vTop = AtlasViewTop, vBot = AtlasViewBottom;
+        int centerSeries = Mathf.Clamp(Mathf.RoundToInt(atlasScroll / AtlasNodeStep) / PageSize, 0, series.Length - 1);
+        int seriesSolved = 0;
+        for (int k = centerSeries * PageSize; k < Math.Min(chapters.Length, (centerSeries + 1) * PageSize); k++)
+            if (earned[k]) seriesSolved++;
+
+        // 1. Scrollable map drawn in normal scaled space; top & bottom scrims cleanly mask edges.
+        float time = Time.unscaledTime;
+        for (int s = 0; s < series.Length; s++)
+        {
+            int firstInSeries = s * PageSize;
+            if (firstInSeries >= chapters.Length) break;
+            var baseP = AtlasNodePos(firstInSeries);
+            float bannerY = baseP.y + 46f;
+            if (bannerY > vTop - 20 && bannerY < vBot + 20)
+            {
+                Stroke(new Vector2(left + 8, bannerY), new Vector2(mid - 74, bannerY), 1f, new Color(1, .84f, .45f, .22f));
+                Stroke(new Vector2(mid + 74, bannerY), new Vector2(right - 8, bannerY), 1f, new Color(1, .84f, .45f, .22f));
+                string tag = (s < roman.Length ? roman[s] + " · " : "") + series[s].ToUpperInvariant();
+                Label(left, bannerY - 12, 348, 22, tag, 11, new Color(1, .86f, .52f, .78f));
+            }
+        }
+
+        // Golden astrolabe path connecting nodes
+        for (int i = 0; i < chapters.Length - 1; i++)
+        {
+            var a = AtlasNodePos(i);
+            var b = AtlasNodePos(i + 1);
+            if ((a.y < vTop - 60 && b.y < vTop - 60) || (a.y > vBot + 60 && b.y > vBot + 60)) continue;
+            bool lit = earned[i];
+            Color railCol = lit ? new Color(1, .84f, .45f, .78f) : new Color(.78f, .76f, .96f, .22f);
+            Vector2 prev = a;
+            for (int seg = 1; seg <= 6; seg++)
+            {
+                float t = seg / 6f;
+                float s = t * t * (3f - 2f * t);
+                var pt = new Vector2(Mathf.Lerp(a.x, b.x, s), Mathf.Lerp(a.y, b.y, t));
+                if ((prev.y >= vTop - 16 && prev.y <= vBot + 16) || (pt.y >= vTop - 16 && pt.y <= vBot + 16))
+                {
+                    Stroke(prev, pt, lit ? 3.2f : 2.0f, railCol);
+                    if (lit && seg == 3 && pt.y > vTop && pt.y < vBot)
+                    {
+                        float pulse = .5f + .5f * Mathf.Sin(time * 2.4f + i);
+                        Dot(pt, 2.2f + pulse * 1.4f, gold);
+                    }
+                }
+                prev = pt;
+            }
+        }
+
+        // Series Milestone Boxes ("Mekanik Astronomi Kutusu") every 5 levels
+        for (int s = 0; s < series.Length; s++)
+        {
+            if (s * PageSize + PageSize - 1 >= chapters.Length) break;
+            var cp = AtlasChestPos(s);
+            if (cp.y < vTop + 10 || cp.y > vBot - 16) continue;
+            bool done = IsSeriesComplete(s);
+            bool claimed = IsChestClaimed(s);
+            float pulse = done && !claimed ? .5f + .5f * Mathf.Sin(time * 4f) : 0;
+            var box = new Rect(cp.x - 32, cp.y - 24, 64, 48);
+            if (done && !claimed) Dot(cp, 34 + pulse * 6, new Color(1, .82f, .38f, .16f));
+            Box(new Rect(box.x - 1, box.y - 1, box.width + 2, box.height + 2), done ? gold : bronze, 12);
+            Box(box, claimed ? new Color(.10f, .07f, .20f) : done ? new Color(.22f, .14f, .32f) : new Color(.06f, .04f, .14f), 11);
+            Stroke(new Vector2(box.x + 4, box.y + 17), new Vector2(box.xMax - 4, box.y + 17), 1.6f, done ? gold : bronze);
+            Star(new Vector2(box.center.x, box.y + 17), claimed ? 5 : 7, done ? gold : lilac);
+            for (int p = 0; p < 5; p++)
+            {
+                bool lit = earned[s * PageSize + p];
+                Dot(new Vector2(box.center.x + (p - 2) * 9, box.yMax - 9), lit ? 2.8f : 2f, lit ? gold : hair);
+            }
+            string chestLbl = claimed ? "Açıldı" : done ? "+30 Ay Tozu!" : (s < instruments.Length ? instruments[s] : "Sandık");
+            Label(cp.x - 54, box.yMax + 2, 108, 18, chestLbl, 10, done && !claimed ? gold : lilac, done && !claimed);
+        }
+
+        // Level Nodes
+        for (int i = 0; i < chapters.Length; i++)
+        {
+            var p = AtlasNodePos(i);
+            if (p.y < vTop - 24 || p.y > vBot + 24) continue;
+            bool isFocus = i == atlasFocus;
+            bool isSolved = earned[i];
+            bool isCurrentResume = i == resume;
+
+            if (isFocus)
+            {
+                if (p.y < vTop + 18 || p.y > vBot - 18) continue;
+                float wave = .5f + .5f * Mathf.Sin(time * 2.2f);
+                Dot(p, 70 + wave * 4, new Color(1, .82f, .42f, .07f));
+                Arc(p, 65, 0, 360, 1.8f, new Color(1, .84f, .46f, .62f));
+                Arc(p, 58, time * 18f, time * 18f + 135f, 1.2f, new Color(1, .92f, .70f, .45f));
+                Arc(p, 58, time * 18f + 180f, time * 18f + 315f, 1.2f, new Color(1, .92f, .70f, .45f));
+                var badge = new Rect(p.x - 46, p.y + 52, 92, 22);
+                Box(badge, gold, 11);
+                Label(badge.x, badge.y, badge.width, badge.height, "BÖLÜM " + numbers[i], 11, ink);
+                continue;
+            }
+
+            if (p.y < vTop + 10 || p.y > vBot - 10) continue;
+            float r = isCurrentResume ? 31f : 27f;
+            Box(new Rect(p.x - r - 1, p.y - r - 1, (r + 1) * 2, (r + 1) * 2),
+                isSolved ? gold : isCurrentResume ? new Color(1, .85f, .52f, .75f) : hair, r + 1);
+            Box(new Rect(p.x - r, p.y - r, r * 2, r * 2),
+                isSolved ? new Color(.14f, .09f, .26f) : new Color(.065f, .044f, .145f), r);
+            Portrait(i, p, r * 1.35f, !isSolved && !isCurrentResume);
+            var nb = new Rect(p.x - 16, p.y + r - 9, 32, 17);
+            Box(nb, isSolved ? gold : new Color(.12f, .09f, .24f), 8);
+            Label(nb.x, nb.y, nb.width, nb.height, numbers[i], 10, isSolved ? ink : white);
+            if (isSolved) Star(new Vector2(p.x + r - 4, p.y - r + 4), 7, gold);
+            bool hasChest = (i % PageSize == PageSize - 1);
+            if (hasChest)
+            {
+                // Keep 5th-node title directly below its number badge so it never touches the milestone chest!
+                Label(p.x - 56, p.y + r + 10, 112, 18, chapters[i].title, 11, isSolved || isCurrentResume ? white : lilac, isSolved || isCurrentResume);
+            }
+            else
+            {
+                float lx = p.x >= mid ? p.x - r - 108 : p.x + r + 8;
+                style.alignment = p.x >= mid ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
+                Label(lx, p.y - 11, 100, 22, chapters[i].title, 12, isSolved || isCurrentResume ? white : lilac, isSolved || isCurrentResume);
+                style.alignment = TextAnchor.MiddleCenter;
+            }
+        }
+
+        // Top gradient scrim + Series Header + Economy Bar
+        Box(new Rect(0, 0, Screen.width / scale + 2, vTop + 4), new Color(.045f, .032f, .11f, .94f));
+        DrawEconomyTopBar(true);
+        Label(left, top + 46, 348, 18, "G E Ç M E   ·   A Y   K A P I S I", 10, gold);
+        Label(left, top + 62, 348, 26, series[centerSeries] + "  ·  " + seriesSolved + "/5   (" + tally + ")", 16, white);
+
+        // Quick jump back to current level if scrolled far away
+        if (Mathf.Abs(atlasScroll - resume * AtlasNodeStep) > AtlasNodeStep * 2.2f)
+        {
+            Tray(atlasRecenterBtn, 16, true);
+            Star(new Vector2(atlasRecenterBtn.x + 15, atlasRecenterBtn.center.y), 5, gold);
+            Label(atlasRecenterBtn.x + 18, atlasRecenterBtn.y, atlasRecenterBtn.width - 20, atlasRecenterBtn.height, "BÖLÜM " + numbers[resume], 12, gold);
+        }
+
+        // Bottom scrim + Gilded CTA + 4-Tab Nav
+        Box(new Rect(0, vBot - 4, Screen.width / scale + 2, Screen.height / scale - vBot + 10), new Color(.045f, .032f, .11f, .96f));
+        string ctaTitle = (atlasFocus == resume && PlayerPrefs.HasKey(Save + "moves." + chapters[atlasFocus].id))
+            ? "Devam et  ·  " + chapters[atlasFocus].title
+            : (earned[atlasFocus] ? "Yeniden oyna  ·  " : "Başla  ·  ") + chapters[atlasFocus].title;
+        Gilded(atlasPlayBtn, ctaTitle);
+        DrawBottomNav(0);
+    }
+
+    bool BrowseAtlas(Vector2 p)
+    {
+        if (topLivesPill.Contains(p))
+        {
+            if (!masterPack && lives < MaxLives) { pendingLevel = -1; modal = ModalKind.NoLives; Play(pick); }
+            else OpenShop();
+            return true;
+        }
+        if (topDustPill.Contains(p)) { OpenShop(); return true; }
+        if (topGridBtn.Contains(p)) { OpenPicker(); return true; }
+        if (sound.Contains(p)) { ToggleSound(); return true; }
+        if (atlasPlayBtn.Contains(p)) { weeklyActive = false; TryStartLevelWithEconomy(atlasFocus); return true; }
+        if (HandleBottomNavTap(p)) return true;
+
+        if (Mathf.Abs(atlasScroll - resume * AtlasNodeStep) > AtlasNodeStep * 2.2f && atlasRecenterBtn.Contains(p))
+        {
+            FocusAtlas(resume);
+            Play(pick);
+            return true;
+        }
+
+        if (p.y >= AtlasViewTop && p.y <= AtlasViewBottom)
+        {
+            // Check milestone chests first
+            for (int s = 0; s < series.Length; s++)
+            {
+                if (s * PageSize + PageSize - 1 >= chapters.Length) break;
+                var cp = AtlasChestPos(s);
+                if (Vector2.Distance(p, cp) < 38f)
+                {
+                    if (IsSeriesComplete(s) && !IsChestClaimed(s)) ClaimSeriesChest(s);
+                    else
+                    {
+                        FocusAtlas(s * PageSize + PageSize - 1);
+                        Play(pick);
+                    }
+                    return true;
+                }
+            }
+            // Check level nodes
+            for (int i = 0; i < chapters.Length; i++)
+            {
+                var np = AtlasNodePos(i);
+                float hitR = i == atlasFocus ? 64f : 34f;
+                if (Vector2.Distance(p, np) < hitR)
+                {
+                    if (i == atlasFocus) { weeklyActive = false; TryStartLevelWithEconomy(i); }
+                    else { FocusAtlas(i); Play(pick); }
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // --- Weekly Sky Event Screen ("Etkinlik") ---
+    void OpenEvents()
+    {
+        Change(ScreenKind.Events);
+        Play(pick);
+    }
+
+    void DrawEvents()
+    {
+        DrawEconomyTopBar(false);
+        Label(left, top + 54, 348, 22, "H A F T A N I N   G Ö K   O L A Y I", 12, gold);
+        Label(left, top + 76, 348, 42, "Kanlı Ay Meydan Okuması", 26, white);
+
+        int idx = WeeklyLevelIndex();
+        bool done = IsWeeklyCompleted();
+        var card = new Rect(left + 4, top + 132, 340, 326);
+        Tray(card, 24, !done);
+        Portrait(idx, new Vector2(card.center.x, card.y + 112), 132);
+        Label(card.x + 16, card.y + 190, card.width - 32, 22, "ÖZEL KİLİT  ·  BÖLÜM " + numbers[idx], 12, gold);
+        Label(card.x + 16, card.y + 214, card.width - 32, 34, chapters[idx].title, 24, white);
+        Label(card.x + 20, card.y + 252, card.width - 40, 48,
+            done ? "Bu haftanın gök olayını tamamladın! Yeni kilit gelecek hafta."
+                 : "Bu kilidi açarak +" + DustWeeklyWin + " Ay Tozu bonus kazan.", 14, lilac, false, null, true);
+
+        var playWeekly = new Rect(mid - 156, card.yMax + 20, 312, 58);
+        Gilded(playWeekly, done ? "Tekrar Dene" : "Meydan Okumayı Başlat");
+
+        // Observatory Instruments progress summary
+        int unlockedInst = 0;
+        for (int s = 0; s < series.Length; s++) if (IsSeriesComplete(s)) unlockedInst++;
+        var obs = new Rect(left + 4, playWeekly.yMax + 18, 340, 62);
+        Tray(obs, 18);
+        Label(obs.x + 16, obs.y + 8, obs.width - 32, 22, "RASATHANE ENSTRÜMANLARI", 11, gold);
+        Label(obs.x + 16, obs.y + 30, obs.width - 32, 24, unlockedInst + " / " + series.Length + " gök aleti tamamlandı", 15, white);
+
+        DrawBottomNav(2);
+    }
+
+    bool BrowseEvents(Vector2 p)
+    {
+        if (topLivesPill.Contains(p) || topDustPill.Contains(p)) { OpenShop(); return true; }
+        if (sound.Contains(p)) { ToggleSound(); return true; }
+        if (HandleBottomNavTap(p)) return true;
+        var playWeekly = new Rect(mid - 156, top + 478, 312, 58);
+        if (playWeekly.Contains(p))
+        {
+            weeklyActive = true;
+            TryStartLevelWithEconomy(WeeklyLevelIndex(), true);
+            return true;
+        }
+        return true;
+    }
+
+    // --- Atölye (Shop & Cosmetic Finishes) ---
+    void OpenShop()
+    {
+        Change(ScreenKind.Shop);
+        Play(pick);
+    }
+
+    void DrawShop()
+    {
+        DrawEconomyTopBar(false);
+        Label(left, top + 52, 348, 22, "U S T A   A T Ö L Y E S İ", 12, gold);
+        Label(left, top + 72, 348, 36, "Atölye", 28, white);
+
+        // 1. Usta Paketi Hero Card
+        var masterCard = new Rect(left, top + 116, 348, 124);
+        Tray(masterCard, 22, true);
+        style.alignment = TextAnchor.MiddleLeft;
+        Label(masterCard.x + 16, masterCard.y + 12, 200, 22, "USTA PAKETİ (ZEN)", 13, gold);
+        Label(masterCard.x + 16, masterCard.y + 36, 206, 44, "Sınırsız Ay Işığı · Sınırsız Hamle\nReklamsız anında ödüller", 13, white, false, null, true);
+        style.alignment = TextAnchor.MiddleCenter;
+        var masterBtn = new Rect(masterCard.xMax - 122, masterCard.y + 34, 108, 46);
+        if (masterPack)
+        {
+            Box(masterBtn, new Color(.22f, .52f, .38f), 14);
+            Label(masterBtn.x, masterBtn.y, masterBtn.width, masterBtn.height, "Aktif", 14, white);
+        }
+        else
+        {
+            Box(masterBtn, gold, 14);
+            Label(masterBtn.x, masterBtn.y, masterBtn.width, masterBtn.height, "Aktifleştir", 14, ink);
+        }
+        Label(masterCard.x + 16, masterCard.yMax - 26, masterCard.width - 32, 20,
+            masterPack ? "Tüm sınırlamalar kaldırıldı (kapatmak için dokun)" : "Tek seferlik kalıcı paket · WebGL test modu", 11, lilac, false);
+
+        // 2. Quick Resource Refills (Lives & Ay Tozu)
+        var lifeCard = new Rect(left, masterCard.yMax + 12, 168, 92);
+        var dustCard = new Rect(left + 180, masterCard.yMax + 12, 168, 92);
+        Tray(lifeCard, 18);
+        Label(lifeCard.x + 8, lifeCard.y + 10, lifeCard.width - 16, 22, "5 Can Doldur", 14, white);
+        Label(lifeCard.x + 8, lifeCard.y + 32, lifeCard.width - 16, 20, "Tam Ay Işığı", 11, lilac, false);
+        Box(new Rect(lifeCard.x + 18, lifeCard.yMax - 34, lifeCard.width - 36, 26), dust >= DustForLives && lives < MaxLives ? gold : hair, 12);
+        Label(lifeCard.x + 18, lifeCard.yMax - 34, lifeCard.width - 36, 26, lives >= MaxLives ? "Dolu" : DustForLives + " Ay Tozu", 12, dust >= DustForLives && lives < MaxLives ? ink : lilac);
+
+        Tray(dustCard, 18);
+        Label(dustCard.x + 8, dustCard.y + 10, dustCard.width - 16, 22, "+150 Ay Tozu", 14, gold);
+        Label(dustCard.x + 8, dustCard.y + 32, dustCard.width - 16, 20, "Hazine Kesesi", 11, lilac, false);
+        Box(new Rect(dustCard.x + 18, dustCard.yMax - 34, dustCard.width - 36, 26), gold, 12);
+        Label(dustCard.x + 18, dustCard.yMax - 34, dustCard.width - 36, 26, "Demo Al", 13, ink);
+
+        // 3. Cosmetic Key Finishes ("Kilit Yüzeyleri")
+        float sy = lifeCard.yMax + 18;
+        Label(left, sy, 348, 22, "ANAHTAR YÜZEYLERİ", 12, gold);
+        for (int i = 0; i < skinNames.Length; i++)
+        {
+            var sr = new Rect(left + (i % 2) * 178, sy + 26 + (i / 2) * 76, 170, 68);
+            bool owned = (unlockedSkins & (1 << i)) != 0;
+            bool equipped = activeSkin == i;
+            Tray(sr, 16, equipped);
+            Dot(new Vector2(sr.x + 24, sr.center.y), 13, skinKeyTints[i] * gold);
+            style.alignment = TextAnchor.MiddleLeft;
+            Label(sr.x + 44, sr.y + 10, 120, 22, skinNames[i], 13, white);
+            Label(sr.x + 44, sr.y + 34, 120, 20, equipped ? "Kuşanıldı" : owned ? "Seç" : skinPrices[i] + " Ay Tozu", 11, equipped ? gold : lilac, owned);
+            style.alignment = TextAnchor.MiddleCenter;
+        }
+
+        if (Time.unscaledTime < modalNoticeUntil)
+            Label(left, bottom - 96, 348, 24, modalNotice, 13, gold);
+
+        DrawBottomNav(3);
+    }
+
+    bool BrowseShop(Vector2 p)
+    {
+        if (sound.Contains(p)) { ToggleSound(); return true; }
+        if (HandleBottomNavTap(p)) return true;
+
+        var masterCard = new Rect(left, top + 116, 348, 124);
+        var lifeCard = new Rect(left, masterCard.yMax + 12, 168, 92);
+        var dustCard = new Rect(left + 180, masterCard.yMax + 12, 168, 92);
+
+        if (masterCard.Contains(p))
+        {
+            masterPack = !masterPack;
+            if (masterPack) { lives = MaxLives; regenStartTicks = 0; }
+            SaveEconomy();
+            Play(chime);
+            ShowModalNotice(masterPack ? "Usta Paketi aktif! Sınırsız Zen modu açık." : "Standart 5 Can & Hamle modu geri açıldı.");
+            return true;
+        }
+        if (lifeCard.Contains(p))
+        {
+            if (lives >= MaxLives) ShowModalNotice("Ay Işığı zaten dolu!");
+            else if (dust >= DustForLives)
+            {
+                dust -= DustForLives;
+                lives = MaxLives;
+                regenStartTicks = 0;
+                SaveEconomy();
+                Play(chime, .74f);
+                ShowModalNotice("5 Ay Işığı dolduruldu!");
+            }
+            else ShowModalNotice("Yetersiz Ay Tozu (" + DustForLives + " gerekli)");
+            return true;
+        }
+        if (dustCard.Contains(p))
+        {
+            dust += 150;
+            SaveEconomy();
+            Play(chime, .74f);
+            ShowModalNotice("+150 Ay Tozu eklendi!");
+            return true;
+        }
+
+        float sy = lifeCard.yMax + 18;
+        for (int i = 0; i < skinNames.Length; i++)
+        {
+            var sr = new Rect(left + (i % 2) * 178, sy + 26 + (i / 2) * 76, 170, 68);
+            if (!sr.Contains(p)) continue;
+            bool owned = (unlockedSkins & (1 << i)) != 0;
+            if (owned)
+            {
+                activeSkin = i;
+                SaveEconomy();
+                ApplyActiveSkinToMaterials();
+                PlayUi();
+                ShowModalNotice(skinNames[i] + " yüzeyi seçildi.");
+            }
+            else if (dust >= skinPrices[i])
+            {
+                dust -= skinPrices[i];
+                unlockedSkins |= (1 << i);
+                activeSkin = i;
+                SaveEconomy();
+                ApplyActiveSkinToMaterials();
+                Play(chime, .74f);
+                ShowModalNotice(skinNames[i] + " açıldı ve kuşanıldı!");
+            }
+            else ShowModalNotice("Yetersiz Ay Tozu (" + skinPrices[i] + " gerekli)");
+            return true;
+        }
+        return true;
+    }
+}

@@ -57,8 +57,9 @@ public sealed partial class MoonGame
         Box(new Rect(r.x,r.y+4,r.width,r.height),new Color(.67f,.32f,.08f),24);
         Box(r,new Color(1,.96f,.76f),24);
         Box(new Rect(r.x+1,r.y+2,r.width-2,r.height-3),gold,23);
-        Label(r.x,r.y,r.width,r.height,title,24,ink);
-        Pointer(new Vector2(r.xMax-32,r.center.y),Vector2.right,9,ink);
+        int fsize=title.Length>18?19:22;
+        Label(r.x+12,r.y,r.width-48,r.height,title,fsize,ink);
+        Pointer(new Vector2(r.xMax-28,r.center.y),Vector2.right,8.5f,ink);
     }
 
     void Rule(float y)
@@ -185,8 +186,7 @@ public sealed partial class MoonGame
             if(earned[idx])Star(c,7,gold);
             else Pointer(c,Vector2.right,5,lilac);
         }
-        Label(left,bottom-40,348,38,total==0?"İlk kilidini kazanmak için birine dokun":
-            total==earned.Length?"Tüm kilitler senin. İncelemek için dokun.":"Yıldızlı kilitleri incele, diğerlerini çöz",16,lilac,false);
+        DrawBottomNav(1);
     }
 
     void Exhibit()
@@ -219,10 +219,13 @@ public sealed partial class MoonGame
     {
         switch(screen)
         {
-            case ScreenKind.Home:DrawHome();break;
+            case ScreenKind.Home:DrawAtlasHome();break;
             case ScreenKind.Picker:Picker();break;
             case ScreenKind.Collection:Cabinet();break;
             case ScreenKind.Exhibit:Exhibit();break;
+            case ScreenKind.Events:DrawEvents();break;
+            case ScreenKind.Shop:DrawShop();break;
         }
+        DrawModal();
     }
 }
