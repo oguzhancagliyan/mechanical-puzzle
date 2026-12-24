@@ -113,6 +113,7 @@ public sealed partial class MoonGame
             if (goldSeals[i]) totalGoldSeals++;
         }
         LoadAttemptState();
+        SetupDailyRewards();
         TickLives();
     }
 
@@ -393,7 +394,7 @@ public sealed partial class MoonGame
     }
     bool IsWeeklyCompleted() => PlayerPrefs.GetInt(Eco + "weekly." + WeeklyKey(), 0) == 1;
 
-    // Rewarded Ad Simulator / SDK Bridge
+    // Rewarded Ad SDK Bridge (with safe no-fill recovery & iOS ATT authorization)
     void StartRewardedAd(AdAction action)
     {
         if (masterPack)
@@ -401,10 +402,32 @@ public sealed partial class MoonGame
             CompleteRewardedAd(action);
             return;
         }
-        pendingAd = action;
-        adStartedAt = Time.unscaledTime;
-        modal = ModalKind.AdPlaying;
-        Play(pick);
+        MoonMonetization.RequestAttIfNeeded(_ =>
+        {
+            if (MoonMonetization.HasLiveAdSdk)
+            {
+                if (!MoonMonetization.Ads.IsRewardedReady)
+                {
+                    MoonTelemetry.Simple("ad_no_fill", chapter, level != null ? level.id : "", action.ToString());
+                    ShowModalNotice(MoonLoc.T("Reklam şu an hazır değil, lütfen tekrar dene.", "Ad not ready right now, please try again."));
+                    Play(contact);
+                    return;
+                }
+                MoonMonetization.Ads.ShowRewarded(action.ToString(),
+                    () => { modal = ModalKind.None; CompleteRewardedAd(action); },
+                    err =>
+                    {
+                        MoonTelemetry.Simple("ad_failed", chapter, level != null ? level.id : "", err ?? "unknown");
+                        ShowModalNotice(MoonLoc.T("Reklam tamamlanamadı · Durumun korundu.", "Ad could not complete · Progress preserved."));
+                        Play(contact);
+                    });
+                return;
+            }
+            pendingAd = action;
+            adStartedAt = Time.unscaledTime;
+            modal = ModalKind.AdPlaying;
+            Play(pick);
+        });
     }
 
     void TickAdPlayback()
@@ -747,15 +770,24 @@ public sealed partial class MoonGame
             {
                 StartRewardedAd(CanUseAyIzi ? AdAction.AyIzi : AdAction.PlusMoves);
             }
-            else if (btn2.Contains(p) && dust >= DustForMoves)
+            else if (btn2.Contains(p))
             {
-                dust -= DustForMoves;
-                attemptBonusMoves += AdBonusMoves;
-                SaveEconomy();
-                modal = ModalKind.None;
-                Status(MoonLoc.T("+" + AdBonusMoves + " hamle alındı", "+" + AdBonusMoves + " moves added"));
-                Play(chime);
-                MoonHaptics.Success();
+                if (dust >= DustForMoves)
+                {
+                    dust -= DustForMoves;
+                    attemptBonusMoves += AdBonusMoves;
+                    SaveEconomy();
+                    modal = ModalKind.None;
+                    Status(MoonLoc.T("+" + AdBonusMoves + " hamle alındı", "+" + AdBonusMoves + " moves added"));
+                    Play(chime);
+                    MoonHaptics.Success();
+                }
+                else
+                {
+                    modal = ModalKind.None;
+                    OpenShop();
+                    ShowModalNotice(MoonLoc.T("Yetersiz Ay Tozu (" + DustForMoves + " gerekli)", "Not enough Moon Dust (" + DustForMoves + " needed)"));
+                }
             }
             else if (btn3.Contains(p))
             {
@@ -830,17 +862,26 @@ public sealed partial class MoonGame
             var btnClose = new Rect(card.x + 22, card.y + 270, card.width - 44, 48);
             if (!card.Contains(p) || btnClose.Contains(p)) { modal = ModalKind.None; PlayUi(); return true; }
             if (btnAd.Contains(p)) StartRewardedAd(AdAction.PlusHints);
-            else if (btnDust.Contains(p) && dust >= DustForHints)
+            else if (btnDust.Contains(p))
             {
-                dust -= DustForHints;
-                attemptHintsLeft += HintRefillCount;
-                SaveEconomy();
-                modal = ModalKind.None;
-                Play(chime);
-                MoonHaptics.Success();
-                MoonTelemetry.Simple("hint_refilled", chapter, level != null ? level.id : "", "dust");
-                Status(MoonLoc.T("+" + HintRefillCount + " ipucu alındı", "+" + HintRefillCount + " hints unlocked"));
-                Suggest();
+                if (dust >= DustForHints)
+                {
+                    dust -= DustForHints;
+                    attemptHintsLeft += HintRefillCount;
+                    SaveEconomy();
+                    modal = ModalKind.None;
+                    Play(chime);
+                    MoonHaptics.Success();
+                    MoonTelemetry.Simple("hint_refilled", chapter, level != null ? level.id : "", "dust");
+                    Status(MoonLoc.T("+" + HintRefillCount + " ipucu alındı", "+" + HintRefillCount + " hints unlocked"));
+                    Suggest();
+                }
+                else
+                {
+                    modal = ModalKind.None;
+                    OpenShop();
+                    ShowModalNotice(MoonLoc.T("Yetersiz Ay Tozu (" + DustForHints + " gerekli)", "Not enough Moon Dust (" + DustForHints + " needed)"));
+                }
             }
             return true;
         }
@@ -882,9 +923,22 @@ public sealed partial class MoonGame
             else if (new Rect(card.x + 20, ry + step * 5, card.width - 40, 42).Contains(p))
             {
                 PlayUi();
-                ShowModalNotice(masterPack
-                    ? MoonLoc.T("Usta Paketi aktif ve doğrulandı.", "Master Pack is active and verified.")
-                    : MoonLoc.T("Geri yüklenecek satın alma bulunamadı.", "No prior purchases found to restore."));
+                if (MoonMonetization.HasLiveIapSdk)
+                {
+                    MoonMonetization.Iap.RestorePurchases(restored =>
+                    {
+                        if (restored) { masterPack = true; lives = MaxLives; regenStartTicks = 0; SaveEconomy(); }
+                        ShowModalNotice(restored
+                            ? MoonLoc.T("Satın almalar geri yüklendi!", "Purchases restored!")
+                            : MoonLoc.T("Geri yüklenecek satın alma bulunamadı.", "No prior purchases found to restore."));
+                    });
+                }
+                else
+                {
+                    ShowModalNotice(masterPack
+                        ? MoonLoc.T("Usta Paketi aktif ve doğrulandı.", "Master Pack is active and verified.")
+                        : MoonLoc.T("Geri yüklenecek satın alma bulunamadı.", "No prior purchases found to restore."));
+                }
             }
             return true;
         }

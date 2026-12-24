@@ -219,7 +219,7 @@ public sealed partial class MoonGame
             {
                 Arc(ic, 8, 0, 360, 1.8f, col);
                 Dot(ic, 3.2f, col);
-                if (!IsWeeklyCompleted()) Dot(ic + new Vector2(12, -8), 3.5f, gold);
+                if (CanClaimDailyGift || !IsWeeklyCompleted()) Dot(ic + new Vector2(12, -8), 3.5f, gold);
             }
             else
             {
@@ -483,30 +483,38 @@ public sealed partial class MoonGame
     void DrawEvents()
     {
         DrawEconomyTopBar(false);
-        Label(left, top + 54, 348, 22, MoonLoc.T("H A F T A N I N   G Ö K   O L A Y I", "W E E K L Y   C E L E S T I A L   E V E N T"), 12, gold);
-        Label(left, top + 76, 348, 42, MoonLoc.T("Kanlı Ay Meydan Okuması", "Blood Moon Challenge"), 26, white);
+        Label(left, top + 50, 348, 18, MoonLoc.T("H A F T A N I N   G Ö K   O L A Y I", "W E E K L Y   C E L E S T I A L   E V E N T"), 11, gold);
+        Label(left, top + 68, 348, 36, MoonLoc.T("Kanlı Ay Meydan Okuması", "Blood Moon Challenge"), 24, white);
 
+        // 1. 7-Day Lunar Return Calendar (D1-D7 retention loop)
+        var dailyCard = new Rect(left + 4, top + 112, 340, 96);
+        DrawDailyReturnCard(dailyCard);
+
+        // 2. Weekly Featured Lock Challenge
         int idx = WeeklyLevelIndex();
         bool done = IsWeeklyCompleted();
-        var card = new Rect(left + 4, top + 132, 340, 326);
-        Tray(card, 24, !done);
-        Portrait(idx, new Vector2(card.center.x, card.y + 112), 132);
-        Label(card.x + 16, card.y + 190, card.width - 32, 22, MoonLoc.T("ÖZEL KİLİT  ·  BÖLÜM ", "FEATURED LOCK  ·  LEVEL ") + numbers[idx], 12, gold);
-        Label(card.x + 16, card.y + 214, card.width - 32, 34, LockTitle(idx), 24, white);
-        Label(card.x + 20, card.y + 252, card.width - 40, 48,
+        var card = new Rect(left + 4, dailyCard.yMax + 12, 340, 242);
+        Tray(card, 22, !done);
+        Portrait(idx, new Vector2(card.center.x, card.y + 78), 104);
+        Label(card.x + 16, card.y + 136, card.width - 32, 20, MoonLoc.T("ÖZEL KİLİT  ·  BÖLÜM ", "FEATURED LOCK  ·  LEVEL ") + numbers[idx], 11, gold);
+        Label(card.x + 16, card.y + 156, card.width - 32, 32, LockTitle(idx), 22, white);
+        Label(card.x + 20, card.y + 190, card.width - 40, 44,
             done ? MoonLoc.T("Bu haftanın gök olayını tamamladın! Yeni kilit gelecek hafta.", "Weekly challenge complete! A new lock arrives next week.")
-                 : MoonLoc.T("Bu kilidi açarak +" + DustWeeklyWin + " Ay Tozu bonus kazan.", "Unlock this puzzle to earn +" + DustWeeklyWin + " bonus Moon Dust."), 14, lilac, false, null, true);
+                 : MoonLoc.T("Bu kilidi açarak +" + DustWeeklyWin + " Ay Tozu bonus kazan.", "Unlock this puzzle to earn +" + DustWeeklyWin + " bonus Moon Dust."), 13, lilac, false, null, true);
 
-        var playWeekly = new Rect(mid - 156, card.yMax + 20, 312, 58);
+        var playWeekly = new Rect(mid - 156, card.yMax + 12, 312, 54);
         Gilded(playWeekly, done ? MoonLoc.T("Tekrar Dene", "Replay Challenge") : MoonLoc.T("Meydan Okumayı Başlat", "Start Challenge"));
 
-        // Observatory Instruments progress summary
+        // 3. Observatory Instruments progress summary
         int unlockedInst = 0;
         for (int s = 0; s < series.Length; s++) if (IsSeriesComplete(s)) unlockedInst++;
-        var obs = new Rect(left + 4, playWeekly.yMax + 18, 340, 62);
-        Tray(obs, 18);
-        Label(obs.x + 16, obs.y + 8, obs.width - 32, 22, MoonLoc.T("RASATHANE ENSTRÜMANLARI", "OBSERVATORY INSTRUMENTS"), 11, gold);
-        Label(obs.x + 16, obs.y + 30, obs.width - 32, 24, unlockedInst + " / " + series.Length + MoonLoc.T(" gök aleti tamamlandı", " instruments restored"), 15, white);
+        var obs = new Rect(left + 4, playWeekly.yMax + 12, 340, 52);
+        Tray(obs, 16);
+        Label(obs.x + 16, obs.y + 6, obs.width - 32, 18, MoonLoc.T("RASATHANE ENSTRÜMANLARI", "OBSERVATORY INSTRUMENTS"), 10, gold);
+        Label(obs.x + 16, obs.y + 24, obs.width - 32, 22, unlockedInst + " / " + series.Length + MoonLoc.T(" gök aleti tamamlandı", " instruments restored"), 14, white);
+
+        if (Time.unscaledTime < modalNoticeUntil)
+            Label(left, dockTop - 28, 348, 22, modalNotice, 13, gold);
 
         DrawBottomNav(2);
     }
@@ -516,7 +524,13 @@ public sealed partial class MoonGame
         if (topLivesPill.Contains(p) || topDustPill.Contains(p)) { OpenShop(); return true; }
         if (sound.Contains(p)) { OpenSettings(); return true; }
         if (HandleBottomNavTap(p)) return true;
-        var playWeekly = new Rect(mid - 156, top + 478, 312, 58);
+        var dailyCard = new Rect(left + 4, top + 112, 340, 96);
+        if (dailyCard.Contains(p))
+        {
+            ClaimDailyGift();
+            return true;
+        }
+        var playWeekly = new Rect(mid - 156, top + 474, 312, 54);
         if (playWeekly.Contains(p))
         {
             weeklyActive = true;
@@ -608,6 +622,17 @@ public sealed partial class MoonGame
 
         if (masterCard.Contains(p))
         {
+            if (MoonMonetization.HasLiveIapSdk && !masterPack)
+            {
+                MoonMonetization.Iap.Purchase(MoonSkus.MasterPack, () =>
+                {
+                    masterPack = true; lives = MaxLives; regenStartTicks = 0; SaveEconomy();
+                    Play(chime); MoonHaptics.Success();
+                    MoonTelemetry.Simple("iap_purchase", chapter, level != null ? level.id : "", MoonSkus.MasterPack);
+                    ShowModalNotice(MoonLoc.T("Usta Paketi aktif! Sınırsız Zen modu açık.", "Master Pack active! Unlimited Zen mode enabled."));
+                }, err => ShowModalNotice(MoonLoc.T("Satın alma iptal edildi.", "Purchase cancelled.")));
+                return true;
+            }
             masterPack = !masterPack;
             if (masterPack) { lives = MaxLives; regenStartTicks = 0; }
             SaveEconomy();
@@ -638,6 +663,16 @@ public sealed partial class MoonGame
         }
         if (dustCard.Contains(p))
         {
+            if (MoonMonetization.HasLiveIapSdk)
+            {
+                MoonMonetization.Iap.Purchase(MoonSkus.DustSmall, () =>
+                {
+                    dust += 150; SaveEconomy(); Play(chime, .74f); MoonHaptics.Success();
+                    MoonTelemetry.Simple("iap_purchase", chapter, level != null ? level.id : "", MoonSkus.DustSmall);
+                    ShowModalNotice(MoonLoc.T("+150 Ay Tozu eklendi!", "+150 Moon Dust added!"));
+                }, err => ShowModalNotice(MoonLoc.T("Satın alma iptal edildi.", "Purchase cancelled.")));
+                return true;
+            }
             dust += 150;
             SaveEconomy();
             Play(chime, .74f);

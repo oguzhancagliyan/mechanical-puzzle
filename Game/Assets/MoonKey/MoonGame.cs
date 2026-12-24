@@ -91,7 +91,11 @@ public sealed partial class MoonGame : MonoBehaviour
 
     void Start()
     {
+#if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
+        Application.targetFrameRate=Mathf.Clamp((int)Math.Round(Screen.currentResolution.refreshRateRatio.value),60,120);
+#else
         Application.targetFrameRate=60;
+#endif
         Input.simulateMouseWithTouches=false;
         MoonConfig.Load();
         MoonLoc.EnsureInit();
