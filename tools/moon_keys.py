@@ -668,12 +668,13 @@ def terazi():
     case = {(x, y, -1) for x in range(-1, 6) for y in range(-4, 5) if (x, y) not in upper | lower}
     case -= {(3, 1, -1), (3, 2, -1), (1, -2, -1), (1, -1, -1)}
     case |= {(x, y, 1) for x in range(-1, 6) for y in range(-4, 5)}
-    case |= {(x, y, 0) for x in range(-1, 6) for y in (-4, 4)}
-    case |= {(5, y, 0) for y in range(-3, 4)} | {(5, 0, -2), (-1, 0, -2), (3, 4, -2), (1, -4, -2)}
+    case |= {(x, y, z) for x in range(-1, 6) for y in (-4, 4) for z in (-2, 0)}
+    case |= {(5, y, z) for y in range(-3, 4) for z in (-2, 0)}
+    case |= {(-1, -3, -2), (-1, -1, -2), (-1, 0, -2), (-1, 3, -2)}
     pin = key(4) | {(4, y, 0) for y in range(-2, 3)} | {(4, y, z) for y in (-2, 2) for z in (-1, -2)}
     red = {(3, 1, -2), (3, 2, -2), (3, 3, -2), (3, 2, -1)}
-    green = {(1, -3, -2), (1, -2, -2), (1, -1, -2), (1, -2, -1),
-             (1, -1, -3), (0, -1, -3), (-1, -1, -3), (-1, 0, -3), (-1, 1, -3), (-1, 1, -2)}
+    green = {(1, -3, -2), (1, -2, -2), (1, -1, -2), (1, -2, -1), (-1, 1, -2)}
+    green |= {(x, y, -3) for x in (-1, 0, 1) for y in (-1, 0, 1)}
     blue = {(1, 0, -2), (2, 0, -2), (3, 0, -2)}
     return [second_axis(part('Yıldız', 'FFB329', 0, pin), 1), part('Gövde', '6E4D3B', 0, case, True),
             part('Kırmızı', 'FF5A52', 1, red), part('Yeşil', '42DFA8', 1, green),
@@ -688,14 +689,14 @@ def kule():
            (3, 1, -2), (3, 0, -2), (3, -1, -2), (3, -1, -1),
            (5, 1, -2), (5, 1, -3), (5, 2, -3)}
     blue = {(x, 2, -2) for x in range(0, 5)}
-    green = {(5, 2, -2), (6, 2, -2), (6, 1, -2), (6, 1, -3)}
+    green = {(5, 2, -2), (6, 2, -2)}
     frame = {(x, y, 1) for x in range(-1, 8) for y in range(-3, 4)}
     frame |= {(x, -3, z) for x in range(-1, 8) for z in (-3, -2, -1, 0)}
     frame |= {(x, 3, z) for x in range(-1, 8) for z in (-3, -2, -1, 0) if x != 0}
     frame |= {(-1, -2, 0), (-1, 2, 0), (-1, -2, -1), (-1, 0, -1), (-1, 1, -1), (-1, 2, -1), (-1, 2, -2)}
     frame |= {(-1, 0, -2), (-1, 1, -2), (0, 0, -2)}
     frame |= {(7, y, z) for y in range(-2, 3) for z in (-2, -1, 0)}
-    frame |= {(6, 2, -1), (6, 3, -4), (6, 3, -5), (6, 2, -5), (6, 1, -5)}
+    frame |= {(6, 2, -1), (6, 3, -4), (6, 2, -4)}
     return [part('Anahtar', 'FFB329', 0, k), part('Gövde', '423D7E', 0, frame, True),
             part('Gümüş Kapak', 'DCE6F5', 1, silver), part('Kırmızı', 'FF5A52', 1, red),
             part('Mavi', '4BC8FF', 0, blue), part('Yeşil', '42DFA8', 2, green)]

@@ -31,7 +31,9 @@ public static class MoonBuild
             "echo","lift","cocoon","auger","duet",
             "kutup","kemer","sarkac","pusula","kervan",
             "kiragi","koz","mercan","kubbe","firtina",
-            "buzul","sarnic","can","saat","safak"
+            "buzul","sarnic","can","saat","safak",
+            "usturlab","mercek","muhur","mahzen","kopru",
+            "cini","kama","terazi","kule","dolunay"
         };
         game.backdrops = new Texture2D[ids.Length];
         for (int i = 2; i < ids.Length; i++)
