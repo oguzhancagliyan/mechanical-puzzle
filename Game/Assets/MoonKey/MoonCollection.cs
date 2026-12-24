@@ -195,7 +195,8 @@ public sealed partial class MoonGame
         muted=!muted;
         PlayerPrefs.SetInt(Save+"mute",muted?1:0);
         PlayerPrefs.Save();
-        Play(pick);
+        EnsureMusic();
+        PlayUi();
     }
 
     void LayoutCollection()

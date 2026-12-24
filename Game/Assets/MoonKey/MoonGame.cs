@@ -22,8 +22,10 @@ public sealed partial class MoonGame : MonoBehaviour
     bool ShowcasePlay => screen==ScreenKind.Play;
 
     Camera lens;
-    AudioSource audioOut;
-    AudioClip pick, click, contact, chime, release, undoClip, chestClip, uiTap;
+    AudioSource audioOut, musicOut;
+    AudioClip pick, click, contact, chime, release, undoClip, chestClip, uiTap, ambientMusic;
+    int harmonicStep;
+    static readonly float[] harmonicPitches = { 1f, 1.059f, 1.122f, 1.189f, 1.26f, 1.122f };
     TableData level;
     TableData[] chapters;
     float wonAt, extension;
@@ -89,6 +91,10 @@ public sealed partial class MoonGame : MonoBehaviour
         backdrop.transform.localPosition=Vector3.forward*30;
         backdrop.GetComponent<Renderer>().sharedMaterial=new Material(sky);
         audioOut=gameObject.AddComponent<AudioSource>();
+        musicOut=gameObject.AddComponent<AudioSource>();
+        musicOut.loop=true;
+        musicOut.playOnAwake=false;
+        musicOut.volume=0f;
         pick=Resources.Load<AudioClip>("Audio/Select");
         click=Resources.Load<AudioClip>("Audio/Settle");
         contact=Resources.Load<AudioClip>("Audio/Contact");
@@ -97,15 +103,40 @@ public sealed partial class MoonGame : MonoBehaviour
         undoClip=Resources.Load<AudioClip>("Audio/Undo");
         chestClip=Resources.Load<AudioClip>("Audio/ChestOpen");
         uiTap=Resources.Load<AudioClip>("Audio/UiTap");
+        ambientMusic=Resources.Load<AudioClip>("Audio/AmbientMusic");
         muted=PlayerPrefs.GetInt(Save+"mute")==1;
+        if(ambientMusic)
+        {
+            musicOut.clip=ambientMusic;
+            if(!muted)musicOut.Play();
+        }
         chapters=Array.ConvertAll(locks,l=>JsonUtility.FromJson<TableData>(l.level.text));
         SetupHud();
         SetupCollection();
         Home();
     }
 
-    void Play(AudioClip clip, float vol = .65f) { if(!muted && clip)audioOut.PlayOneShot(clip, vol); }
-    void PlayUi() { Play(uiTap ? uiTap : pick, .55f); }
+    void Play(AudioClip clip, float vol = .65f, float pitch = 1f)
+    {
+        if(muted || !clip)return;
+        audioOut.pitch=pitch;
+        audioOut.PlayOneShot(clip, vol);
+    }
+    void PlayUi() { Play(uiTap ? uiTap : pick, .52f, 1f); }
+    void EnsureMusic()
+    {
+        if(!musicOut || !ambientMusic)return;
+        if(muted){ if(musicOut.isPlaying)musicOut.Pause(); return; }
+        if(!musicOut.isPlaying)musicOut.Play();
+    }
+    void TickMusic()
+    {
+        if(!musicOut || !ambientMusic)return;
+        float target=muted ? 0f : (screen==ScreenKind.Play && Won) ? .14f : modal==ModalKind.AdPlaying ? .06f : .28f;
+        musicOut.volume=Mathf.MoveTowards(musicOut.volume, target, Time.unscaledDeltaTime * .45f);
+        if(muted && musicOut.isPlaying && musicOut.volume<=.005f)musicOut.Pause();
+        else if(!muted && !musicOut.isPlaying && (Input.GetMouseButtonDown(0) || Input.touchCount>0))musicOut.Play();
+    }
 
     void MakeBells()
     {
@@ -796,8 +827,12 @@ public sealed partial class MoonGame : MonoBehaviour
     {
         Record(false);
         OnCommittedMove();
-        if(Echo && selected>=2)Play(bells[selected-2]);
-        else Play(click);
+        if(Echo && selected>=2)Play(bells[selected-2], .68f, 1f);
+        else
+        {
+            float p=harmonicPitches[harmonicStep++ % harmonicPitches.Length];
+            Play(click, .62f, p);
+        }
         if(motor.CanExit(0,-1))selected=0;
         else if(Emanet && motor.EmanetAligned())selected=4;
         else if(Lift && selected==0 && motor.Carrying(2))selected=2;
@@ -928,6 +963,7 @@ public sealed partial class MoonGame : MonoBehaviour
         LayoutCollection();
         TickLives();
         TickAdPlayback();
+        TickMusic();
         if(!held && animating<0)
             extension=Mathf.MoveTowards(extension,KeyExtension(),Time.unscaledDeltaTime*11);
         if(turning)
