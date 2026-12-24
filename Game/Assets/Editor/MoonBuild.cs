@@ -1,0 +1,116 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+// The experiment has its own scene, assets and save keys. It does not replace the Alpha startup scene.
+public static class MoonBuild
+{
+    const string Folder = "Assets/MoonKey/";
+    const string Scene = Folder+"Moon.unity";
+
+    [MenuItem("Geçme/Ay Kapısı/Sahneyi hazırla")]
+    public static void Prepare()
+    {
+        if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var game = new GameObject("Ay Kapısı").AddComponent<MoonGame>();
+        game.sky = AssetDatabase.LoadAssetAtPath<Shader>(Folder+"Sky.shader");
+        game.lacquer = AssetDatabase.LoadAssetAtPath<Shader>(Folder+"Lacquer.shader");
+        game.dawn = AssetDatabase.LoadAssetAtPath<Shader>(Folder+"Dawn.shader");
+        game.bay = AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"MoonBay.png");
+        game.eclipse = AssetDatabase.LoadAssetAtPath<Shader>(Folder+"Eclipse.shader");
+        game.eclipseBay = AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"EclipseBay.png");
+        game.relic = AssetDatabase.LoadAssetAtPath<Shader>(Folder+"Relic.shader");
+        game.dawnTitle = AssetDatabase.LoadAssetAtPath<Font>(Folder+"CormorantGaramond-SemiBold.ttf");
+        game.miniatures = AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"Miniatures.png");
+        var ids = new[]{
+            "dawn","eclipse","shadow","tide","maze","lantern","return","twins","mosaic","orbit",
+            "echo","lift","cocoon","auger","duet",
+            "kutup","kemer","sarkac","pusula","kervan",
+            "kiragi","koz","mercan","kubbe","firtina",
+            "buzul","sarnic","can","saat","safak"
+        };
+        game.backdrops = new Texture2D[ids.Length];
+        for (int i = 2; i < ids.Length; i++)
+        {
+            string texPath = Folder+"Backdrops/"+(i+1).ToString("00")+"_"+ids[i]+".png";
+            var imp = AssetImporter.GetAtPath(texPath) as TextureImporter;
+            if (imp != null && (imp.maxTextureSize != 1024 || imp.mipmapEnabled || !imp.crunchedCompression || imp.wrapMode != TextureWrapMode.Clamp))
+            {
+                imp.maxTextureSize = 1024;
+                imp.mipmapEnabled = false;
+                imp.crunchedCompression = true;
+                imp.compressionQuality = 85;
+                imp.wrapMode = TextureWrapMode.Clamp;
+                imp.SaveAndReimport();
+            }
+            game.backdrops[i] = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+        }
+        game.locks = Array.ConvertAll(ids, id => {
+            string dir=Folder+"Art/"+id+"/";
+            var level=AssetDatabase.LoadAssetAtPath<TextAsset>(dir+"Level.json");
+            var pieces=new TextAsset[JsonUtility.FromJson<TableData>(level.text).pieces.Length];
+            for(int i=0;i<pieces.Length;i++)pieces[i]=AssetDatabase.LoadAssetAtPath<TextAsset>(dir+"Piece"+i+".json");
+            return new MoonGame.Lock { level=level, pieces=pieces };
+        });
+        EditorSceneManager.SaveScene(scene,Scene);
+    }
+
+    public static void Build()
+    {
+        var product=PlayerSettings.productName;
+        var originalSdk=PlayerSettings.iOS.sdkVersion;
+        var architecture=PlayerSettings.iOS.simulatorSdkArchitecture;
+        var identifier=PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS);
+        var compression=PlayerSettings.WebGL.compressionFormat;
+        var fallback=PlayerSettings.WebGL.decompressionFallback;
+        try { BuildActiveTarget(); }
+        finally
+        {
+            PlayerSettings.productName=product;
+            PlayerSettings.iOS.sdkVersion=originalSdk;
+            PlayerSettings.iOS.simulatorSdkArchitecture=architecture;
+            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS,identifier);
+            PlayerSettings.WebGL.compressionFormat=compression;
+            PlayerSettings.WebGL.decompressionFallback=fallback;
+            AssetDatabase.SaveAssets();
+        }
+    }
+
+    static void BuildActiveTarget()
+    {
+        if (!File.Exists(Scene)) Prepare();
+        var target=EditorUserBuildSettings.activeBuildTarget;
+        string output=Path.GetFullPath("../Builds/MoonKey");
+        Directory.CreateDirectory(output);
+        string path;
+        switch(target)
+        {
+            case BuildTarget.WebGL:
+                path="Web";
+                PlayerSettings.WebGL.compressionFormat=WebGLCompressionFormat.Gzip;
+                PlayerSettings.WebGL.decompressionFallback=true;
+                break;
+            case BuildTarget.iOS:
+                bool device=Array.IndexOf(Environment.GetCommandLineArgs(),"-moonDevice")>=0;
+                PlayerSettings.iOS.sdkVersion=device?iOSSdkVersion.DeviceSDK:iOSSdkVersion.SimulatorSDK;
+                if(!device)PlayerSettings.iOS.simulatorSdkArchitecture=AppleMobileArchitectureSimulator.ARM64;
+                else PlayerSettings.productName="Ay Kapısı";
+                PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS,"studio.gecme.moon");
+                path=device?"Device":"Simulator";
+                break;
+            case BuildTarget.StandaloneOSX:
+                PlayerSettings.productName="AyKapisi";
+                path="AyKapisi.app";
+                break;
+            default: throw new InvalidOperationException("Use WebGL, standalone macOS or iOS.");
+        }
+        var result=BuildPipeline.BuildPlayer(new[]{Scene},Path.Combine(output,path),target,BuildOptions.None);
+        if(result.summary.result!=BuildResult.Succeeded)throw new Exception("Build failed");
+        if(target==BuildTarget.WebGL)
+            File.Copy("../tools/moon_web.html",Path.Combine(output,path,"index.html"),true);
+    }
+}

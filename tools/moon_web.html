@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Geçme · Ay Kapısı</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse,#302443,#100e21);height:100vh;height:100dvh;display:grid;place-items:center;color:#fff9ed;font:600 17px system-ui;overflow:hidden}
+/* Keep Unity’s backing buffer out of grid sizing on high-DPI screens. */
+canvas{width:min(100vw,54vh);height:100vh;height:100dvh;display:block;outline:none;touch-action:none;box-shadow:0 0 100px #0e0c1e99}
+@media (max-aspect-ratio:3/4){canvas{width:100vw}}
+#load{position:absolute;text-align:center}
+progress{display:block;height:6px;margin:18px auto;accent-color:#ffcf70}
+</style>
+<canvas id="game" aria-label="Geçme" tabindex="0"></canvas>
+<div id="load">✦ &nbsp; Ay Kapısı &nbsp; ✦<progress max="1"></progress></div>
+<script src="Build/Web.loader.js"></script>
+<script>
+const game=document.getElementById("game"), loading=document.getElementById("load");
+game.oncontextmenu=e=>e.preventDefault();
+createUnityInstance(game,{
+  dataUrl:"Build/Web.data.unityweb",
+  frameworkUrl:"Build/Web.framework.js.unityweb",
+  codeUrl:"Build/Web.wasm.unityweb",
+  streamingAssetsUrl:"StreamingAssets",
+  companyName:"Gecme", productName:"AyKapisi",productVersion:"1",
+  devicePixelRatio:Math.min(devicePixelRatio,2)
+},p=>loading.querySelector("progress").value=p)
+.then(()=>{loading.remove();game.focus()})
+.catch(error=>{loading.textContent="Oyun yüklenemedi. "+error});
+</script>
+</html>

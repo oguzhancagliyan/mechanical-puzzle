@@ -1,0 +1,21 @@
+[
+  {
+    "order": 1,
+    "id": "watchmakers-lock",
+    "budget": 30,
+    "trials": 100,
+    "solver_won": true,
+    "solver_moves": 10,
+    "solver_prep": 5,
+    "solver_post_prep": 4,
+    "solver_max_chain": 3,
+    "random_win_rate": 0.03,
+    "random_avg_moves": 23.0,
+    "random_direct_exit_ratio": 0.05,
+    "random_vs_solver_cost": 99.3,
+    "greedy_win_rate": 0.7,
+    "greedy_avg_moves": 19.8,
+    "greedy_direct_exit_ratio": 0.341,
+    "greedy_vs_solver_cost": 3.26
+  }
+]

@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+
+class Locks
+{
+    static readonly bool[][] Fits = /* fits */;
+
+    static void Main()
+    {
+        var earned=new[]{true,false,true,false};
+        if(MoonJournal.Next(earned,2)!=3 || MoonJournal.Next(earned,4)!=1 ||
+           MoonJournal.Next(new[]{true,true},1)!=-1)throw new Exception("Progress order");
+        // CASES
+    }
+
+    // Golden paths are independent of the hint search. Replay the UI sweep + detach contract.
+    static void Replay(MoonDrive start, params (int piece, int slot, int delta)[] moves)
+    {
+        var test=start.Copy();
+        foreach(var m in moves)
+        {
+            float from=test.Offset(m.piece,m.slot);
+            float at=test.Slide(m.piece,m.slot,m.delta,out bool exit);
+            if(at!=from+m.delta) throw new Exception("Blocked reference path");
+            if(exit && !test.FinishExit(m.piece,m.slot,Math.Sign(m.delta)))
+                throw new Exception("Exit did not detach");
+        }
+        if(!test.Removed(0)) throw new Exception("Key did not leave the lock");
+    }
+
+    // Relaunch after each stroke. Verify the saved game and all undo frames,
+    // then resume from the reconstructed state rather than the original.
+    static void CheckResume(MoonDrive start)
+    {
+        var journal=new MoonJournal();
+        var path=start.Copy();
+        var keys=new List<string>();
+        while(!path.Removed(0))
+        {
+            if(!KeyPath.Next(path,out var hint) || keys.Count>16)throw new Exception("Bad saved path");
+            keys.Add(KeyPath.Key(path));
+            int delta=hint.Target-(int)path.Offset(hint.Piece,hint.Slot);
+            path.Move(hint.Piece,hint.Slot,delta);
+            if(path.Removed(0))break;
+            journal.Add(hint.Piece,hint.Slot,delta,path.Removed(hint.Piece));
+            var restored=start.Copy();
+            var stack=new Stack<MoonDrive>();
+            var saved=journal.Encode();
+            var copy=new MoonJournal();
+            if(copy.Restore(saved+";broken",ref restored,stack) || stack.Count!=0 ||
+               KeyPath.Key(restored)!=KeyPath.Key(start))throw new Exception("Partial restore");
+            if(!copy.Restore(saved,ref restored,stack) || KeyPath.Key(restored)!=KeyPath.Key(path) ||
+                stack.Count!=keys.Count)throw new Exception("Resume mismatch");
+            for(int i=keys.Count-1;i>=0;i--)
+            {
+                if(KeyPath.Key(stack.Pop())!=keys[i])throw new Exception("Missing undo frame");
+                copy.Undo();
+            }
+            if(copy.Encode()!="")throw new Exception("Undo left a checkpoint");
+            path=restored;
+        }
+    }
+
+    static void Run(string name, MoonDrive start, int minimum, int expected)
+    {
+        if(name=="shadow")Replay(start,(2,0,1),(3,0,-1),(4,0,-1),(0,0,-5));
+        if(name=="tide")Replay(start,(2,0,-1),(0,0,-2),(2,0,1),(0,0,-2),(2,0,-1),(0,0,-2));
+        if(name=="maze")Replay(start,(0,1,2),(0,0,-2),(2,0,-1),(0,1,-4),(0,0,-2),(2,0,1),(0,1,2),(0,0,-2));
+        if(name=="lantern")Replay(start,(4,0,-1),(2,0,-1),(3,0,1),(0,0,-6));
+        if(name=="return")Replay(start,(3,0,1),(0,0,1),(2,0,-2),(0,0,-4));
+        if(name=="twins")Replay(start,(3,0,-1),(2,0,6),(3,0,1),(4,0,2),(0,0,-5));
+        if(name=="mosaic")Replay(start,(8,0,-2),(2,0,1),(0,0,-2),(6,0,1),(7,0,1),(4,0,-1),(9,0,-1),(0,0,-4));
+        if(name=="orbit")
+        {
+            Replay(start,(4,0,1),(4,0,1),(3,0,1),(3,0,1),(2,0,1),(0,0,-5));
+            var dial=start.Copy();
+            if(dial.Move(0,0,-7)!=-1)throw new Exception("Passed a closed inner band");
+            dial.Move(2,0,-1);
+            if(dial.Move(0,0,-7)!=-3 || dial.CanSlide(4,0,1))throw new Exception("Pin failed to bind middle band");
+        }
+        if(name=="echo")
+        {
+            Replay(start,(2,0,-1),(3,0,-1),(4,0,-1),(5,0,1),(7,0,1),(0,0,-7));
+            var played=start.Copy();
+            foreach(int hit in new[]{-2,-3,-4,5,7})
+            {
+                int i=Math.Abs(hit);
+                float from=played.Offset(i);
+                foreach(float t in new[]{.001f,.04f,.625f,.162f,.98f,1f})
+                    played.Slide(i,0,from+Math.Sign(hit)*t-played.Offset(i),out _);
+            }
+            if(!played.CanExit(0,-1))throw new Exception("Bar drift after reversal");
+        }
+        if(name=="lift")
+        {
+            Replay(start,(0,0,-2),(2,0,2),(0,0,-2),(3,0,-3),(0,0,-2));
+            var car=start.Copy();
+            car.Move(0,0,-2);
+            car.Move(2,0,1.25f);
+            if(car.Offset(0,1)!=1.25f || car.CanSlide(0,1) || car.CanSlide(0,-1))
+                throw new Exception("Key slipped between floors");
+            car.Move(2,0,-.75f);
+            if(car.Offset(0,1)!=.5f || !car.Carrying(2))throw new Exception("Lost key on reversal");
+        }
+        if(name=="cocoon")Replay(start,(0,0,1),(5,0,-1),(4,0,-3),(3,0,5),(2,0,5),(5,0,1),(0,0,-5));
+        if(name=="auger")Replay(start,(0,1,1),(0,0,-2),(0,1,1),(0,1,1),(0,0,-2),(0,1,1),(0,0,-2));
+        if(name=="duet")Replay(start,(0,1,-2),(2,0,1),(0,0,-4),(0,1,2),(2,0,-1),(0,0,2),(0,1,2),(3,0,-1),(0,0,-4));
+        if(name=="kutup")Replay(start,(2,0,-1),(0,0,-3),(2,0,1),(5,0,1),(4,0,1),(3,0,-1),(0,0,-3));
+        if(name=="kemer")Replay(start,(3,0,-1),(4,0,1),(2,0,1),(0,0,-2),(2,0,-1),(4,0,-1),(3,0,1),(0,0,-6));
+        if(name=="sarkac")Replay(start,(3,0,1),(4,0,1),(2,0,-1),(0,0,-2),(2,0,1),(4,0,-1),(3,0,-1),(5,0,-1),(0,0,-3),(3,0,1),(5,0,1),(4,0,1),(2,0,-1),(0,0,-3));
+        if(name=="pusula")Replay(start,(0,1,-2),(0,0,-3),(2,0,1),(0,1,2),(3,0,1),(0,0,-3));
+        if(name=="kervan")Replay(start,(3,0,1),(4,0,1),(5,0,1),(2,0,-1),(0,0,-2),(2,0,1),(5,0,-1),(4,0,-1),(0,0,-7));
+        if(name=="kiragi")Replay(start,(0,0,-1),(5,0,-1),(3,0,1),(4,0,-1),(2,0,1),(0,0,-5));
+        if(name=="koz")Replay(start,(0,0,1),(4,0,-1),(3,0,1),(2,0,5),(3,0,-1),(4,0,1),(0,0,-7));
+        if(name=="mercan")Replay(start,(0,0,-2),(4,0,-1),(3,0,1),(2,0,1),(0,0,-3));
+        if(name=="kubbe")Replay(start,(3,0,-1),(5,0,-1),(4,0,1),(0,0,-2),(4,0,-1),(5,0,1),(2,0,1),(0,0,-5));
+        if(name=="firtina")Replay(start,(0,1,2),(0,0,-2),(2,0,2),(3,0,1),(0,1,-4),(0,0,-2),(4,0,2),(0,1,2),(0,0,-2));
+        if(name=="buzul")Replay(start,(5,0,1),(4,0,-1),(3,0,-1),(2,0,1),(0,0,-2),(2,0,-1),(3,0,1),(4,0,1),(0,0,-4));
+        if(name=="sarnic")Replay(start,(5,0,-1),(6,0,1),(2,0,1),(3,0,1),(4,0,1),(0,0,-9));
+        if(name=="can")Replay(start,(3,0,-1),(0,0,1),(4,0,1),(2,0,-2),(0,0,-6));
+        if(name=="saat")Replay(start,(0,1,1),(2,0,-1),(0,0,-2),(0,1,-2),(2,0,1),(4,0,1),(3,0,1),(0,0,-2),(0,1,1),(0,0,-2));
+        if(name=="safak")Replay(start,(0,1,-2),(0,0,-2),(5,0,1),(4,0,-1),(3,0,2),(0,1,4),(2,0,4),(0,0,-2),(0,1,-2),(0,0,-2));
+        CheckResume(start);
+        var states = new Queue<MoonDrive>();
+        states.Enqueue(start);
+        var seen = new HashSet<string>();
+        int max = 0;
+        while (states.Count > 0)
+        {
+            var state = states.Dequeue();
+            if(!seen.Add(KeyPath.Key(state)))continue;
+            if(seen.Count>3500)throw new Exception("Large space "+name);
+            if(name=="auger")
+            {
+                int depth=-(int)state.Offset(0);
+                var fits=Fits[(int)state.Offset(0,1)&3];
+                if(!fits[depth] || fits[depth+1]!=state.CanSlide(0,-1) ||
+                   (depth>0 && fits[depth-1])!=state.CanSlide(0,1))
+                    throw new Exception("Rotary stops disagree with gate geometry");
+                var between=state.Copy();
+                if(between.Slide(0,1,.5f,out _)!=state.Offset(0,1) &&
+                   (between.CanSlide(0,-1) || between.CanSlide(0,1)))
+                    throw new Exception("Partially turned pin passed a gate");
+            }
+            if(name=="orbit")
+            {
+                // A closed band may not occupy the pin's cell. Check the actual
+                // neighbours moved by each input, including those moved indirectly.
+                int radius=(int)-state.Offset(0);
+                if(radius>=2 && radius<=4)
+                {
+                    if(state.Angle(radius)%4!=0)throw new Exception("Ring crossed pin");
+                    for(int dial=2;dial<=4;dial++)
+                    {
+                        var spun=state.Copy();
+                        spun.Slide(dial,0,.5f,out _);
+                        if(spun.Angle(radius)!=state.Angle(radius))throw new Exception("Coupled ring crossed pin");
+                    }
+                }
+            }
+            var path = state.Copy();
+            int steps = 0;
+            while (!path.Removed(0))
+            {
+                if (!KeyPath.Next(path, out var hint) || ++steps > 16) throw new Exception("Dead end");
+                float delta = hint.Target - path.Offset(hint.Piece,hint.Slot);
+
+                // A clear pull runs to separation automatically in the view.
+                if (path.CanExit(hint.Piece, hint.Slot, Math.Sign(delta)) &&
+                    hint.Target != path.ExitTarget(hint.Piece, hint.Slot, Math.Sign(delta))) throw new Exception("Premature stop");
+                if (delta == 0 || path.Move(hint.Piece,hint.Slot,delta)!=hint.Target) throw new Exception("Unreachable hint");
+            }
+            if (state == start && steps != minimum) throw new Exception(name+" opening path "+steps);
+            max = Math.Max(max, steps);
+            for (int i=0; i<state.Count; i++)
+            for (int slot=0; slot<state.AxisCount(i); slot++)
+            for (int sign=-1; sign<=1; sign+=2)
+            {
+                if(state.Removed(i))continue;
+                var next = state.Copy();
+                float offset = next.Offset(i,slot);
+                next.Move(i,slot,sign);
+                // A long swipe must not jump over any stop that blocks a sequence of short swipes.
+                var fast=state.Copy();
+                fast.Move(i,slot,sign*64);
+                var slow=state.Copy();
+                for(int n=0; n<64 && !slow.Removed(i); n++)
+                {
+                    float prior=slow.Offset(i,slot);
+                    slow.Move(i,slot,sign);
+                    if(slow.Offset(i,slot)==prior)break;
+                }
+                if(fast.Removed(i)!=slow.Removed(i) || fast.Offset(i,slot)!=slow.Offset(i,slot))
+                    throw new Exception(name+" sweep mismatch");
+                if(!next.Removed(i) && next.Offset(i,slot)!=offset)
+                {
+                    var reverse=next.Copy();
+                    if(reverse.Move(i,slot,-sign)!=offset || reverse.Removed(i))
+                        throw new Exception(name+" irreversible move");
+                }
+                if(next.Removed(i) && i!=0)
+                {
+                    if(!((name=="twins" || name=="koz" || name=="safak") && i==2 || name=="cocoon" && i>=2 && i<=4))throw new Exception("Lost captive slider "+name+" "+i);
+                    states.Enqueue(next);
+                }
+                if (!next.Removed(i) && next.Offset(i,slot)!=offset) states.Enqueue(next);
+            }
+        }
+        if(seen.Count!=expected) throw new Exception(name+" reachable count "+seen.Count);
+        Console.WriteLine($"{name}: {seen.Count} reachable stops, all solved, opening {minimum}, max {max}");
+    }
+}

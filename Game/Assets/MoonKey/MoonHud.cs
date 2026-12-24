@@ -1,0 +1,442 @@
+using UnityEngine;
+
+public sealed partial class MoonGame
+{
+    readonly Color white=StudioArt.Hex("FFF9F4"), gold=StudioArt.Hex("FFD673"),
+        lilac=StudioArt.Hex("CCC6EB"), ink=StudioArt.Hex("241C40"), panel=StudioArt.Hex("332950");
+    Font regular,bold;
+    GUIStyle style;
+    float scale,left,right,top,bottom,mid;
+    Rect levels,sound,undo,reset,help,recenter,advance;
+    Rect[] rows;
+    Rect previousPage,nextPage;
+    int page;
+    const int PageSize=5;
+    string chapterLabel,winCaption;
+
+    void SetupHud()
+    {
+        rows=new Rect[PageSize];
+        regular=Resources.Load<Font>("Type/Barlow-Regular");
+        bold=Resources.Load<Font>("Type/Barlow-SemiBold");
+        Layout();
+    }
+
+    void Layout()
+    {
+        var safe=Screen.safeArea;
+        scale=Mathf.Min(safe.width/390f,safe.height/715f);
+        mid=safe.center.x/scale;
+        left=mid-174;
+        right=mid+174;
+        top=(Screen.height-safe.yMax)/scale+18;
+        bottom=(Screen.height-safe.yMin)/scale-22;
+        levels=new Rect(left,top,46,46);
+        sound=new Rect(right-46,top,46,46);
+        undo=new Rect(left,bottom-66,65,65);
+        reset=new Rect(left+76,bottom-66,65,65);
+        recenter=new Rect(left+152,bottom-66,65,65);
+        help=new Rect(right-118,bottom-66,118,65);
+        advance=new Rect(mid-139,bottom-100,278,60);
+        for(int i=0;i<rows.Length;i++)rows[i]=new Rect(mid-151,(top+bottom)*.5f-50-(rows.Length-2)*38+i*76,302,64);
+        previousPage=new Rect(mid-157,rows[0].y-67,54,50);
+        nextPage=new Rect(mid+103,rows[0].y-67,54,50);
+    }
+
+    Vector2 GuiPoint(Vector2 p) => new Vector2(p.x,Screen.height-p.y)/scale;
+
+    bool ActionAt(Vector2 p)
+    {
+        if(screen!=ScreenKind.Play)return Browse(p);
+        if(levels.Contains(p)){OpenPicker();return true;}
+        if(sound.Contains(p)){ToggleSound();return true;}
+        if(Won)
+        {
+            if(advance.Contains(p))
+            {
+                if(nextLock<0)OpenCollection();
+                else StartLevel(nextLock);
+            }
+            else if(new Rect(mid-100,bottom-39,200,48).Contains(p))StartLevel(chapter,true);
+            else if(reward.Contains(p))Inspect(chapter);
+            return true;
+        }
+        if(undo.Contains(p))Undo();
+        else if(reset.Contains(p)){StartLevel(chapter,true);Play(click);}
+        else if(recenter.Contains(p)){ResetCamera();Play(pick);}
+        else if(help.Contains(p))Suggest();
+        else return false;
+        return true;
+    }
+
+    Vector2 ArrowPosition(int dir,int lane)
+    {
+        var axis=Project(selected,lane);
+        var d=new Vector2(axis.x,-axis.y).normalized*dir;
+        var body=bodies[selected];
+        Vector3 pivot=body.bounds.center;
+        float reach=selected==0?1.65f:selected==4?1.8f:2.4f;
+        if(motor.Dial(selected))
+        {
+            pivot=new Vector3(1,selected,-1.46f);
+            reach=1.45f;
+        }
+        else if(chapter>=15)
+        {
+            reach=1.45f;
+            if(selected==0)
+            {
+                if(level.id=="pusula" || level.id=="firtina" || level.id=="safak")
+                {
+                    pivot=body.transform.position+new Vector3(4,0,-2);
+                    reach=1.22f;
+                }
+                else if(level.id=="mercan")
+                {
+                    pivot=body.transform.position+new Vector3(3,0,-2);
+                    reach=1.22f;
+                }
+                else if(level.id=="saat")
+                {
+                    pivot=body.transform.position+new Vector3(4,0,0);
+                    reach=1.35f;
+                }
+                else if(level.id=="can")
+                {
+                    pivot=body.transform.position+new Vector3(2,0,-1.5f);
+                    reach=1.35f;
+                }
+                else
+                {
+                    pivot=body.transform.position+Vector3.left*3;
+                    reach=1.65f;
+                }
+            }
+            else if(RearLock && selected>1)
+            {
+                pivot.z=1;
+                reach=1.55f;
+            }
+            else if(level.id=="kubbe" && selected>=2 && selected<=4)
+            {
+                pivot.z=-1;
+                reach=2.6f;
+            }
+            else if((RemovableWedge || DawnFinale) && selected==2)
+            {
+                pivot=body.transform.position+new Vector3(RemovableWedge?1.5f:.5f,3.5f,-1.5f);
+                reach=1.6f;
+            }
+            else reach=1.55f;
+        }
+        else if(chapter>=10)
+        {
+            reach=1.45f;
+            if(selected==0)
+            {
+                var local=Auger ? (lane==1?new Vector3(-3,0,0):new Vector3(4,0,0)) :
+                    new Vector3(Echo?5:Cocoon?2:4,0,Duet?0:-1);
+                pivot=body.transform.position+local;
+                reach=Auger && lane==1?2.15f:1.22f;
+            }
+            else if(Echo)reach=1.9f;
+            else if(Lift)reach=2.05f;
+        }
+        else if(chapter>=5)
+        {
+            if(selected==0)
+            {
+                pivot=body.transform.position+new Vector3(Orrery?1:Lantern?4:Mosaic?3:2,0,-1);
+                reach=1.22f;
+            }
+            else if(Twins && selected==2)
+            {
+                pivot=body.transform.position+new Vector3(1,4,-2);
+                reach=1.65f;
+            }
+            else if(Lantern)
+            {
+                pivot.z=-1;
+                reach=3.1f;
+            }
+            else reach=1.34f;
+        }
+        else if(Maze)
+        {
+            if(selected==0)pivot=body.transform.position+new Vector3(4,0,-2);
+            reach=selected==0?1.25f:1.65f;
+        }
+        else if(Shuttle)
+        {
+            pivot=body.transform.position+(selected==0?new Vector3(4,0,-1):new Vector3(1,0,-1));
+            reach=selected==0?1.2f:2.85f;
+        }
+        else if(RearLock && selected!=0)
+        {
+            pivot.z=1;
+            reach=selected==3?1.2f:1.85f;
+        }
+        else if(selected==0)pivot=body.transform.position+Vector3.left*3;
+        else if(selected==4)pivot=body.transform.position+new Vector3(0,-2,-2);
+        else pivot=body.transform.position+new Vector3(selected==2?1:-1,.5f,-1);
+        var pos=GuiPoint(lens.WorldToScreenPoint(pivot));
+        float length=reach*axis.magnitude/scale;
+        pos+=d*Mathf.Max(34,length);
+        return new Vector2(Mathf.Clamp(pos.x,left+11,right-11),Mathf.Clamp(pos.y,top+173,bottom-156));
+    }
+
+    bool VisibleArrow(int dir,int lane)
+    {
+        if(selected<0 || turning || Won || animating>=0 || held && moved)return false;
+        if(RearLock && selected>1 && !AtBack)return false;
+        if(hinted)return lane==hint.Slot && (hint.Target-motor.Offset(selected,lane))*dir>0;
+        return motor.CanSlide(selected,lane,dir);
+    }
+
+    int ArrowAt(Vector2 p,out int lane)
+    {
+        lane=0;
+        if(selected<0)return 0;
+        float nearest=26;
+        int result=0;
+        for(int l=0;l<motor.AxisCount(selected);l++)
+        for(int dir=-1;dir<=1;dir+=2)
+        {
+            if(!VisibleArrow(dir,l))continue;
+            float distance=Vector2.Distance(p,ArrowPosition(dir,l));
+            if(distance>=nearest)continue;
+            nearest=distance;
+            lane=l;
+            result=dir;
+        }
+        return result;
+    }
+
+    static void Box(Rect rect,Color color,float radius=0)
+    {
+        GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,color,0,radius);
+    }
+    static void Dot(Vector2 p,float r,Color color) =>
+        Box(new Rect(p.x-r,p.y-r,r*2,r*2),color,r);
+
+    static void Stroke(Vector2 a,Vector2 b,float weight,Color color)
+    {
+        var v=b-a;
+        var old=GUI.matrix;
+        GUI.matrix=old*Matrix4x4.TRS(a,Quaternion.Euler(0,0,Mathf.Atan2(v.y,v.x)*Mathf.Rad2Deg),Vector3.one);
+        Box(new Rect(-weight/2,-weight/2,v.magnitude+weight,weight),color,weight/2);
+        GUI.matrix=old;
+    }
+
+    static void Arc(Vector2 c,float radius,float start,float end,float weight,Color color)
+    {
+        Vector2 prev=default;
+        for(int i=0;i<=24;i++)
+        {
+            float a=Mathf.Lerp(start,end,i/24f)*Mathf.Deg2Rad;
+            var v=c+radius*new Vector2(Mathf.Cos(a),Mathf.Sin(a));
+            if(i>0)Stroke(prev,v,weight,color);
+            prev=v;
+        }
+    }
+    static void Pointer(Vector2 c,Vector2 d,float size,Color color)
+    {
+        Vector2 n=new Vector2(-d.y,d.x);
+        Stroke(c-d*size,c+d*size,2.5f,color);
+        Stroke(c+d*size,c+(d*.18f+n*.8f)*size,2.5f,color);
+        Stroke(c+d*size,c+(d*.18f-n*.8f)*size,2.5f,color);
+    }
+    void Label(float x,float y,float width,float height,string text,int size,Color color,bool heavy=true,Font face=null)
+    {
+        style.font=face?face:heavy?bold:regular;
+        style.fontSize=Mathf.RoundToInt(scale*size);
+        style.normal.textColor=color;
+        var matrix=GUI.matrix;
+        GUI.matrix=Matrix4x4.identity;
+        GUI.Label(new Rect(x*scale,y*scale,width*scale,height*scale),text,style);
+        GUI.matrix=matrix;
+    }
+
+    void Button(Rect r,bool bright=false)
+    {
+        if(ShowcasePlay)
+        {
+            float radius=r.height*.4f;
+            Box(new Rect(r.x,r.y+3,r.width,r.height),bright?new Color(.43f,.181f,.031f):new Color(0,0,.04f,.6f),radius);
+            Box(r,bright?new Color(1,.91f,.57f):new Color(1,.81f,.46f,.55f),radius);
+            Box(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),
+                bright?new Color(1,.66f,.216f):new Color(.009f,.025f,.082f),radius-1);
+            return;
+        }
+        Box(new Rect(r.x,r.y+3,r.width,r.height),bright?StudioArt.Hex("D99B37"):new Color(.03f,.02f,.1f,.44f),r.height*.42f);
+        Box(r,bright?gold:new Color(.91f,.89f,1,.11f),r.height*.42f);
+    }
+
+    void Star(Vector2 c,float r,Color color)
+    {
+        for(int i=-6;i<=6;i++)
+        {
+            float w=Mathf.Pow(1-Mathf.Abs(i/7f),2)*r;
+            Box(new Rect(c.x-w,c.y+r*i/7f-r/14,2*w,r/7+.3f),color);
+        }
+    }
+
+    void Header()
+    {
+        Button(levels);
+        SoundIcon();
+        GridIcon(levels.center);
+        DrawTitle();
+    }
+
+    void SoundIcon()
+    {
+        Button(sound);
+        var c=sound.center;
+        Box(new Rect(c.x-10,c.y-3,6,7),white,1);
+        for(int i=0;i<6;i++)Stroke(c+new Vector2(-6+i,-3-i*.9f),c+new Vector2(-6+i,3+i*.9f),1.6f,white);
+        if(muted)
+        {
+            Stroke(c+new Vector2(4,-3),c+new Vector2(10,3),2,white);
+            Stroke(c+new Vector2(4,3),c+new Vector2(10,-3),2,white);
+        }
+        else {Arc(c,5,-49,49,1.8f,white);Arc(c,9,-48,48,1.8f,white);}
+    }
+
+    void DrawTitle()
+    {
+        float y=top+23;
+        Star(new Vector2(mid-59,y),5,gold);
+        Star(new Vector2(mid+59,y),5,gold);
+        Label(mid-52,y-14,104,28,chapterLabel,14,gold);
+        if(ShowcasePlay)
+        {
+            Stroke(new Vector2(mid-95,y),new Vector2(mid-70,y),1,gold);
+            Stroke(new Vector2(mid+95,y),new Vector2(mid+70,y),1,gold);
+            Label(left,top+48,348,64,Won?"Kilit açıldı!":level.title,48,white,true,dawnTitle);
+        }
+        else Label(left,top+59,348,54,Won?"Kilit açıldı!":level.title,42,white);
+        Label(left,top+115,348,28,Won?winCaption:"Altın anahtarı çıkar.",19,lilac,false);
+    }
+
+    void Controls()
+    {
+        Button(undo);Button(reset);Button(recenter);Button(help,true);
+        var c=undo.center;
+        var color=history.Count>0?white:new Color(1,1,1,.35f);
+        Arc(c+new Vector2(3,1),8,-90,90,2.5f,color);
+        Stroke(c+new Vector2(3,-7),c+new Vector2(-9,-7),2.5f,color);
+        Stroke(c+new Vector2(-9,-7),c+new Vector2(-4,-12),2.5f,color);
+        Stroke(c+new Vector2(-9,-7),c+new Vector2(-4,-2),2.5f,color);
+        Stroke(c+new Vector2(3,9),c+new Vector2(-3,9),2.5f,color);
+        c=reset.center;
+        Arc(c,10,-137,149,2.3f,white);
+        Stroke(c+new Vector2(-8,-7),c+new Vector2(-8,-14),2.3f,white);
+        Stroke(c+new Vector2(-8,-7),c+new Vector2(-1,-7),2.3f,white);
+        c=recenter.center;
+        for(int i=0;i<4;i++)
+        {
+            float x=i%2==0?-1:1,y=i<2?-1:1;
+            var p=c+new Vector2(10*x,10*y);
+            Stroke(p,p-Vector2.right*x*5,2.1f,white);
+            Stroke(p,p-Vector2.up*y*5,2.1f,white);
+        }
+        Dot(c,3.6f,white);
+        c=help.center+new Vector2(-30,-2);
+        Arc(c,8,132,408,2,ink);
+        Stroke(c+new Vector2(-4,9),c+new Vector2(4,9),2,ink);
+        Stroke(c+new Vector2(-2,13),c+new Vector2(2,13),2,ink);
+        Label(help.x+46,help.y,61,65,"İpucu",18,ink);
+    }
+
+    void Guide()
+    {
+        int lanes=selected<0?0:motor.AxisCount(selected);
+        for(int lane=0;lane<lanes;lane++)
+        for(int sign=-1;sign<=1;sign+=2)
+        {
+            if(!VisibleArrow(sign,lane))continue;
+            var p=ArrowPosition(sign,lane);
+            var axis=Project(selected,lane);
+            Vector2 d=new Vector2(axis.x,-axis.y).normalized*sign;
+            float wave=.5f+.5f*Mathf.Sin(Time.unscaledTime*4);
+            var tint=hinted || selected==0?gold:white;
+            Dot(p,22+3*wave,new Color(tint.r,tint.g,tint.b,.13f));
+            Dot(p,17,tint);
+            Pointer(p+d*(wave-.5f)*2,d,8,ink);
+        }
+        string line;
+        if(Time.unscaledTime<messageUntil)line=message;
+        else if(RearLock && !AtBack && !motor.CanExit(0,-1))line="Kilidi çevir, arkasına bak";
+        else if(hinted && motor.Turning(selected,hint.Slot))line="Anahtarı çeyrek tur çevir";
+        else if(hinted && Echo && selected>=2)line=level.pieces[selected].name+" · Dokun";
+        else if(hinted && Cocoon && selected>1 && motor.CanExit(selected,(int)Mathf.Sign(hint.Target-motor.Offset(selected))))line=level.pieces[selected].name+" · Çıkar";
+        else if(hinted && motor.Dial(selected))line=level.pieces[selected].name+" · Çeyrek tur";
+        else if(hinted && Twins && selected==2)line="Gümüş anahtarı çıkar";
+        else if(hinted && RemovableWedge && selected==2 && motor.CanExit(2,1))line="Kırmızı kamayı çıkar";
+        else if(hinted && DawnFinale && selected==2 && motor.CanExit(2,1))line="Gümüş mührü çıkar";
+        else if(hinted && selected==0 && motor.CanExit(0,-1))line="Anahtarı çıkar";
+        else if(hinted)line=level.pieces[selected].name+" · "+Mathf.Abs(hint.Target-(int)motor.Offset(selected,hint.Slot))+" adım";
+        else if(selected==0 && motor.CanExit(0,-1))line="Şimdi anahtarı çek";
+        else if(RemovableWedge && !motor.Removed(2) && motor.CanExit(2,1))line="Kırmızı kamayı yukarı çek";
+        else if(DawnFinale && !motor.Removed(2) && motor.CanExit(2,1))line="Gümüş mührü yukarı çıkar";
+        else if(level.id=="saat")line="İki yıldız aynı anda ilerler";
+        else if(level.id=="mercan" && selected<=0)line="Mercan taşlarını kaydır, yolu aç";
+        else if((level.id=="kiragi" || level.id=="can") && selected<0)line="Derinlik pimlerini it veya çek";
+        else if(StarMaze && selected<=0)line="Yıldızı kanalda sürükle";
+        else if(Echo)line="Tuşlar komşularını da değiştirir";
+        else if(Lift)line=motor.Carrying(2)||motor.Carrying(3)?"Kabini yıldızla birlikte kaydır":"Yıldızı kabine taşı";
+        else if(Cocoon)line="Kafesi katman katman sök";
+        else if(Auger)line="Anahtarı döndürmek için dikey çek";
+        else if(Duet)line="İki yıldız aynı anda ilerler";
+        else if(Twins && !motor.Removed(2) && motor.CanExit(2,1))line="Gümüş anahtarı çek";
+        else if(Lantern)line="Üç pencereyi aynı hizaya getir";
+        else if(Hook && selected==3)line="Yeşil düğmeyi içeri it";
+        else if(Hook && selected<0)line="Anahtar iki yöne de gider";
+        else if(Twins && !motor.Removed(2))line="İki anahtar birbirini tutuyor";
+        else if(Mosaic && selected<0)line="Taşları kaydır, yıldızın yolunu aç";
+        else if(Orrery && selected>=2 && !motor.CanSlide(selected,1))line="Altın pim halkayı tutuyor";
+        else if(Orrery && selected>=2)line="Halkayı çevir veya oka dokun";
+        else if(Orrery)line="Halkaların yarıklarını sola hizala";
+        else if(Maze && selected<=0)line="Yıldızı kanalda sürükle";
+        else if(Shuttle && selected<0)line="Pembe dişler birlikte hareket eder";
+        else if(selected>=0 && !motor.CanSlide(selected,-1) && !motor.CanSlide(selected,1))line="Sıkıştı · Diğer sürgüyü dene";
+        else if(chapter==0 && history.Count==0 && selected==2 && Project(2).normalized.y>.8f)line="Kırmızı sürgüyü aşağı çek";
+        else if(selected>=0)line="Parçayı sürükle veya oka dokun";
+        else line="Hareket ettirmek için bir parça seç";
+        Label(left,bottom-153,348,30,line,18,white);
+        Label(left,bottom-121,348,23,Echo?"Bir tuşa dokun":Auger?"Yatay sürükleyerek anahtarı çek":Orrery?"Dış halkalar komşularını da çevirir":RearLock && !AtBack?"Boşlukta sağa veya sola sürükle":seenOrbit?(Input.touchSupported?"İki parmakla yakınlaştır":"Fare tekerleğiyle yakınlaştır"):"Boşlukta sürükle ve 360° çevir",14,lilac,false);
+    }
+
+    void OnGUI()
+    {
+        if(motor==null || Event.current.type!=EventType.Repaint)return;
+        if(style==null)style=new GUIStyle {alignment=TextAnchor.MiddleCenter};
+        var matrix=GUI.matrix;
+        GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        if(screen!=ScreenKind.Play)
+        {
+            DrawCollection();
+            GUI.matrix=matrix;
+            return;
+        }
+        Header();
+        if(Won)
+        {
+            float t=Time.unscaledTime-wonAt;
+            for(int i=0;i<9;i++)
+            {
+                float a=(i+.5f)*2.4f;
+                var direction=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
+                float radius=Mathf.SmoothStep(48,137+21*Mathf.Sin(i*6.7f),t/.66f);
+                Star(new Vector2(mid,(top+bottom)*.5f)+radius*direction,5+3*Mathf.Sin(t*3+i),gold);
+            }
+            DrawReward();
+            Button(advance,true);
+            Label(advance.x,advance.y,advance.width,advance.height,nextLock>=0?"Sonraki kilit":"Koleksiyonum",21,ink);
+            Label(mid-100,bottom-38,200,42,"Tekrar oyna",16,white);
+        }
+        else {Guide();Controls();}
+        GUI.matrix=matrix;
+    }
+}

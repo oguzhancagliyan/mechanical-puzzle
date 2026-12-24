@@ -1,0 +1,25 @@
+{
+  "id": "phase1-studio-depth",
+  "instructions": "Upgrade StudioArt.cs and StudioView.cs for Phase 1 visual depth and tactile piece feedback without altering camera framing, picking, palette identity, or gameplay mechanics.\n\nIn StudioArt.cs:\n- Preserve all existing public APIs (ColorOf, Hex, Enamel, Build), palette colors, and background color F1EDE5.\n- Replace disabled shadows with crisp, soft studio self-shadowing:\n  * QualitySettings.shadows = ShadowQuality.All;\n  * QualitySettings.shadowResolution = ShadowResolution.High;\n  * QualitySettings.shadowCascades = 2;\n  * QualitySettings.shadowDistance = 42f;\n  * QualitySettings.shadowProjection = ShadowProjection.CloseFit;\n- Replace flat ambient lighting with hemisphere depth using AmbientMode.Trilight:\n  * RenderSettings.ambientMode = AmbientMode.Trilight;\n  * RenderSettings.ambientSkyColor = Hex(\"D8DDE4\");\n  * RenderSettings.ambientEquatorColor = Hex(\"A8B0B8\");\n  * RenderSettings.ambientGroundColor = Hex(\"747A82\");\n- On the key directional light (Pencere ışığı):\n  * key.intensity = 1.24f;\n  * key.shadows = LightShadows.Soft;\n  * key.shadowStrength = 0.42f;\n  * key.shadowBias = 0.02f;\n  * key.shadowNormalBias = 0.28f;\n  * key.shadowNearPlane = 0.2f;\n- Keep the rim directional light (Dolgu ışığı) without shadows, and keep the custom softbox reflection cubemap.\n\nIn StudioView.cs:\n- Preserve all existing public properties and methods unchanged.\n- In LoadPieces, enable shadows on every piece MeshRenderer (mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; mr.receiveShadows = true;).\n- Track per-piece float[] releaseFlash (allocated in LoadPieces to count, initialized to 0f) and mesh local centers Vector3[] centers (initialized to mesh.bounds.center).\n- Add public Vector3 PieceCenter(int i) returning centers[i] (or Vector3.zero if out of range).\n- Add public void SetPieceVisual(int i, float scale, float flash, bool castShadows = true):\n  * Guards index bounds.\n  * Sets pieces[i].localScale = Vector3.one * Mathf.Max(0.001f, scale).\n  * Sets renderers[i].shadowCastingMode = castShadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off.\n  * Updates releaseFlash[i] = Mathf.Clamp01(flash) and calls UpdateEmission(i).\n- In UpdateEmission(int i), blend a warm highlight (StudioArt.Hex(\"FFF6E5\") * (releaseFlash[i] * 0.42f)) onto the emission color in addition to highlighted and contact highlights.\n- In Place(int i, Vector3 offset, bool removed), if removed is true, reset releaseFlash[i] = 0f and renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On after hiding so pieces are clean when re-enabled.\n- Return complete, clean C# files.",
+  "context": [
+    "Game/Assets/Scripts/StudioArt.cs",
+    "Game/Assets/Scripts/StudioView.cs"
+  ],
+  "outputs": [
+    "StudioArt.cs",
+    "StudioView.cs"
+  ],
+  "install": {
+    "StudioArt.cs": "Game/Assets/Scripts/StudioArt.cs",
+    "StudioView.cs": "Game/Assets/Scripts/StudioView.cs"
+  },
+  "tests": [
+    "{python}",
+    "{root}/checks/interlock/studio_depth.py"
+  ],
+  "verify": [
+    "{python}",
+    "{root}/checks/interlock/studio_depth.py",
+    "qa"
+  ]
+}
