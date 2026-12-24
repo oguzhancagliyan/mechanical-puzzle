@@ -82,6 +82,12 @@ public sealed partial class MoonGame
             pivot=new Vector3(1,selected,-1.46f);
             reach=1.45f;
         }
+        else if(Emanet)
+        {
+            if(selected==0){pivot=body.transform.position+Vector3.left*4;reach=1.4f;}
+            else if(selected==2 || selected==3){pivot=new Vector3(selected==2?-1f:2f,1.5f,-1.5f);reach=1.35f;}
+            else {pivot=body.bounds.center;reach=1.25f;}
+        }
         else if(chapter>=15)
         {
             reach=1.45f;
@@ -380,7 +386,8 @@ public sealed partial class MoonGame
         else if(hinted && motor.Turning(selected,hint.Slot))line="Anahtarı çeyrek tur çevir";
         else if(hinted && Echo && selected>=2)line=level.pieces[selected].name+" · Dokun";
         else if(hinted && Cocoon && selected>1 && motor.CanExit(selected,(int)Mathf.Sign(hint.Target-motor.Offset(selected))))line=level.pieces[selected].name+" · Çıkar";
-        else if(hinted && motor.Dial(selected))line=level.pieces[selected].name+" · Çeyrek tur";
+        else if(hinted && motor.Rotary(selected))line=level.pieces[selected].name+" · Çeyrek tur";
+        else if(hinted && Emanet && selected==4)line="İnciyi diğer çarka geçir";
         else if(hinted && Twins && selected==2)line="Gümüş anahtarı çıkar";
         else if(hinted && RemovableWedge && selected==2 && motor.CanExit(2,1))line=level.id=="koz"?"Kırmızı kamayı çıkar":level.id=="kule"?"Gümüş kapağı çıkar":"Gümüş kamayı çıkar";
         else if(hinted && DawnFinale && selected==2 && motor.CanExit(2,1))line="Gümüş mührü çıkar";
@@ -389,6 +396,9 @@ public sealed partial class MoonGame
         else if(selected==0 && motor.CanExit(0,-1))line="Şimdi anahtarı çek";
         else if(RemovableWedge && !motor.Removed(2) && motor.CanExit(2,1))line=level.id=="koz"?"Kırmızı kamayı yukarı çek":level.id=="kule"?"Gümüş kapağı yukarı çıkar":"Gümüş kamayı yukarı çek";
         else if(DawnFinale && !motor.Removed(2) && motor.CanExit(2,1))line="Gümüş mührü yukarı çıkar";
+        else if(Emanet && motor.EmanetUnlocked())line="İnci yuvaya oturdu · Anahtarı çek";
+        else if(Emanet && motor.EmanetAligned())line="Oyuklar hizalandı · İnciyi geçir";
+        else if(Emanet)line="İki çarkın oyuklarını karşı karşıya getir";
         else if(level.id=="saat" || level.id=="terazi")line="İki yıldız aynı anda ilerler";
         else if(level.id=="mercan" && selected<=0)line="Mercan taşlarını kaydır, yolu aç";
         else if(level.id=="cini" && selected<=0)line="Çini taşlarını kaydır, yolu aç";
@@ -415,7 +425,7 @@ public sealed partial class MoonGame
         else if(selected>=0)line="Parçayı sürükle veya oka dokun";
         else line="Hareket ettirmek için bir parça seç";
         Label(left,bottom-153,348,30,line,18,white);
-        Label(left,bottom-121,348,23,Echo?"Bir tuşa dokun":Auger?"Yatay sürükleyerek anahtarı çek":Orrery?"Dış halkalar komşularını da çevirir":RearLock && !AtBack?"Boşlukta sağa veya sola sürükle":seenOrbit?(Input.touchSupported?"İki parmakla yakınlaştır":"Fare tekerleğiyle yakınlaştır"):"Boşlukta sürükle ve 360° çevir",14,lilac,false);
+        Label(left,bottom-121,348,23,Emanet?"Çarkları çevir, inciyi sağ yuvaya taşı":Echo?"Bir tuşa dokun":Auger?"Yatay sürükleyerek anahtarı çek":Orrery?"Dış halkalar komşularını da çevirir":RearLock && !AtBack?"Boşlukta sağa veya sola sürükle":seenOrbit?(Input.touchSupported?"İki parmakla yakınlaştır":"Fare tekerleğiyle yakınlaştır"):"Boşlukta sürükle ve 360° çevir",14,lilac,false);
     }
 
     void OnGUI()

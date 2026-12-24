@@ -130,6 +130,17 @@ class Locks
         if(name=="terazi")Replay(start,(0,1,1),(4,0,-1),(2,0,-1),(0,0,-2),(0,1,-2),(2,0,1),(4,0,2),(3,0,1),(0,0,-2),(0,1,1),(3,0,-1),(0,0,-2));
         if(name=="kule")Replay(start,(0,0,1),(3,0,-1),(5,0,-1),(4,0,1),(2,0,3),(4,0,-1),(5,0,1),(3,0,1),(0,0,-2),(3,0,-1),(0,0,-2),(3,0,1),(0,0,-4));
         if(name=="dolunay")Replay(start,(0,1,-2),(0,0,-2),(5,0,1),(4,0,-1),(3,0,2),(0,1,4),(2,0,4),(0,0,-2),(0,1,-4),(0,0,-2),(0,1,2),(3,0,-2),(4,0,1),(0,0,-2));
+        if(name=="emanet")
+        {
+            Replay(start,(2,0,-1),(3,0,-1),(4,0,1),(3,0,-1),(3,0,-1),(0,0,-5));
+            var t=start.Copy();
+            if(t.CanSlide(4,1) || t.CanSlide(0,-1))throw new Exception("Pearl or key moved while misaligned");
+            t.Move(2,0,-1); t.Move(3,0,-1);
+            if(!t.EmanetAligned() || !t.CanSlide(4,1))throw new Exception("Aligned dials failed to allow pearl transfer");
+            t.Move(4,0,1);
+            if(t.CanExit(0,-1))throw new Exception("Key unlocked before pearl docked in right receptor");
+            if(KeyPath.Distance(start)!=6)throw new Exception("KeyPath.Distance mismatch for emanet");
+        }
         CheckResume(start);
         var states = new Queue<MoonDrive>();
         states.Enqueue(start);

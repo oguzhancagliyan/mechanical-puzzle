@@ -51,6 +51,7 @@ public sealed partial class MoonGame : MonoBehaviour
     bool Cocoon => level.id=="cocoon";
     bool Auger => level.id=="auger";
     bool Duet => level.id=="duet";
+    bool Emanet => level.id=="emanet";
     bool RemovableWedge => level.id=="koz" || level.id=="kama" || level.id=="kule";
     bool DawnFinale => level.id=="safak" || level.id=="dolunay";
     bool StarMaze => Maze || level.id=="pusula" || level.id=="mercan" || level.id=="firtina" || level.id=="saat" || level.id=="safak"
@@ -161,7 +162,7 @@ public sealed partial class MoonGame : MonoBehaviour
             if(i==0 || (Twins && i==2))
             {
                 var handle=go.AddComponent<BoxCollider>();
-                handle.center=i==2?new Vector3(1,4,-2):Vector3.left*(Orrery?5:3);
+                handle.center=i==2?new Vector3(1,4,-2):Vector3.left*(Orrery?5:Emanet?4:3);
                 handle.size=Vector3.one;
             }
             var body=go.AddComponent<MeshRenderer>();
@@ -176,7 +177,7 @@ public sealed partial class MoonGame : MonoBehaviour
         }
         BuildMergedVolumes();
         ApplyActiveSkinToMaterials();
-        motor=new MoonDrive(Orrery?null:level.StartMotion(),level.id);
+        motor=new MoonDrive(Orrery || Emanet?null:level.StartMotion(),level.id);
         if(Echo && bells==null)MakeBells();
         journal.Clear();
         history.Clear();
@@ -230,6 +231,7 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "terazi":   orientation=Quaternion.Euler(9,-12,0); break;
                 case "kule":     orientation=Quaternion.Euler(18,-28,0); break;
                 case "dolunay":  orientation=Quaternion.Euler(11,-14,0); break;
+                case "emanet":   orientation=Quaternion.Euler(10,-12,0); break;
             }
         }
         zoom=1;
@@ -277,6 +279,7 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "terazi":   width=13.0f; break;
                 case "kule":     width=13.8f; break;
                 case "dolunay":  width=14.0f; break;
+                case "emanet":   width=13.4f; break;
             }
         }
         width+=extension*(Maze || Mosaic || Lantern || Orrery || chapter>=10?.96f:.58f);
@@ -324,6 +327,7 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "terazi":   center=new Vector3(.45f,0f,-.4f); break;
                 case "kule":     center=new Vector3(1.1f,.25f,-.55f); break;
                 case "dolunay":  center=new Vector3(1.25f,.35f,-.45f); break;
+                case "emanet":   center=new Vector3(.2f,0f,-.35f); break;
             }
         }
         center.x-=extension*.53f;
@@ -356,6 +360,26 @@ public sealed partial class MoonGame : MonoBehaviour
                 bodies[i].transform.SetPositionAndRotation(Vector3.right*motor.Offset(i),
                     Quaternion.AngleAxis(90*motor.Offset(i,1),Vector3.right));
                 continue;
+            }
+            if(Emanet)
+            {
+                if(i==0){bodies[i].transform.SetPositionAndRotation(Vector3.right*motor.Offset(0),Quaternion.identity);continue;}
+                if(i==1){bodies[i].transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);continue;}
+                if(i==2 || i==3)
+                {
+                    var pivot=new Vector3(i==2?-1f:2f,0f,-1f);
+                    var spin=Quaternion.AngleAxis(90*motor.Offset(i),Vector3.forward);
+                    bodies[i].transform.SetPositionAndRotation(pivot-spin*pivot,spin);
+                    continue;
+                }
+                if(i==4)
+                {
+                    var posA=new Vector3(-1f,0f,-1f)+Quaternion.AngleAxis(90*motor.Offset(2),Vector3.forward)*Vector3.right;
+                    var posB=new Vector3(2f,0f,-1f)+Quaternion.AngleAxis(90*motor.Offset(3),Vector3.forward)*Vector3.right;
+                    var pearlPos=Vector3.Lerp(posA,posB,motor.Offset(4));
+                    bodies[i].transform.SetPositionAndRotation(pearlPos-new Vector3(0f,0f,-1f),Quaternion.identity);
+                    continue;
+                }
             }
             if(motor.Dial(i))
             {
@@ -546,7 +570,7 @@ public sealed partial class MoonGame : MonoBehaviour
 
     Vector2 Project(int i,int lane=0)
     {
-        var axis=motor.Dial(i)?Vector3.left:level.pieces[i].AxisVector(lane);
+        var axis=motor.Rotary(i)?Vector3.left:level.pieces[i].AxisVector(lane);
         var delta=lens.WorldToScreenPoint(axis)-lens.WorldToScreenPoint(Vector3.zero);
         var slide=GuideMath.Axis(delta.x,delta.y,Vector3.Dot(axis,lens.transform.forward),
             Mathf.Min(Screen.width,Screen.height));
@@ -604,17 +628,18 @@ public sealed partial class MoonGame : MonoBehaviour
         }
         messageUntil=0;
         slideVector=Project(selected,slot);
-        if(motor.Dial(selected))
+        if(motor.Rotary(selected))
         {
             if(arrow!=0)slideVector=Project(selected)*1.75f;
             else
             {
                 // A dial follows the tangent at the grab point even when the camera is rolled.
+                var dialCenter=Emanet?new Vector3(selected==2?-1f:2f,0f,-1f):new Vector3(1,0,-1.46f);
                 var ray=lens.ScreenPointToRay(p);
-                var plane=new Plane(Vector3.forward,new Vector3(1,0,-1.46f));
+                var plane=new Plane(Vector3.forward,dialCenter);
                 if(plane.Raycast(ray,out float dist))
                 {
-                    var radial=ray.GetPoint(dist)-new Vector3(1,0,-1.46f);
+                    var radial=ray.GetPoint(dist)-dialCenter;
                     var tangent=Vector3.Cross(Vector3.forward,radial).normalized;
                     Vector2 v=lens.WorldToScreenPoint(tangent)-lens.WorldToScreenPoint(Vector3.zero);
                     if(v.sqrMagnitude>1)slideVector=v.normalized*scale*72;
@@ -680,7 +705,7 @@ public sealed partial class MoonGame : MonoBehaviour
             if(Mathf.Abs(delta)>.0001f)
             {
                 float from=motor.Offset(selected,slot);
-                if(motor.Dial(selected) || motor.Turning(selected,slot))delta=Mathf.Clamp(from+delta,startOffset-1,startOffset+1)-from;
+                if(motor.Rotary(selected) || motor.Turning(selected,slot))delta=Mathf.Clamp(from+delta,startOffset-1,startOffset+1)-from;
                 float at=motor.Slide(selected,slot,delta,out bool exit,out var hit);
                 if(Mathf.Abs(at-from)>.001f){bumped=false;messageUntil=0;}
                 if(hit.Blockers!=0)Block(hit);
@@ -728,7 +753,7 @@ public sealed partial class MoonGame : MonoBehaviour
         else if(!moved)
         {
             var probe=motor.Copy();
-            bool notch=motor.Dial(selected) || motor.Turning(selected,slot) || Lantern && selected>1 || Mosaic && selected>1;
+            bool notch=motor.Rotary(selected) || motor.Turning(selected,slot) || Lantern && selected>1 || Mosaic && selected>1;
             float travel=hinted?hint.Target-now:notch?dir:dir*32;
             target=probe.Slide(selected,slot,travel,out _,out var hit);
             // Arrow taps on the maze stop at the next junction, even on a straight rail.
@@ -774,6 +799,7 @@ public sealed partial class MoonGame : MonoBehaviour
         if(Echo && selected>=2)Play(bells[selected-2]);
         else Play(click);
         if(motor.CanExit(0,-1))selected=0;
+        else if(Emanet && motor.EmanetAligned())selected=4;
         else if(Lift && selected==0 && motor.Carrying(2))selected=2;
         else if(Lift && selected==0 && motor.Carrying(3))selected=3;
         else if(Lift && selected>1 && motor.Carrying(selected) && (motor.CanSlide(0,1) || motor.CanSlide(0,-1)))selected=0;
@@ -993,6 +1019,7 @@ public sealed partial class MoonGame : MonoBehaviour
             case 37: fx=new Vector4(0,.66f,.74f,0); tint=new Color(1f,.78f,.44f,1); break;    // terazi: desert twilight balance
             case 38: fx=new Vector4(2,.50f,.70f,0); tint=new Color(.56f,.88f,1f,1); break;    // kule: cloud-sea spire lanterns
             case 39: fx=new Vector4(0,.74f,.74f,0); tint=new Color(.88f,.94f,1f,1); break;    // dolunay: grand silver full moon!
+            case 40: fx=new Vector4(1,.74f,.77f,0); tint=new Color(.74f,.96f,.98f,1); break;  // emanet: pearlescent Aegean cove!
         }
         night.SetVector("_ThemeFX",fx);
         night.SetColor("_ThemeTint",tint);
@@ -1042,6 +1069,7 @@ public sealed partial class MoonGame : MonoBehaviour
             case 37: keyLight=new Color(1.30f,.98f,.70f,1); rimLight=new Color(.40f,.26f,.56f,1); break;  // terazi: amber desert dusk
             case 38: keyLight=new Color(1.14f,1.06f,1.22f,1); rimLight=new Color(.24f,.56f,.82f,1); break;// kule: amethyst-cyan spire
             case 39: keyLight=new Color(1.18f,1.16f,1.28f,1); rimLight=new Color(.24f,.52f,.92f,1); break;// dolunay: grand silver full moon
+            case 40: keyLight=new Color(1.16f,1.14f,1.24f,1); rimLight=new Color(.18f,.66f,.78f,1); break;// emanet: iridescent pearl & sea
         }
     }
 
@@ -1065,7 +1093,7 @@ public sealed partial class MoonGame : MonoBehaviour
         mat.SetVector("_BoxCenter",new Vector4(bounds.center.x,bounds.center.y,bounds.center.z,0));
         mat.SetVector("_BoxHalf",new Vector4(bounds.extents.x,bounds.extents.y,bounds.extents.z,0));
         var ax=part.axis.Vector;
-        bool multi=part.AxisVector(1).sqrMagnitude>.5f || motor!=null && motor.Dial(pieceIdx);
+        bool multi=part.AxisVector(1).sqrMagnitude>.5f || motor!=null && motor.Rotary(pieceIdx);
         mat.SetVector("_MoveAxis",new Vector4(Mathf.Abs(ax.x),Mathf.Abs(ax.y),Mathf.Abs(ax.z),multi?1f:0f));
         ThemeLights(index,out var kl,out var rl);
         mat.SetColor("_TintKey",kl);

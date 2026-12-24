@@ -12,13 +12,15 @@ public sealed partial class MoonDrive
         this.mode=mode;
         rails=motion;
         if(mode=="echo")bank=new int[2*Count];
-        if(rails==null)turns=new float[5];
+        if(mode=="emanet")emanet=new float[]{0,0,1,3,0};
+        if(rails==null && mode!="emanet")turns=new float[5];
     }
 
     public MoonDrive Copy()
     {
         var copy=new MoonDrive(rails?.Copy(),mode);
         if(turns!=null)Array.Copy(turns,copy.turns,5);
+        if(emanet!=null)Array.Copy(emanet,copy.emanet,5);
         copy.escaped=escaped;
         if(bank!=null)Array.Copy(bank,copy.bank,bank.Length);
         copy.phase=phase;
@@ -27,22 +29,28 @@ public sealed partial class MoonDrive
     }
 
     public int Count => rails?.Count ?? 5;
-    public int AxisCount(int i) => mode=="lift"?1:rails?.AxisCount(i) ?? 1;
-    public bool Fixed(int i) => rails!=null ? rails.Fixed(i) : i==1;
-    public bool Removed(int i) => rails!=null && mode!="auger" ? rails.Removed(i) : i==0 && escaped;
-    public float Offset(int i,int slot=0) => Turning(i,slot)?phase:mode=="auger" && i==0?axial:rails!=null ? rails.Offset(i,slot) : slot==0 ? turns[i] : 0;
+    public int AxisCount(int i) => mode=="lift" || mode=="emanet"?1:rails?.AxisCount(i) ?? 1;
+    public bool Fixed(int i) => mode=="emanet"?i==1:rails!=null ? rails.Fixed(i) : i==1;
+    public bool Removed(int i) => rails!=null && mode!="auger" && mode!="emanet" ? rails.Removed(i) : i==0 && escaped;
+    public float Offset(int i,int slot=0) => mode=="emanet"?(slot==0?emanet[i]:0):Turning(i,slot)?phase:mode=="auger" && i==0?axial:rails!=null ? rails.Offset(i,slot) : slot==0 ? turns[i] : 0;
     public bool Dial(int i) => turns!=null && i>=2;
+    public bool Rotary(int i) => Dial(i) || mode=="emanet" && (i==2 || i==3);
     // The two outer bezels drive their inner neighbour in the opposite direction.
-    public float Angle(int i) => turns[i]+(i==2?1:i==4?2:0)-(i<4?turns[i+1]:0);
+    public float Angle(int i) => mode=="emanet"?emanet[i]:turns[i]+(i==2?1:i==4?2:0)-(i<4?turns[i+1]:0);
 
     public float ExitTarget(int i,int slot,int dir) =>
-        mode=="auger"?-6:rails!=null ? rails.ExitTarget(i,slot,dir) : -5;
+        mode=="auger"?-6:mode=="emanet"?-5:rails!=null ? rails.ExitTarget(i,slot,dir) : -5;
 
     public bool FinishExit(int i,int slot,int dir)
     {
         if(mode=="auger")
         {
             if(escaped || axial!=-6 || i!=0 || slot!=0 || dir!=-1)return false;
+            return escaped=true;
+        }
+        if(mode=="emanet")
+        {
+            if(escaped || emanet[0]!=-5 || i!=0 || slot!=0 || dir!=-1)return false;
             return escaped=true;
         }
         if(rails!=null)return rails.FinishExit(i,slot,dir);
@@ -54,6 +62,7 @@ public sealed partial class MoonDrive
     public bool CanExit(int i,int slot,int dir)
     {
         if(mode=="auger")return i==0 && slot==0 && dir<0 && !Removed(0) && GateLimit(dir,out _)==-6;
+        if(mode=="emanet")return i==0 && slot==0 && dir<0 && !escaped && EmanetUnlocked();
         if(mode=="lift" && (i!=0 || slot!=0))return false;
         if(rails!=null)return rails.CanExit(i,slot,dir);
         return i==0 && !escaped && dir<0 && Limit(dir,out _)==-5;
@@ -63,6 +72,7 @@ public sealed partial class MoonDrive
     public bool CanSlide(int i,int slot,int dir)
     {
         if(mode=="auger")return i==0 && !Removed(0) && (slot==1 ? FreeToTurn() : (GateLimit(dir,out _)-Offset(0))*dir>0);
+        if(mode=="emanet")return !escaped && slot==0 && EmanetCanSlide(i,dir);
         if(mode=="echo" && i>=2)return CanStrike(i,dir,out _,false);
         if(mode=="lift" && Carrying(i))return (CarLimit(i,dir)-Offset(i))*dir>0;
         if(mode=="lift" && slot!=0)return false;
@@ -103,6 +113,7 @@ public sealed partial class MoonDrive
         contact=default;
         if(escaped || i==1 || delta==0 || float.IsNaN(delta) || float.IsInfinity(delta))return Offset(i,slot);
         if(mode=="auger")return Screw(i,slot,delta,out exit,out contact);
+        if(mode=="emanet")return EmanetSlide(i,delta,out exit,out contact);
         if(mode=="echo" && i>=2)return Strike(i,delta,out contact);
         if(mode=="lift" && slot!=0)return Offset(i,slot);
         if(mode=="lift" && Carrying(i))return Carry(i,delta,out contact);

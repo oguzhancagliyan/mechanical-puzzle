@@ -5,6 +5,7 @@ public sealed partial class MoonDrive
 {
     readonly string mode;
     readonly int[] bank;
+    readonly float[] emanet;
     float phase, axial;
 
     // A rocker flips itself and its immediate neighbours. Choose each neighbour's
@@ -115,5 +116,61 @@ public sealed partial class MoonDrive
         axial+=travel;
         exit=axial==-6;
         return axial;
+    }
+
+    // L41 Emanet: Two side-by-side notched brass dials (pieces 2 & 3) carrying a luminous pearl (piece 4).
+    // Align Left Dial notch RIGHT (0) and Right Dial notch LEFT (2) to transfer the pearl (0 <-> 1).
+    // Rotate Right Dial with the pearl to RIGHT (0) to dock into the lunar receptor and free the gold key.
+    public bool EmanetAligned() =>
+        emanet!=null && (((int)Math.Round(emanet[2])&3)==0) && (((int)Math.Round(emanet[3])&3)==2);
+
+    public bool EmanetUnlocked() =>
+        emanet!=null && Math.Round(emanet[4])==1 && (((int)Math.Round(emanet[3])&3)==0);
+
+    bool EmanetCanSlide(int i,int dir)
+    {
+        if(i==2 || i==3)return emanet[0]==0;
+        if(i==4)return EmanetAligned() && (dir>0 ? emanet[4]<1 : emanet[4]>0);
+        if(i==0)return EmanetUnlocked() && (dir<0 ? emanet[0]>-5 : emanet[0]<0);
+        return false;
+    }
+
+    float EmanetSlide(int i,float delta,out bool exit,out Motion.Contact contact)
+    {
+        exit=false;
+        contact=default;
+        if(i==2 || i==3)
+        {
+            if(emanet[0]!=0){contact=new Motion.Contact(1u,0,0,0);return emanet[i];}
+            emanet[i]+=delta;
+            return emanet[i];
+        }
+        if(i==4)
+        {
+            if(!EmanetAligned())
+            {
+                uint blocker=(((int)Math.Round(emanet[2])&3)!=0)?(1u<<2):(1u<<3);
+                contact=new Motion.Contact(blocker,0,0,-1);
+                return emanet[4];
+            }
+            float to=Math.Max(0,Math.Min(1,emanet[4]+delta));
+            if(to!=emanet[4]+delta)contact=new Motion.Contact(delta>0?(1u<<3):(1u<<2),0,0,-1);
+            emanet[4]=to;
+            return to;
+        }
+        if(i==0)
+        {
+            if(!EmanetUnlocked())
+            {
+                contact=new Motion.Contact(1u<<4,3,0,0);
+                return emanet[0];
+            }
+            float to=Math.Max(-5,Math.Min(0,emanet[0]+delta));
+            if(to!=emanet[0]+delta && delta>0)contact=new Motion.Contact(1u<<1,4,0,0);
+            emanet[0]=to;
+            exit=to==-5;
+            return to;
+        }
+        return 0;
     }
 }

@@ -723,6 +723,25 @@ def dolunay():
             part('Kırmızı', 'FF5A52', 1, red), part('Yeşil', '42DFA8', 2, green)]
 
 
+def emanet():
+    # L41: Seri IX — Emanet! Two side-by-side notched astronomical dials (centers (-1,0,-1) & (2,0,-1))
+    # carrying a luminous pearl (0,0,-1). Align notches face-to-face to transfer the pearl,
+    # then rotate the right dial to dock the pearl into the golden receptor at (3,0,-1) to free the key.
+    bow = {(x, y, 0) for x in (-5, -4, -3) for y in (-1, 0, 1) if (x, y) != (-4, 0)}
+    k = bow | {(x, 0, 0) for x in range(-2, 4)}
+    frame = {(x, y, 1) for x in range(-2, 5) for y in range(-2, 3)}
+    frame |= {(x, y, z) for x in range(-2, 5) for y in (-2, 2) for z in (-1, 0)}
+    frame |= {(4, y, 0) for y in (-1, 0, 1)} | {(4, -1, -1), (4, 1, -1)}
+    left_dial = {(x, y, -1) for x in range(-2, 1) for y in range(-1, 2) if (x, y) != (0, 0)}
+    right_dial = {(x, y, -1) for x in range(1, 4) for y in range(-1, 2) if (x, y) != (3, 0)}
+    pearl = {(0, 0, -1)}
+    return [part('Anahtar', 'FFB329', 0, k),
+            part('Gövde', '2E4A84', 0, frame, True),
+            part('Sol Çark', '4BC8FF', 1, left_dial),
+            part('Sağ Çark', 'FF6278', 1, right_dial),
+            part('İnci', 'EEF4FF', 0, pearl)]
+
+
 if __name__ == '__main__':
     import sys
     for index, (slug,title,create) in enumerate([
@@ -741,7 +760,8 @@ if __name__ == '__main__':
         ('usturlab','Usturlab',usturlab), ('mercek','Mercek',mercek), ('muhur','Mühür',muhur),
         ('mahzen','Mahzen',mahzen), ('kopru','Asma Köprü',kopru),
         ('cini','Çini',cini), ('kama','Kama',kama), ('terazi','Terazi',terazi),
-        ('kule','Kule',kule), ('dolunay','Dolunay',dolunay)]):
+        ('kule','Kule',kule), ('dolunay','Dolunay',dolunay),
+        ('emanet','Emanet',emanet)]):
         if len(sys.argv)>1 and slug not in sys.argv[1:]:
             continue
         data=dict(id=slug,order=index+1,title=title,pieces=create())

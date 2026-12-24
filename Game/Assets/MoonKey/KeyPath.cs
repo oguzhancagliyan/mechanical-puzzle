@@ -52,7 +52,7 @@ public static class KeyPath
                         var first = node.depth == 0 ? new Step(i, slot, (int)Math.Round(after)) : node.first;
                         if (Escaped(trial)) { step = first; distance = node.depth + 1; return true; }
                         if (seen.Add(Key(trial))) queue.Enqueue((trial.Copy(), first, node.depth + 1));
-                        if (trial.Removed(i) || trial.Dial(i) || trial.Turning(i,slot)) break;
+                        if (trial.Removed(i) || trial.Rotary(i) || trial.Turning(i,slot)) break;
                     }
                 }
             }
@@ -68,7 +68,7 @@ public static class KeyPath
         for (int slot = 0; slot < state.AxisCount(i); slot++)
         {
             int value=(int)Math.Round(state.Offset(i,slot));
-            if(state.Dial(i) || state.Turning(i,slot))value &= 3;
+            if(state.Rotary(i) || state.Turning(i,slot))value &= 3;
             points[i*2+slot]=state.Removed(i)?char.MaxValue:(char)(128+value);
         }
         return new string(points);
