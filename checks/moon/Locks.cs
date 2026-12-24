@@ -163,6 +163,18 @@ class Locks
             // pin->1(1), A 2->1 & B 1->2(2), A 1->0 & B 2->3(3), pin->0(4), B 3->2(5), br->1(6), pearl->1(7), br->0(8), B 2->1(9), B 1->0(10), key(11)!
             Replay(start,(5,0,1),(2,0,-1),(2,0,-1),(5,0,-1),(3,0,-1),(6,0,1),(4,0,1),(6,0,-1),(3,0,-1),(3,0,-1),(0,0,-5));
         }
+        if(name=="yuva")
+        {
+            Replay(start,(2,0,1),(4,0,-1),(2,0,-1),(3,0,1),(0,0,-5));
+            var t=start.Copy();
+            if(t.CanSlide(4,-1))throw new Exception("Yuva plate moved while pinned");
+            t.Move(2,0,1);
+            if(t.CanSlide(3,1))throw new Exception("Yuva exceeded 1-slot holding tray capacity");
+        }
+        if(name=="civi")Replay(start,(2,0,1),(3,0,1),(5,0,-1),(2,0,-1),(4,0,1),(6,0,-1),(0,0,-5));
+        if(name=="soket")Replay(start,(2,0,1),(5,0,-1),(2,0,-1),(3,0,1),(6,0,-1),(3,0,-1),(4,0,1),(0,0,-5));
+        if(name=="mengene")Replay(start,(2,0,1),(3,0,1),(6,0,-1),(2,0,-1),(4,0,1),(7,0,-1),(3,0,-1),(4,0,-1),(5,0,1),(2,0,1),(0,0,-5));
+        if(name=="hazne")Replay(start,(2,0,1),(3,0,1),(6,0,-1),(2,0,-1),(4,0,1),(7,0,-1),(3,0,-1),(5,0,1),(8,0,-1),(4,0,-1),(2,0,1),(0,0,-5));
         CheckResume(start);
         var states = new Queue<MoonDrive>();
         states.Enqueue(start);

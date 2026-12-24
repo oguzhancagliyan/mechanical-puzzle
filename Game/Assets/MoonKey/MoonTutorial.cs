@@ -65,6 +65,19 @@ public sealed partial class MoonGame
                     new TutStep(5, 0,  1, "Pim sağdayken çarklar birlikte döner")
                 };
                 break;
+            case "yuva":
+                tutorialSteps = new[] {
+                    new TutStep(2, 0,  1, "Kırmızı pimi üst yuvaya çek"),
+                    new TutStep(4, 0, -1, "Plakayı aşağı indir"),
+                    new TutStep(2, 0, -1, "Yuvayı boşaltmak için pimi geri tak")
+                };
+                break;
+            case "civi":
+                tutorialSteps = new[] {
+                    new TutStep(2, 0,  1, "Bu kilitte 2 yedek yuva var"),
+                    new TutStep(3, 0,  1, "İkinci pimi de üst yuvaya al")
+                };
+                break;
         }
 
         if (TutorialActive)

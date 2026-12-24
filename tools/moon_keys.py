@@ -780,6 +780,59 @@ def sedef():
     return parts
 
 
+def pin_vault_base(pin_xs, plate_specs, housing_color='354878'):
+    # Seri X: Screw Jam / Wood Nuts & Bolts inspired Holding-Slot Pin Vault!
+    # z=1: backplate; z=0: gold key + top Holding Tray rail (y=3) & bottom frame (y=-3);
+    # z=-1: sliding brass plates (y=0..1, drop DOWN -2); z=-2: vertical removable pins (y=0..1, lift UP +2.6 to top tray!).
+    max_x = max(pin_xs) + 1
+    bow = {(x, y, 0) for x in (-5, -4, -3) for y in (-1, 0, 1) if (x, y) != (-4, 0)}
+    k = bow | {(x, 0, 0) for x in range(-2, max_x)}
+    frame = {(x, y, 1) for x in range(-2, max_x + 1) for y in range(-3, 4)}
+    frame |= {(x, y, 0) for x in range(-2, max_x + 1) for y in (-3, 3)}
+    frame |= {(max_x, y, 0) for y in range(-2, 3)}
+    # Top Holding Tray visual brackets at y=3, z=-1 (framing the parking rail cleanly!)
+    frame |= {(-2, 3, -1), (max_x, 3, -1), (-2, -3, -1), (max_x, -3, -1)}
+    parts = [part('Anahtar', 'FFB329', 0, k), part('Gövde', housing_color, 0, frame, True)]
+    pin_palette = [('Kırmızı Pim', 'FF5D62'), ('Mavi Pim', '4BC8FF'), ('Yeşil Pim', '42DFA8'), ('Mor Pim', 'A87CFF')]
+    for idx, px in enumerate(pin_xs):
+        name, col = pin_palette[idx % len(pin_palette)]
+        cells = {(px, 0, -2), (px, 1, -2)}
+        parts.append(part(name, col, 1, cells))
+    for name, col, x0, x1 in plate_specs:
+        cells = {(x, y, -1) for x in range(x0, x1 + 1) for y in (0, 1)}
+        parts.append(part(name, col, 1, cells))
+    return parts
+
+
+def yuva():
+    # L46: Teach 1-slot Holding Tray (cap=1, 2 pins + 1 plate, 5 moves).
+    return pin_vault_base([0, 2], [('Altın Plaka', 'FF9638', -1, 1)], '30467A')
+
+
+def civi():
+    # L47: 2-slot Holding Tray (cap=2, 3 pins + 2 double-pinned plates, 7 moves).
+    return pin_vault_base([0, 2, 4], [('Bakır Plaka', 'FF8B3D', 0, 2), ('Turkuaz Plaka', '34D6B4', 3, 4)], '2D5072')
+
+
+def soket():
+    # L48: 1-slot Chained Holding Tray (cap=1, 3 pins + 2 chained plates, 8 moves).
+    return pin_vault_base([0, 2, 4], [('Mercan Plaka', 'FA6088', 0, 1), ('Zümrüt Plaka', '3FD8A4', 2, 3)], '44397A')
+
+
+def mengene():
+    # L49: 2-slot Double-Pin Vault (cap=2, 4 pins + 2 chained plates, 11 moves).
+    return pin_vault_base([0, 2, 4, 6], [('Kehribar Plaka', 'FF9238', 0, 2), ('Safir Plaka', '4EC4FF', 3, 5)], '254B6E')
+
+
+def hazne():
+    # L50: Seri X Finali & 50. Bölüm (cap=2, 4 pins + 3 chained double-pinned plates, 12 moves).
+    return pin_vault_base([0, 2, 4, 6], [
+        ('Bakır Plaka', 'FF8A38', 0, 1),
+        ('Zümrüt Plaka', '3CD6A8', 2, 3),
+        ('Ametist Plaka', 'B280FF', 4, 6)
+    ], '2D336B')
+
+
 if __name__ == '__main__':
     import sys
     for index, (slug,title,create) in enumerate([
@@ -800,7 +853,9 @@ if __name__ == '__main__':
         ('cini','Çini',cini), ('kama','Kama',kama), ('terazi','Terazi',terazi),
         ('kule','Kule',kule), ('dolunay','Dolunay',dolunay),
         ('emanet','Emanet',emanet), ('nobet','Nöbet',nobet), ('iskele','İskele',iskele),
-        ('medcezir','Medcezir',medcezir), ('sedef','Son İnci',sedef)]):
+        ('medcezir','Medcezir',medcezir), ('sedef','Son İnci',sedef),
+        ('yuva','Yuva',yuva), ('civi','Çivi',civi), ('soket','Soket',soket),
+        ('mengene','Mengene',mengene), ('hazne','Büyük Hazne',hazne)]):
         if len(sys.argv)>1 and slug not in sys.argv[1:]:
             continue
         data=dict(id=slug,order=index+1,title=title,pieces=create())
