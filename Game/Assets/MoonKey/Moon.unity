@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &125922592
+--- !u!1 &1581370298
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,8 +127,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 125922594}
-  - component: {fileID: 125922593}
+  - component: {fileID: 1581370300}
+  - component: {fileID: 1581370299}
   m_Layer: 0
   m_Name: "Ay Kap\u0131s\u0131"
   m_TagString: Untagged
@@ -136,13 +136,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &125922593
+--- !u!114 &1581370299
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 125922592}
+  m_GameObject: {fileID: 1581370298}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 04d344e6d1f4849a2b795fd22654f94c, type: 3}
@@ -1058,13 +1058,13 @@ MonoBehaviour:
   - {fileID: 2800000, guid: 8c364ccf01335c11914b1f252a984dcc, type: 3}
   - {fileID: 2800000, guid: 8abf70d3c75b5d6db78b0d675dd7b81f, type: 3}
   dawnTitle: {fileID: 12800000, guid: 7b41e76d4d4849549af6b62cb8a9a23f, type: 3}
---- !u!4 &125922594
+--- !u!4 &1581370300
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 125922592}
+  m_GameObject: {fileID: 1581370298}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -1077,4 +1077,4 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 125922594}
+  - {fileID: 1581370300}

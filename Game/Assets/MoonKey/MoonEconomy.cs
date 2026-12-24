@@ -8,16 +8,16 @@ using UnityEngine;
 public sealed partial class MoonGame
 {
     const string Eco = "moon.eco.";
-    const int MaxLives = 5;
-    const int LifeRegenSeconds = 20 * 60;
-    const int MaxAdsPerAttempt = 3;
-    const int AdBonusMoves = 5;
-    const int DustForMoves = 30;
-    const int DustForLives = 60;
-    const int DustFirstWin = 10;
-    const int DustGoldSeal = 15;
-    const int DustSeriesChest = 60;
-    const int DustWeeklyWin = 25;
+    static int MaxLives => MoonConfig.Current.maxLives;
+    static int LifeRegenSeconds => MoonConfig.Current.lifeRegenSeconds;
+    static int MaxAdsPerAttempt => MoonConfig.Current.maxAdsPerAttempt;
+    static int AdBonusMoves => MoonConfig.Current.adBonusMoves;
+    static int DustForMoves => MoonConfig.Current.dustForMoves;
+    static int DustForLives => MoonConfig.Current.dustForLives;
+    static int DustFirstWin => MoonConfig.Current.dustFirstWin;
+    static int DustGoldSeal => MoonConfig.Current.dustGoldSeal;
+    static int DustSeriesChest => MoonConfig.Current.dustSeriesChest;
+    static int DustWeeklyWin => MoonConfig.Current.dustWeeklyWin;
 
     enum ModalKind { None, OutOfMoves, ConfirmRestart, NoLives, AdPlaying, ChestReward, MasterInfo }
     ModalKind modal;
@@ -26,7 +26,7 @@ public sealed partial class MoonGame
     float modalNoticeUntil;
 
     // Persistent economy state
-    int lives = MaxLives;
+    int lives = 5;
     long regenStartTicks;
     int dust = 60;
     bool masterPack;
@@ -75,9 +75,9 @@ public sealed partial class MoonGame
         new Color(.74f, .98f, .96f)
     };
 
-    bool SafeOnboarding => chapter < 5;
-    bool EcoActive => !SafeOnboarding && !masterPack;
-    int StreakBonusMoves => Math.Min(3, winStreak);
+    bool SafeOnboarding => chapter < MoonConfig.Current.safeOnboardingLevels;
+    bool EcoActive => MoonConfig.Current.economyEnabled && !SafeOnboarding && !masterPack;
+    int StreakBonusMoves => Math.Min(MoonConfig.Current.streakBonusCap, winStreak);
     bool IsMasterLevel(int idx) => idx >= 9 && (idx + 1) % PageSize == 0;
     int MovesRemaining => attemptInitialBudget + attemptBonusMoves - attemptSpentMoves;
     bool CanUseAyIzi => EcoActive && attemptAdsUsed < MaxAdsPerAttempt
@@ -172,7 +172,7 @@ public sealed partial class MoonGame
     string LifeTimerText()
     {
         if (masterPack) return "∞";
-        if (lives >= MaxLives) return "Dolu";
+        if (lives >= MaxLives) return MoonLoc.T("Dolu", "Full");
         long now = DateTime.UtcNow.Ticks;
         double elapsed = regenStartTicks > 0 ? TimeSpan.FromTicks(Math.Max(0, now - regenStartTicks)).TotalSeconds : 0;
         int rem = Mathf.Clamp(LifeRegenSeconds - (int)elapsed, 0, LifeRegenSeconds);
@@ -181,10 +181,12 @@ public sealed partial class MoonGame
 
     void ConsumeLife()
     {
+        if (winStreak > 0) MoonTelemetry.Simple("streak_lost", chapter, level != null ? level.id : "", winStreak.ToString());
         winStreak = 0;
         if (masterPack) { SaveEconomy(); return; }
         if (lives == MaxLives) regenStartTicks = DateTime.UtcNow.Ticks;
         lives = Math.Max(0, lives - 1);
+        MoonTelemetry.Simple("life_consumed", chapter, level != null ? level.id : "", lives.ToString());
         SaveEconomy();
     }
 
@@ -192,7 +194,8 @@ public sealed partial class MoonGame
     {
         int opt = KeyPath.Distance(startMotor);
         if (opt <= 0) opt = 8;
-        return Math.Max(10, Mathf.CeilToInt(opt * 1.8f) + 2) + StreakBonusMoves;
+        var cfg = MoonConfig.Current;
+        return Math.Max(cfg.moveBudgetMin, Mathf.CeilToInt(opt * cfg.moveBudgetMultiplier) + cfg.moveBudgetFlatOffset) + StreakBonusMoves;
     }
 
     void InitAttemptForCurrentLevel(bool forceFresh)
@@ -240,6 +243,8 @@ public sealed partial class MoonGame
             {
                 modal = ModalKind.OutOfMoves;
                 Play(contact);
+                MoonHaptics.Warning();
+                MoonTelemetry.OutOfMoves(chapter, level != null ? level.id : "", attemptAdsUsed, dist, CanUseAyIzi);
             }
         }
         else
@@ -279,6 +284,8 @@ public sealed partial class MoonGame
             lastWinDust += DustWeeklyWin;
             dust += DustWeeklyWin;
         }
+        int adsUsedAtWin = attemptAdsUsed;
+        int optAtWin = attemptStartOpt;
         // Clear finished attempt cleanly (no life lost!)
         attemptId = "";
         attemptCommitted = false;
@@ -286,17 +293,19 @@ public sealed partial class MoonGame
         attemptBonusMoves = 0;
         attemptAdsUsed = 0;
         SaveEconomy();
+        MoonTelemetry.LevelComplete(chapter, level != null ? level.id : "", freshWin, movesTaken, optAtWin, adsUsedAtWin, lastWinGoldSeal, Time.unscaledTime - levelStartedAt);
     }
 
     bool TryStartLevelWithEconomy(int index, bool restart = false)
     {
         TickLives();
-        bool needsLifeCheck = index >= 5 && !masterPack;
+        bool needsLifeCheck = MoonConfig.Current.economyEnabled && index >= MoonConfig.Current.safeOnboardingLevels && !masterPack;
         if (needsLifeCheck && lives <= 0 && (restart || attemptId != chapters[index].id))
         {
             pendingLevel = index;
             modal = ModalKind.NoLives;
             Play(contact);
+            MoonHaptics.Warning();
             return false;
         }
         if (restart && EcoActive && attemptCommitted)
@@ -350,6 +359,8 @@ public sealed partial class MoonGame
         modal = ModalKind.ChestReward;
         SaveEconomy();
         Play(chestClip ? chestClip : chime, .80f);
+        MoonHaptics.Success();
+        MoonTelemetry.Simple("series_chest_claimed", seriesIdx * PageSize, seriesIdx < series.Length ? series[seriesIdx] : "");
     }
 
     // Weekly Sky Event ("Haftanın Gök Olayı")
@@ -396,6 +407,7 @@ public sealed partial class MoonGame
 
     void CompleteRewardedAd(AdAction action)
     {
+        MoonTelemetry.Simple("ad_completed", chapter, level != null ? level.id : "", action.ToString());
         if (action == AdAction.PlusMoves)
         {
             if (attemptAdsUsed < MaxAdsPerAttempt)
@@ -403,8 +415,9 @@ public sealed partial class MoonGame
                 attemptAdsUsed++;
                 attemptBonusMoves += AdBonusMoves;
                 SaveEconomy();
-                Status("+" + AdBonusMoves + " hamle eklendi");
+                Status(MoonLoc.T("+" + AdBonusMoves + " hamle eklendi", "+" + AdBonusMoves + " moves added"));
                 Play(chime);
+                MoonHaptics.Success();
             }
         }
         else if (action == AdAction.AyIzi)
@@ -430,8 +443,9 @@ public sealed partial class MoonGame
                 }
                 currentSolverDist = KeyPath.Distance(motor);
                 SaveEconomy();
-                Status("Ay İzi: En iyi konuma dönüldü (+" + AdBonusMoves + " hamle)");
+                Status(MoonLoc.T("Ay İzi: En iyi konuma dönüldü (+" + AdBonusMoves + " hamle)", "Moon Trace: Restored best state (+" + AdBonusMoves + " moves)"));
                 Play(chime);
+                MoonHaptics.Success();
             }
         }
         else if (action == AdAction.PlusOneLife)
@@ -440,6 +454,7 @@ public sealed partial class MoonGame
             if (lives >= MaxLives) regenStartTicks = 0;
             SaveEconomy();
             Play(chime);
+            MoonHaptics.Success();
             if (pendingLevel >= 0)
             {
                 int target = pendingLevel;
@@ -480,9 +495,9 @@ public sealed partial class MoonGame
         if (modal == ModalKind.AdPlaying)
         {
             float p = Mathf.Clamp01((Time.unscaledTime - adStartedAt) / AdSimDuration);
-            Label(card.x + 20, card.y + 42, card.width - 40, 32, "ÖDÜLLÜ REKLAM", 15, gold);
-            Label(card.x + 20, card.y + 84, card.width - 40, 40, "Ödül hazırlanıyor...", 24, white);
-            Label(card.x + 20, card.y + 132, card.width - 40, 48, "(WebGL test modu · SDK entegrasyonuna hazır)", 13, lilac, false, null, true);
+            Label(card.x + 20, card.y + 42, card.width - 40, 32, MoonLoc.T("ÖDÜLLÜ REKLAM", "REWARDED AD"), 15, gold);
+            Label(card.x + 20, card.y + 84, card.width - 40, 40, MoonLoc.T("Ödül hazırlanıyor...", "Preparing reward..."), 24, white);
+            Label(card.x + 20, card.y + 132, card.width - 40, 48, MoonLoc.T("(Test modu · Reklam SDK'sına hazır)", "(Test mode · Ready for Ad SDK)"), 13, lilac, false, null, true);
             var bar = new Rect(card.x + 36, card.y + 206, card.width - 72, 14);
             Box(bar, hair, 7);
             Box(new Rect(bar.x, bar.y, bar.width * p, bar.height), gold, 7);
@@ -494,13 +509,13 @@ public sealed partial class MoonGame
         {
             int adsLeft = MaxAdsPerAttempt - attemptAdsUsed;
             bool ayIzi = CanUseAyIzi;
-            Label(card.x + 20, card.y + 20, card.width - 40, 24, ayIzi ? "AY İZİ BULUNDU" : "HAMLE BİTTİ", 14, gold);
-            Label(card.x + 20, card.y + 48, card.width - 40, 36, ayIzi ? "Açmaya çok yakındın!" : "Hamle hakkın tükendi", 23, white);
+            Label(card.x + 20, card.y + 20, card.width - 40, 24, ayIzi ? MoonLoc.T("AY İZİ BULUNDU", "MOON TRACE FOUND") : MoonLoc.T("HAMLE BİTTİ", "OUT OF MOVES"), 14, gold);
+            Label(card.x + 20, card.y + 48, card.width - 40, 36, ayIzi ? MoonLoc.T("Açmaya çok yakındın!", "So close to unlocking!") : MoonLoc.T("Hamle hakkın tükendi", "No moves remaining"), 23, white);
             string sub = ayIzi
-                ? "Önceki en iyi konumundan bu kilit 5 hamle içinde açılabilir."
+                ? MoonLoc.T("Önceki en iyi konumundan bu kilit 5 hamle içinde açılabilir.", "From your best position, this lock opens within " + AdBonusMoves + " moves.")
                 : adsLeft > 0
-                    ? "Ödüllü reklamla +5 hamle alıp kaldığın yerden devam et."
-                    : "Bu denemede 3 reklam hakkın doldu. Yeniden deneyebilirsin.";
+                    ? MoonLoc.T("Ödüllü reklamla +" + AdBonusMoves + " hamle alıp kaldığın yerden devam et.", "Watch a short ad for +" + AdBonusMoves + " moves and continue.")
+                    : MoonLoc.T("Bu denemede " + MaxAdsPerAttempt + " reklam hakkın doldu. Yeniden deneyebilirsin.", "All " + MaxAdsPerAttempt + " ad continues used. Try again from the start.");
             Label(card.x + 24, card.y + 88, card.width - 48, 52, sub, 14, lilac, false, null, true);
 
             var btn1 = new Rect(card.x + 22, card.y + 148, card.width - 44, 52);
@@ -509,67 +524,72 @@ public sealed partial class MoonGame
 
             if (adsLeft > 0)
             {
-                Gilded(btn1, ayIzi ? "Ay İzi · +5 Hamle" : "Reklam · +5 Hamle (" + adsLeft + "/3)");
+                Gilded(btn1, ayIzi
+                    ? MoonLoc.T("Ay İzi · +" + AdBonusMoves + " Hamle", "Moon Trace · +" + AdBonusMoves + " Moves")
+                    : MoonLoc.T("Reklam · +" + AdBonusMoves + " Hamle (" + adsLeft + "/" + MaxAdsPerAttempt + ")", "Watch Ad · +" + AdBonusMoves + " (" + adsLeft + "/" + MaxAdsPerAttempt + ")"));
             }
             else
             {
                 Tray(btn1, 18);
-                Label(btn1.x, btn1.y, btn1.width, btn1.height, "Reklam hakkı doldu (3/3)", 15, lilac);
+                Label(btn1.x, btn1.y, btn1.width, btn1.height, MoonLoc.T("Reklam hakkı doldu (" + MaxAdsPerAttempt + "/" + MaxAdsPerAttempt + ")", "Ad limit reached (" + MaxAdsPerAttempt + "/" + MaxAdsPerAttempt + ")"), 15, lilac);
             }
 
             Tray(btn2, 18, dust >= DustForMoves);
-            Label(btn2.x, btn2.y, btn2.width, btn2.height, DustForMoves + " Ay Tozu · +5 Hamle", 16, dust >= DustForMoves ? gold : lilac);
+            Label(btn2.x, btn2.y, btn2.width, btn2.height, MoonLoc.T(DustForMoves + " Ay Tozu · +" + AdBonusMoves + " Hamle", DustForMoves + " Moon Dust · +" + AdBonusMoves + " Moves"), 16, dust >= DustForMoves ? gold : lilac);
 
             Tray(btn3, 18);
             Label(btn3.x, btn3.y, btn3.width, btn3.height,
-                winStreak > 0 ? "Baştan dene (-1 Can · Seri sıfırlanır)" : "Baştan dene (-1 Can)",
+                winStreak > 0
+                    ? MoonLoc.T("Baştan dene (-1 Can · Seri sıfırlanır)", "Restart (-1 Life · Resets streak)")
+                    : MoonLoc.T("Baştan dene (-1 Can)", "Restart (-1 Life)"),
                 winStreak > 0 ? 13 : 16, white);
             return;
         }
 
         if (modal == ModalKind.ConfirmRestart)
         {
-            Label(card.x + 20, card.y + 34, card.width - 40, 26, "DENEMEYİ SIFIRLA", 14, gold);
-            Label(card.x + 20, card.y + 68, card.width - 40, 42, "Başa almak istiyor musun?", 22, white);
-            string restartMsg = MovesRemaining + " hamlen kaldı. Baştan başlarsan 1 Can harcanacak"
-                + (winStreak > 0 ? " ve " + winStreak + "'lik Galibiyet Serin sıfırlanacak." : ".");
+            Label(card.x + 20, card.y + 34, card.width - 40, 26, MoonLoc.T("DENEMEYİ SIFIRLA", "RESTART LOCK"), 14, gold);
+            Label(card.x + 20, card.y + 68, card.width - 40, 42, MoonLoc.T("Başa almak istiyor musun?", "Reset this lock?"), 22, white);
+            string restartMsg = MoonLoc.T(
+                MovesRemaining + " hamlen kaldı. Baştan başlarsan 1 Can harcanacak" + (winStreak > 0 ? " ve " + winStreak + "'lik Galibiyet Serin sıfırlanacak." : "."),
+                MovesRemaining + " moves left. Restarting uses 1 Life" + (winStreak > 0 ? " and resets your " + winStreak + "-win streak." : "."));
             Label(card.x + 24, card.y + 116, card.width - 48, 66, restartMsg, 14, lilac, false, null, true);
 
             var btnKeep = new Rect(card.x + 24, card.y + 194, card.width - 48, 54);
             var btnReset = new Rect(card.x + 24, card.y + 260, card.width - 48, 50);
-            Gilded(btnKeep, "Devam et");
+            Gilded(btnKeep, MoonLoc.T("Devam et", "Keep Playing"));
             Tray(btnReset, 18);
-            Label(btnReset.x, btnReset.y, btnReset.width, btnReset.height, "Baştan başla · -1 Can", 16, white);
+            Label(btnReset.x, btnReset.y, btnReset.width, btnReset.height, MoonLoc.T("Baştan başla · -1 Can", "Restart · -1 Life"), 16, white);
             return;
         }
 
         if (modal == ModalKind.NoLives)
         {
-            Label(card.x + 20, card.y + 24, card.width - 40, 24, "AY IŞIĞI TÜKENDİ", 14, gold);
-            Label(card.x + 20, card.y + 52, card.width - 40, 36, "Canın kalmadı", 26, white);
-            Label(card.x + 24, card.y + 90, card.width - 48, 42, "Sonraki can: " + LifeTimerText() + " · L01-L05 hep ücretsiz!", 14, lilac, false, null, true);
+            Label(card.x + 20, card.y + 24, card.width - 40, 24, MoonLoc.T("AY IŞIĞI TÜKENDİ", "OUT OF MOONLIGHT"), 14, gold);
+            Label(card.x + 20, card.y + 52, card.width - 40, 36, MoonLoc.T("Canın kalmadı", "No Lives Left"), 26, white);
+            Label(card.x + 24, card.y + 90, card.width - 48, 42, MoonLoc.T("Sonraki can: " + LifeTimerText() + " · L01-L05 hep ücretsiz!", "Next life: " + LifeTimerText() + " · L01-L05 are always free!"), 14, lilac, false, null, true);
 
             var btnAd = new Rect(card.x + 22, card.y + 140, card.width - 44, 52);
             var btnDust = new Rect(card.x + 22, card.y + 202, card.width - 44, 48);
             var btnShop = new Rect(card.x + 22, card.y + 260, card.width - 44, 46);
-            Gilded(btnAd, "Reklam İzle · +1 Can");
+            Gilded(btnAd, MoonLoc.T("Reklam İzle · +1 Can", "Watch Ad · +1 Life"));
             Tray(btnDust, 18, dust >= DustForLives);
-            Label(btnDust.x, btnDust.y, btnDust.width, btnDust.height, DustForLives + " Ay Tozu · 5 Can Doldur", 15, dust >= DustForLives ? gold : lilac);
+            Label(btnDust.x, btnDust.y, btnDust.width, btnDust.height, MoonLoc.T(DustForLives + " Ay Tozu · 5 Can Doldur", DustForLives + " Moon Dust · Refill Lives"), 15, dust >= DustForLives ? gold : lilac);
             Tray(btnShop, 18);
-            Label(btnShop.x, btnShop.y, btnShop.width, btnShop.height, "Atölye / Usta Paketi'ni Gör", 15, white);
+            Label(btnShop.x, btnShop.y, btnShop.width, btnShop.height, MoonLoc.T("Atölye / Usta Paketi'ni Gör", "View Workshop / Master Pack"), 15, white);
             return;
         }
 
         if (modal == ModalKind.ChestReward)
         {
-            string inst = chestModalSeries >= 0 && chestModalSeries < instruments.Length ? instruments[chestModalSeries] : "Astronomi Eseri";
-            Label(card.x + 20, card.y + 28, card.width - 40, 24, "RASATHANE KUTUSU AÇILDI", 13, gold);
+            string inst = chestModalSeries >= 0 && chestModalSeries < instruments.Length ? InstrumentName(chestModalSeries) : MoonLoc.T("Astronomi Eseri", "Observatory Relic");
+            Label(card.x + 20, card.y + 28, card.width - 40, 24, MoonLoc.T("RASATHANE KUTUSU AÇILDI", "OBSERVATORY CHEST OPENED"), 13, gold);
             Label(card.x + 20, card.y + 62, card.width - 40, 42, inst, 26, white);
             Star(new Vector2(card.center.x, card.y + 148), 32, gold);
-            Label(card.x + 20, card.y + 196, card.width - 40, 34, "+" + DustSeriesChest + " Ay Tozu  ·  +1 Can!", 18, gold);
-            Label(card.x + 24, card.y + 230, card.width - 48, 34, "Eser Rasathane koleksiyonuna eklendi.", 14, lilac, false, null, true);
+            Label(card.x + 20, card.y + 196, card.width - 40, 34, MoonLoc.T("+" + DustSeriesChest + " Ay Tozu  ·  +1 Can!", "+" + DustSeriesChest + " Moon Dust  ·  +1 Life!"), 18, gold);
+            Label(card.x + 24, card.y + 230, card.width - 48, 34, MoonLoc.T("Eser Rasathane koleksiyonuna eklendi.", "Added to your Observatory collection."), 14, lilac, false, null, true);
             var btnOk = new Rect(card.x + 36, card.y + 272, card.width - 72, 50);
-            Gilded(btnOk, "Harika!");
+            Gilded(btnOk, MoonLoc.T("Harika!", "Wonderful!"));
         }
     }
 
@@ -595,8 +615,9 @@ public sealed partial class MoonGame
                 attemptBonusMoves += AdBonusMoves;
                 SaveEconomy();
                 modal = ModalKind.None;
-                Status("+" + AdBonusMoves + " hamle alındı");
+                Status(MoonLoc.T("+" + AdBonusMoves + " hamle alındı", "+" + AdBonusMoves + " moves added"));
                 Play(chime);
+                MoonHaptics.Success();
             }
             else if (btn3.Contains(p))
             {

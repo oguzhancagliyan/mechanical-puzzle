@@ -133,10 +133,10 @@ public sealed partial class MoonGame
         exhibitReplayBtn = new Rect(mid - 108, prior.y + 4, 216, 44);
         Tray(exhibitReplayBtn, 22, exhibitPlaying);
         string lbl = exhibitPlaying
-            ? "Duraklat  ·  " + (exhibitStep + 1) + "/" + exhibitMoves.Count
+            ? MoonLoc.T("Duraklat  ·  ", "Pause  ·  ") + (exhibitStep + 1) + "/" + exhibitMoves.Count
             : exhibitStep >= exhibitMoves.Count
-                ? "Tekrar İzle  ·  Ustanın İzi"
-                : "Çözümü İzle  ·  " + exhibitMoves.Count + " hamle";
+                ? MoonLoc.T("Tekrar İzle  ·  Ustanın İzi", "Watch Again  ·  Master's Trace")
+                : MoonLoc.T("Çözümü İzle  ·  " + exhibitMoves.Count + " hamle", "Watch Solution  ·  " + exhibitMoves.Count + " moves");
         var ic = new Vector2(exhibitReplayBtn.x + 22, exhibitReplayBtn.center.y);
         if (exhibitPlaying)
         {

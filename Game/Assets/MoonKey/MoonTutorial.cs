@@ -36,112 +36,112 @@ public sealed partial class MoonGame
         {
             case "dawn":
                 tutorialSteps = new[] {
-                    new TutStep(2, 0, -1, "Kırmızı sürgüyü aşağı çek"),
-                    new TutStep(0, 0, -1, "Altın anahtarı çıkar")
+                    new TutStep(2, 0, -1, MoonLoc.T("Kırmızı sürgüyü aşağı çek", "Pull the red slider down")),
+                    new TutStep(0, 0, -1, MoonLoc.T("Altın anahtarı çıkar", "Pull the golden key out"))
                 };
                 break;
             case "emanet":
                 tutorialSteps = new[] {
-                    new TutStep(2, 0, -1, "Sol çarkı sağa çevir"),
-                    new TutStep(3, 0, -1, "Sağ çarkı hizala"),
-                    new TutStep(4, 0,  1, "İnciyi sağ çarka geçir")
+                    new TutStep(2, 0, -1, MoonLoc.T("Sol çarkı sağa çevir", "Turn the left dial right")),
+                    new TutStep(3, 0, -1, MoonLoc.T("Sağ çarkı hizala", "Align the right dial")),
+                    new TutStep(4, 0,  1, MoonLoc.T("İnciyi sağ çarka geçir", "Pass the pearl to the right"))
                 };
                 break;
             case "nobet":
                 tutorialSteps = new[] {
-                    new TutStep(2, 0, -1, "Sol çark şu an serbest"),
-                    new TutStep(5, 0, -1, "Nöbet pimini sola kaydır")
+                    new TutStep(2, 0, -1, MoonLoc.T("Sol çark şu an serbest", "Left dial is free now")),
+                    new TutStep(5, 0, -1, MoonLoc.T("Nöbet pimini sola kaydır", "Slide the watch pin left"))
                 };
                 break;
             case "iskele":
                 tutorialSteps = new[] {
-                    new TutStep(2, 0, -1, "Önce sol çarkı hizala"),
-                    new TutStep(3, 0, -1, "Sağ çarkı karşıya getir"),
-                    new TutStep(5, 0,  1, "Köprüyü yukarı kapat")
+                    new TutStep(2, 0, -1, MoonLoc.T("Önce sol çarkı hizala", "Align the left dial first")),
+                    new TutStep(3, 0, -1, MoonLoc.T("Sağ çarkı karşıya getir", "Bring the right dial across")),
+                    new TutStep(5, 0,  1, MoonLoc.T("Köprüyü yukarı kapat", "Raise the transfer bridge"))
                 };
                 break;
             case "sedef":
                 tutorialSteps = new[] {
-                    new TutStep(5, 0,  1, "Pim sağdayken çarklar birlikte döner")
+                    new TutStep(5, 0,  1, MoonLoc.T("Pim sağdayken çarklar birlikte döner", "With pin right, dials turn together"))
                 };
                 break;
             case "yuva":
                 tutorialSteps = new[] {
-                    new TutStep(2, 0,  1, "Üst sürgüyü sağa kaydır"),
-                    new TutStep(3, 0,  1, "Mavi pimi üst yuvaya it")
+                    new TutStep(2, 0,  1, MoonLoc.T("Üst sürgüyü sağa kaydır", "Slide the top bar right")),
+                    new TutStep(3, 0,  1, MoonLoc.T("Mavi pimi üst yuvaya it", "Push the blue pin into top pocket"))
                 };
                 break;
             case "civi":
                 tutorialSteps = new[] {
-                    new TutStep(2, 0, -1, "Derinlik pimini öne çek"),
-                    new TutStep(3, 0, -1, "Yeşil pimi alt yuvaya indir")
+                    new TutStep(2, 0, -1, MoonLoc.T("Derinlik pimini öne çek", "Pull the depth pin forward")),
+                    new TutStep(3, 0, -1, MoonLoc.T("Yeşil pimi alt yuvaya indir", "Lower the green pin into pocket"))
                 };
                 break;
             case "soket":
                 tutorialSteps = new[] {
-                    new TutStep(3, 0,  1, "Mor pimi üst yuvaya kaldır"),
-                    new TutStep(0, 0, -1, "Anahtarı yarıya kadar sola çek")
+                    new TutStep(3, 0,  1, MoonLoc.T("Mor pimi üst yuvaya kaldır", "Lift the violet pin up")),
+                    new TutStep(0, 0, -1, MoonLoc.T("Anahtarı yarıya kadar sola çek", "Pull the key halfway left"))
                 };
                 break;
             case "gezgin":
                 tutorialSteps = new[] {
-                    new TutStep(4, 0, -1, "Turuncu mandalı sola çek"),
-                    new TutStep(3, 0, -1, "Mavi pimi alt yuvaya indir"),
-                    new TutStep(2, 0,  1, "Gezgin taşı sağa kaydır"),
-                    new TutStep(2, 1,  1, "Şimdi aynı taşı yukarı yuvaya al")
+                    new TutStep(4, 0, -1, MoonLoc.T("Turuncu mandalı sola çek", "Slide the amber latch left")),
+                    new TutStep(3, 0, -1, MoonLoc.T("Mavi pimi alt yuvaya indir", "Lower the blue pin down")),
+                    new TutStep(2, 0,  1, MoonLoc.T("Gezgin taşı sağa kaydır", "Slide the wandering stone right")),
+                    new TutStep(2, 1,  1, MoonLoc.T("Şimdi aynı taşı yukarı yuvaya al", "Now slide it into the top pocket"))
                 };
                 break;
             case "kosegen":
                 tutorialSteps = new[] {
-                    new TutStep(2, 0, -1, "Zümrüt gezgini sola çek"),
-                    new TutStep(3, 0,  1, "Safir gezgini sağa al")
+                    new TutStep(2, 0, -1, MoonLoc.T("Zümrüt gezgini sola çek", "Slide the emerald stone left")),
+                    new TutStep(3, 0,  1, MoonLoc.T("Safir gezgini sağa al", "Slide the sapphire stone right"))
                 };
                 break;
             case "derin":
                 tutorialSteps = new[] {
-                    new TutStep(4, 0, -1, "Turuncu mandalı sola çek"),
-                    new TutStep(3, 0, -1, "Mavi pimi alt yuvaya indir"),
-                    new TutStep(2, 0,  1, "Gezgini kemer penceresine kaydır"),
-                    new TutStep(2, 1, -1, "Şimdi pencereden öne çek")
+                    new TutStep(4, 0, -1, MoonLoc.T("Turuncu mandalı sola çek", "Slide the amber latch left")),
+                    new TutStep(3, 0, -1, MoonLoc.T("Mavi pimi alt yuvaya indir", "Lower the blue pin down")),
+                    new TutStep(2, 0,  1, MoonLoc.T("Gezgini kemer penceresine kaydır", "Align stone with arch window")),
+                    new TutStep(2, 1, -1, MoonLoc.T("Şimdi pencereden öne çek", "Now pull it forward"))
                 };
                 break;
             case "esik":
                 tutorialSteps = new[] {
-                    new TutStep(3, 0, -1, "Gezgin taşı sola çek"),
-                    new TutStep(3, 1, -1, "Alt yuvaya indir")
+                    new TutStep(3, 0, -1, MoonLoc.T("Gezgin taşı sola çek", "Slide the wandering stone left")),
+                    new TutStep(3, 1, -1, MoonLoc.T("Alt yuvaya indir", "Lower it into the pocket"))
                 };
                 break;
             case "galeri":
                 tutorialSteps = new[] {
-                    new TutStep(3, 0, -1, "Üst mandalı sola kaydır"),
-                    new TutStep(2, 0,  1, "Dikey gezgini pencereye kaldır"),
-                    new TutStep(2, 1, -1, "Şimdi yan pencereden öne çek")
+                    new TutStep(3, 0, -1, MoonLoc.T("Üst mandalı sola kaydır", "Slide the top latch left")),
+                    new TutStep(2, 0,  1, MoonLoc.T("Dikey gezgini pencereye kaldır", "Lift vertical stone to window")),
+                    new TutStep(2, 1, -1, MoonLoc.T("Şimdi yan pencereden öne çek", "Pull forward through side arch"))
                 };
                 break;
             case "makara":
                 tutorialSteps = new[] {
-                    new TutStep(4, 0,  1, "Alt mandalı sağa kaydır"),
-                    new TutStep(2, 0, -1, "Sol ağırlığı indir, sağ yükselir"),
-                    new TutStep(0, 0, -1, "Anahtarı ortaya kadar çek")
+                    new TutStep(4, 0,  1, MoonLoc.T("Alt mandalı sağa kaydır", "Slide the lower latch right")),
+                    new TutStep(2, 0, -1, MoonLoc.T("Sol ağırlığı indir, sağ yükselir", "Lower left weight, right rises")),
+                    new TutStep(0, 0, -1, MoonLoc.T("Anahtarı ortaya kadar çek", "Pull the key halfway"))
                 };
                 break;
             case "percin":
                 tutorialSteps = new[] {
-                    new TutStep(2, 0,  1, "Çift perçini arkaya doğru it"),
-                    new TutStep(3, 0, -1, "Ön mandalı sola kaydır")
+                    new TutStep(2, 0,  1, MoonLoc.T("Çift perçini arkaya doğru it", "Push the through-bolt backward")),
+                    new TutStep(3, 0, -1, MoonLoc.T("Ön mandalı sola kaydır", "Slide the front latch left"))
                 };
                 break;
             case "halka":
                 tutorialSteps = new[] {
-                    new TutStep(3, 0, -1, "Arka ilmeği aşağı indir"),
-                    new TutStep(2, 0,  1, "Yatay halkayı geriye kaydır"),
-                    new TutStep(0, 0, -1, "Anahtarı yarıktan yarıya çek")
+                    new TutStep(3, 0, -1, MoonLoc.T("Arka ilmeği aşağı indir", "Lower the rear ring down")),
+                    new TutStep(2, 0,  1, MoonLoc.T("Yatay halkayı geriye kaydır", "Slide the flat ring back")),
+                    new TutStep(0, 0, -1, MoonLoc.T("Anahtarı yarıktan yarıya çek", "Draw the key halfway through"))
                 };
                 break;
             case "rasat":
                 tutorialSteps = new[] {
-                    new TutStep(4, 0,  1, "Derinlik gezginini pencereye kaydır"),
-                    new TutStep(4, 1, -1, "Öne çek, sonra ağırlıkları dengele")
+                    new TutStep(4, 0,  1, MoonLoc.T("Derinlik gezginini pencereye kaydır", "Align depth stone with window")),
+                    new TutStep(4, 1, -1, MoonLoc.T("Öne çek, sonra ağırlıkları dengele", "Pull forward, then balance weights"))
                 };
                 break;
         }

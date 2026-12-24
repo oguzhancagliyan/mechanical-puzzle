@@ -185,7 +185,12 @@ public sealed partial class MoonGame
     {
         var bar = new Rect(left, bottom - 64, 348, 58);
         Tray(bar, 22);
-        string[] labels = { "Atlas", "Koleksiyon", "Etkinlik", "Atölye" };
+        string[] labels = {
+            MoonLoc.T("Atlas", "Atlas"),
+            MoonLoc.T("Koleksiyon", "Collection"),
+            MoonLoc.T("Etkinlik", "Event"),
+            MoonLoc.T("Atölye", "Workshop")
+        };
         for (int i = 0; i < 4; i++)
         {
             var r = navTabs[i];
@@ -259,7 +264,7 @@ public sealed partial class MoonGame
             {
                 Stroke(new Vector2(left + 8, bannerY), new Vector2(mid - 74, bannerY), 1f, new Color(1, .84f, .45f, .22f));
                 Stroke(new Vector2(mid + 74, bannerY), new Vector2(right - 8, bannerY), 1f, new Color(1, .84f, .45f, .22f));
-                string tag = (s < roman.Length ? roman[s] + " · " : "") + series[s].ToUpperInvariant();
+                string tag = (s < roman.Length ? roman[s] + " · " : "") + SeriesName(s).ToUpperInvariant();
                 Label(left, bannerY - 12, 348, 22, tag, 11, new Color(1, .86f, .52f, .78f));
             }
         }
@@ -311,7 +316,9 @@ public sealed partial class MoonGame
                 bool lit = earned[s * PageSize + p];
                 Dot(new Vector2(box.center.x + (p - 2) * 9, box.yMax - 9), lit ? 2.8f : 2f, lit ? gold : hair);
             }
-            string chestLbl = claimed ? "Açıldı" : done ? "+" + DustSeriesChest + " Toz!" : (s < instruments.Length ? instruments[s] : "Sandık");
+            string chestLbl = claimed
+                ? MoonLoc.T("Açıldı", "Opened")
+                : done ? "+" + DustSeriesChest + MoonLoc.T(" Toz!", " Dust!") : (s < instruments.Length ? InstrumentName(s) : MoonLoc.T("Sandık", "Chest"));
             Label(cp.x - 54, box.yMax + 2, 108, 18, chestLbl, 10, done && !claimed ? gold : lilac, done && !claimed);
         }
 
@@ -334,7 +341,7 @@ public sealed partial class MoonGame
                 Arc(p, 58, time * 18f + 180f, time * 18f + 315f, 1.2f, new Color(1, .92f, .70f, .45f));
                 var badge = new Rect(p.x - 46, p.y + 46, 92, 22);
                 Box(badge, gold, 11);
-                Label(badge.x, badge.y, badge.width, badge.height, "BÖLÜM " + numbers[i], 11, ink);
+                Label(badge.x, badge.y, badge.width, badge.height, MoonLoc.T("BÖLÜM ", "LEVEL ") + numbers[i], 11, ink);
                 continue;
             }
 
@@ -362,14 +369,14 @@ public sealed partial class MoonGame
             if (hasChest)
             {
                 // Keep 5th-node title directly below its number badge so it never touches the milestone chest!
-                string lbl = isBoss ? chapters[i].title + " · 2x" : chapters[i].title;
+                string lbl = isBoss ? LockTitle(i) + " · 2x" : LockTitle(i);
                 Label(p.x - 62, p.y + r + 10, 124, 18, lbl, 11, isBoss ? gold : isSolved || isCurrentResume ? white : lilac, isBoss || isSolved || isCurrentResume);
             }
             else
             {
                 float lx = p.x >= mid ? p.x - r - 108 : p.x + r + 8;
                 style.alignment = p.x >= mid ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
-                Label(lx, p.y - 11, 100, 22, chapters[i].title, 12, isSolved || isCurrentResume ? white : lilac, isSolved || isCurrentResume);
+                Label(lx, p.y - 11, 100, 22, LockTitle(i), 12, isSolved || isCurrentResume ? white : lilac, isSolved || isCurrentResume);
                 style.alignment = TextAnchor.MiddleCenter;
             }
         }
@@ -377,8 +384,8 @@ public sealed partial class MoonGame
         // Top gradient scrim + Series Header + Economy Bar
         Box(new Rect(0, 0, Screen.width / scale + 2, vTop + 4), new Color(.045f, .032f, .11f, .94f));
         DrawEconomyTopBar(true);
-        Label(left, top + 46, 348, 18, "G E Ç M E   ·   A Y   K A P I S I", 10, gold);
-        Label(left, top + 62, 348, 26, series[centerSeries] + "  ·  " + seriesSolved + "/5   (" + tally + ")", 16, white);
+        Label(left, top + 46, 348, 18, MoonLoc.T("G E Ç M E   ·   A Y   K A P I S I", "I N T E R L O C K   ·   M O O N   G A T E"), 10, gold);
+        Label(left, top + 62, 348, 26, SeriesName(centerSeries) + "  ·  " + seriesSolved + "/5   (" + tally + ")", 16, white);
 
         // Win Streak momentum pill (Candy Crush / Royal Match retention loop)
         if (winStreak > 0)
@@ -386,7 +393,7 @@ public sealed partial class MoonGame
             var sp = new Rect(left, top + 96, 172, 30);
             Tray(sp, 15, true);
             Star(new Vector2(sp.x + 16, sp.center.y), 6.5f, gold);
-            Label(sp.x + 24, sp.y, sp.width - 28, sp.height, "Seri x" + winStreak + "  ·  +" + StreakBonusMoves + " hamle", 11, gold);
+            Label(sp.x + 24, sp.y, sp.width - 28, sp.height, MoonLoc.T("Seri x" + winStreak + "  ·  +" + StreakBonusMoves + " hamle", "Streak x" + winStreak + "  ·  +" + StreakBonusMoves + " moves"), 11, gold);
         }
 
         // Quick jump back to current level if scrolled far away
@@ -394,14 +401,14 @@ public sealed partial class MoonGame
         {
             Tray(atlasRecenterBtn, 16, true);
             Star(new Vector2(atlasRecenterBtn.x + 15, atlasRecenterBtn.center.y), 5, gold);
-            Label(atlasRecenterBtn.x + 18, atlasRecenterBtn.y, atlasRecenterBtn.width - 20, atlasRecenterBtn.height, "BÖLÜM " + numbers[resume], 12, gold);
+            Label(atlasRecenterBtn.x + 18, atlasRecenterBtn.y, atlasRecenterBtn.width - 20, atlasRecenterBtn.height, MoonLoc.T("BÖLÜM ", "LEVEL ") + numbers[resume], 12, gold);
         }
 
         // Bottom scrim + Gilded CTA + 4-Tab Nav
         Box(new Rect(0, vBot - 4, Screen.width / scale + 2, Screen.height / scale - vBot + 10), new Color(.045f, .032f, .11f, .96f));
         string ctaTitle = (atlasFocus == resume && PlayerPrefs.HasKey(Save + "moves." + chapters[atlasFocus].id))
-            ? "Devam et  ·  " + chapters[atlasFocus].title
-            : (earned[atlasFocus] ? "Yeniden oyna  ·  " : "Başla  ·  ") + chapters[atlasFocus].title;
+            ? MoonLoc.T("Devam et  ·  ", "Continue  ·  ") + LockTitle(atlasFocus)
+            : (earned[atlasFocus] ? MoonLoc.T("Yeniden oyna  ·  ", "Replay  ·  ") : MoonLoc.T("Başla  ·  ", "Play  ·  ")) + LockTitle(atlasFocus);
         Gilded(atlasPlayBtn, ctaTitle);
         DrawBottomNav(0);
     }
@@ -471,30 +478,30 @@ public sealed partial class MoonGame
     void DrawEvents()
     {
         DrawEconomyTopBar(false);
-        Label(left, top + 54, 348, 22, "H A F T A N I N   G Ö K   O L A Y I", 12, gold);
-        Label(left, top + 76, 348, 42, "Kanlı Ay Meydan Okuması", 26, white);
+        Label(left, top + 54, 348, 22, MoonLoc.T("H A F T A N I N   G Ö K   O L A Y I", "W E E K L Y   C E L E S T I A L   E V E N T"), 12, gold);
+        Label(left, top + 76, 348, 42, MoonLoc.T("Kanlı Ay Meydan Okuması", "Blood Moon Challenge"), 26, white);
 
         int idx = WeeklyLevelIndex();
         bool done = IsWeeklyCompleted();
         var card = new Rect(left + 4, top + 132, 340, 326);
         Tray(card, 24, !done);
         Portrait(idx, new Vector2(card.center.x, card.y + 112), 132);
-        Label(card.x + 16, card.y + 190, card.width - 32, 22, "ÖZEL KİLİT  ·  BÖLÜM " + numbers[idx], 12, gold);
-        Label(card.x + 16, card.y + 214, card.width - 32, 34, chapters[idx].title, 24, white);
+        Label(card.x + 16, card.y + 190, card.width - 32, 22, MoonLoc.T("ÖZEL KİLİT  ·  BÖLÜM ", "FEATURED LOCK  ·  LEVEL ") + numbers[idx], 12, gold);
+        Label(card.x + 16, card.y + 214, card.width - 32, 34, LockTitle(idx), 24, white);
         Label(card.x + 20, card.y + 252, card.width - 40, 48,
-            done ? "Bu haftanın gök olayını tamamladın! Yeni kilit gelecek hafta."
-                 : "Bu kilidi açarak +" + DustWeeklyWin + " Ay Tozu bonus kazan.", 14, lilac, false, null, true);
+            done ? MoonLoc.T("Bu haftanın gök olayını tamamladın! Yeni kilit gelecek hafta.", "Weekly challenge complete! A new lock arrives next week.")
+                 : MoonLoc.T("Bu kilidi açarak +" + DustWeeklyWin + " Ay Tozu bonus kazan.", "Unlock this puzzle to earn +" + DustWeeklyWin + " bonus Moon Dust."), 14, lilac, false, null, true);
 
         var playWeekly = new Rect(mid - 156, card.yMax + 20, 312, 58);
-        Gilded(playWeekly, done ? "Tekrar Dene" : "Meydan Okumayı Başlat");
+        Gilded(playWeekly, done ? MoonLoc.T("Tekrar Dene", "Replay Challenge") : MoonLoc.T("Meydan Okumayı Başlat", "Start Challenge"));
 
         // Observatory Instruments progress summary
         int unlockedInst = 0;
         for (int s = 0; s < series.Length; s++) if (IsSeriesComplete(s)) unlockedInst++;
         var obs = new Rect(left + 4, playWeekly.yMax + 18, 340, 62);
         Tray(obs, 18);
-        Label(obs.x + 16, obs.y + 8, obs.width - 32, 22, "RASATHANE ENSTRÜMANLARI", 11, gold);
-        Label(obs.x + 16, obs.y + 30, obs.width - 32, 24, unlockedInst + " / " + series.Length + " gök aleti tamamlandı", 15, white);
+        Label(obs.x + 16, obs.y + 8, obs.width - 32, 22, MoonLoc.T("RASATHANE ENSTRÜMANLARI", "OBSERVATORY INSTRUMENTS"), 11, gold);
+        Label(obs.x + 16, obs.y + 30, obs.width - 32, 24, unlockedInst + " / " + series.Length + MoonLoc.T(" gök aleti tamamlandı", " instruments restored"), 15, white);
 
         DrawBottomNav(2);
     }
@@ -524,63 +531,74 @@ public sealed partial class MoonGame
     void DrawShop()
     {
         DrawEconomyTopBar(false);
-        Label(left, top + 52, 348, 22, "U S T A   A T Ö L Y E S İ", 12, gold);
-        Label(left, top + 72, 348, 36, "Atölye", 28, white);
+        Label(left, top + 52, 348, 22, MoonLoc.T("U S T A   A T Ö L Y E S İ", "M A S T E R   W O R K S H O P"), 12, gold);
+        Label(left, top + 72, 348, 36, MoonLoc.T("Atölye", "Workshop"), 28, white);
 
         // 1. Usta Paketi Hero Card
-        var masterCard = new Rect(left, top + 116, 348, 124);
+        var masterCard = new Rect(left, top + 114, 348, 120);
         Tray(masterCard, 22, true);
         style.alignment = TextAnchor.MiddleLeft;
-        Label(masterCard.x + 16, masterCard.y + 12, 200, 22, "USTA PAKETİ (ZEN)", 13, gold);
-        Label(masterCard.x + 16, masterCard.y + 36, 206, 44, "Sınırsız Ay Işığı · Sınırsız Hamle\nReklamsız anında ödüller", 13, white, false, null, true);
+        Label(masterCard.x + 16, masterCard.y + 10, 200, 22, MoonLoc.T("USTA PAKETİ (ZEN)", "MASTER PACK (ZEN)"), 13, gold);
+        Label(masterCard.x + 16, masterCard.y + 34, 206, 44, MoonLoc.T("Sınırsız Ay Işığı · Sınırsız Hamle\nReklamsız anında ödüller", "Unlimited Lives · Unlimited Moves\nAd-free instant rewards"), 13, white, false, null, true);
         style.alignment = TextAnchor.MiddleCenter;
-        var masterBtn = new Rect(masterCard.xMax - 122, masterCard.y + 34, 108, 46);
+        var masterBtn = new Rect(masterCard.xMax - 122, masterCard.y + 32, 108, 46);
         if (masterPack)
         {
             Box(masterBtn, new Color(.22f, .52f, .38f), 14);
-            Label(masterBtn.x, masterBtn.y, masterBtn.width, masterBtn.height, "Aktif", 14, white);
+            Label(masterBtn.x, masterBtn.y, masterBtn.width, masterBtn.height, MoonLoc.T("Aktif", "Active"), 14, white);
         }
         else
         {
             Box(masterBtn, gold, 14);
-            Label(masterBtn.x, masterBtn.y, masterBtn.width, masterBtn.height, "Aktifleştir", 14, ink);
+            Label(masterBtn.x, masterBtn.y, masterBtn.width, masterBtn.height, MoonLoc.T("Aktifleştir", "Activate"), 14, ink);
         }
-        Label(masterCard.x + 16, masterCard.yMax - 26, masterCard.width - 32, 20,
-            masterPack ? "Tüm sınırlamalar kaldırıldı (kapatmak için dokun)" : "Tek seferlik kalıcı paket · WebGL test modu", 11, lilac, false);
+        Label(masterCard.x + 16, masterCard.yMax - 25, masterCard.width - 32, 20,
+            masterPack ? MoonLoc.T("Tüm sınırlamalar kaldırıldı (kapatmak için dokun)", "All limits removed (tap to switch back)") : MoonLoc.T("Tek seferlik kalıcı paket · Test modu", "One-time permanent unlock · Test mode"), 11, lilac, false);
 
         // 2. Quick Resource Refills (Lives & Ay Tozu)
-        var lifeCard = new Rect(left, masterCard.yMax + 12, 168, 92);
-        var dustCard = new Rect(left + 180, masterCard.yMax + 12, 168, 92);
+        var lifeCard = new Rect(left, masterCard.yMax + 10, 168, 88);
+        var dustCard = new Rect(left + 180, masterCard.yMax + 10, 168, 88);
         Tray(lifeCard, 18);
-        Label(lifeCard.x + 8, lifeCard.y + 10, lifeCard.width - 16, 22, "5 Can Doldur", 14, white);
-        Label(lifeCard.x + 8, lifeCard.y + 32, lifeCard.width - 16, 20, "Tam Ay Işığı", 11, lilac, false);
-        Box(new Rect(lifeCard.x + 18, lifeCard.yMax - 34, lifeCard.width - 36, 26), dust >= DustForLives && lives < MaxLives ? gold : hair, 12);
-        Label(lifeCard.x + 18, lifeCard.yMax - 34, lifeCard.width - 36, 26, lives >= MaxLives ? "Dolu" : DustForLives + " Ay Tozu", 12, dust >= DustForLives && lives < MaxLives ? ink : lilac);
+        Label(lifeCard.x + 8, lifeCard.y + 8, lifeCard.width - 16, 22, MoonLoc.T("5 Can Doldur", "Refill 5 Lives"), 14, white);
+        Label(lifeCard.x + 8, lifeCard.y + 29, lifeCard.width - 16, 20, MoonLoc.T("Tam Ay Işığı", "Full Moonlight"), 11, lilac, false);
+        Box(new Rect(lifeCard.x + 18, lifeCard.yMax - 32, lifeCard.width - 36, 25), dust >= DustForLives && lives < MaxLives ? gold : hair, 12);
+        Label(lifeCard.x + 18, lifeCard.yMax - 32, lifeCard.width - 36, 25, lives >= MaxLives ? MoonLoc.T("Dolu", "Full") : DustForLives + MoonLoc.T(" Ay Tozu", " Dust"), 12, dust >= DustForLives && lives < MaxLives ? ink : lilac);
 
         Tray(dustCard, 18);
-        Label(dustCard.x + 8, dustCard.y + 10, dustCard.width - 16, 22, "+150 Ay Tozu", 14, gold);
-        Label(dustCard.x + 8, dustCard.y + 32, dustCard.width - 16, 20, "Hazine Kesesi", 11, lilac, false);
-        Box(new Rect(dustCard.x + 18, dustCard.yMax - 34, dustCard.width - 36, 26), gold, 12);
-        Label(dustCard.x + 18, dustCard.yMax - 34, dustCard.width - 36, 26, "Demo Al", 13, ink);
+        Label(dustCard.x + 8, dustCard.y + 8, dustCard.width - 16, 22, MoonLoc.T("+150 Ay Tozu", "+150 Moon Dust"), 14, gold);
+        Label(dustCard.x + 8, dustCard.y + 29, dustCard.width - 16, 20, MoonLoc.T("Hazine Kesesi", "Treasure Pouch"), 11, lilac, false);
+        Box(new Rect(dustCard.x + 18, dustCard.yMax - 32, dustCard.width - 36, 25), gold, 12);
+        Label(dustCard.x + 18, dustCard.yMax - 32, dustCard.width - 36, 25, MoonLoc.T("Demo Al", "Claim Demo"), 13, ink);
 
         // 3. Cosmetic Key Finishes ("Kilit Yüzeyleri")
-        float sy = lifeCard.yMax + 18;
-        Label(left, sy, 348, 22, "ANAHTAR YÜZEYLERİ", 12, gold);
+        float sy = lifeCard.yMax + 14;
+        Label(left, sy, 348, 20, MoonLoc.T("ANAHTAR YÜZEYLERİ", "KEY FINISHES"), 12, gold);
         for (int i = 0; i < skinNames.Length; i++)
         {
-            var sr = new Rect(left + (i % 2) * 178, sy + 26 + (i / 2) * 76, 170, 68);
+            var sr = new Rect(left + (i % 2) * 178, sy + 24 + (i / 2) * 72, 170, 64);
             bool owned = (unlockedSkins & (1 << i)) != 0;
             bool equipped = activeSkin == i;
             Tray(sr, 16, equipped);
             Dot(new Vector2(sr.x + 24, sr.center.y), 13, skinKeyTints[i] * gold);
             style.alignment = TextAnchor.MiddleLeft;
-            Label(sr.x + 44, sr.y + 10, 120, 22, skinNames[i], 13, white);
-            Label(sr.x + 44, sr.y + 34, 120, 20, equipped ? "Kuşanıldı" : owned ? "Seç" : skinPrices[i] + " Ay Tozu", 11, equipped ? gold : lilac, owned);
+            Label(sr.x + 44, sr.y + 8, 120, 22, SkinName(i), 12, white);
+            Label(sr.x + 44, sr.y + 32, 120, 20, equipped ? MoonLoc.T("Kuşanıldı", "Equipped") : owned ? MoonLoc.T("Seç", "Select") : skinPrices[i] + MoonLoc.T(" Ay Tozu", " Dust"), 11, equipped ? gold : lilac, owned);
             style.alignment = TextAnchor.MiddleCenter;
         }
 
+        // 4. Preferences Row: Language (TR/EN) + Native Haptics (Taptic)
+        float py = sy + 24 + 2 * 72 + 4;
+        var langPill = new Rect(left, py, 168, 42);
+        var hapPill = new Rect(left + 180, py, 168, 42);
+        Tray(langPill, 16);
+        Label(langPill.x + 8, langPill.y, langPill.width - 16, langPill.height, MoonLoc.T("Dil: Türkçe", "Language: EN"), 13, white);
+        Tray(hapPill, 16, MoonHaptics.Enabled);
+        Label(hapPill.x + 8, hapPill.y, hapPill.width - 16, hapPill.height,
+            MoonHaptics.Enabled ? MoonLoc.T("Titreşim: Açık", "Haptics: On") : MoonLoc.T("Titreşim: Kapalı", "Haptics: Off"),
+            13, MoonHaptics.Enabled ? gold : lilac);
+
         if (Time.unscaledTime < modalNoticeUntil)
-            Label(left, bottom - 96, 348, 24, modalNotice, 13, gold);
+            Label(left, bottom - 90, 348, 22, modalNotice, 12, gold);
 
         DrawBottomNav(3);
     }
@@ -590,9 +608,9 @@ public sealed partial class MoonGame
         if (sound.Contains(p)) { ToggleSound(); return true; }
         if (HandleBottomNavTap(p)) return true;
 
-        var masterCard = new Rect(left, top + 116, 348, 124);
-        var lifeCard = new Rect(left, masterCard.yMax + 12, 168, 92);
-        var dustCard = new Rect(left + 180, masterCard.yMax + 12, 168, 92);
+        var masterCard = new Rect(left, top + 114, 348, 120);
+        var lifeCard = new Rect(left, masterCard.yMax + 10, 168, 88);
+        var dustCard = new Rect(left + 180, masterCard.yMax + 10, 168, 88);
 
         if (masterCard.Contains(p))
         {
@@ -600,12 +618,16 @@ public sealed partial class MoonGame
             if (masterPack) { lives = MaxLives; regenStartTicks = 0; }
             SaveEconomy();
             Play(chime);
-            ShowModalNotice(masterPack ? "Usta Paketi aktif! Sınırsız Zen modu açık." : "Standart 5 Can & Hamle modu geri açıldı.");
+            MoonHaptics.Success();
+            MoonTelemetry.Simple("shop_master_toggle", chapter, level != null ? level.id : "", masterPack ? "on" : "off");
+            ShowModalNotice(masterPack
+                ? MoonLoc.T("Usta Paketi aktif! Sınırsız Zen modu açık.", "Master Pack active! Unlimited Zen mode enabled.")
+                : MoonLoc.T("Standart 5 Can & Hamle modu geri açıldı.", "Standard 5-Life & Move mode restored."));
             return true;
         }
         if (lifeCard.Contains(p))
         {
-            if (lives >= MaxLives) ShowModalNotice("Ay Işığı zaten dolu!");
+            if (lives >= MaxLives) ShowModalNotice(MoonLoc.T("Ay Işığı zaten dolu!", "Moonlight is already full!"));
             else if (dust >= DustForLives)
             {
                 dust -= DustForLives;
@@ -613,9 +635,11 @@ public sealed partial class MoonGame
                 regenStartTicks = 0;
                 SaveEconomy();
                 Play(chime, .74f);
-                ShowModalNotice("5 Ay Işığı dolduruldu!");
+                MoonHaptics.Success();
+                MoonTelemetry.Simple("shop_refill_lives", chapter, level != null ? level.id : "");
+                ShowModalNotice(MoonLoc.T("5 Ay Işığı dolduruldu!", "5 Lives refilled!"));
             }
-            else ShowModalNotice("Yetersiz Ay Tozu (" + DustForLives + " gerekli)");
+            else ShowModalNotice(MoonLoc.T("Yetersiz Ay Tozu (" + DustForLives + " gerekli)", "Not enough Moon Dust (" + DustForLives + " needed)"));
             return true;
         }
         if (dustCard.Contains(p))
@@ -623,14 +647,16 @@ public sealed partial class MoonGame
             dust += 150;
             SaveEconomy();
             Play(chime, .74f);
-            ShowModalNotice("+150 Ay Tozu eklendi!");
+            MoonHaptics.Success();
+            MoonTelemetry.Simple("shop_demo_dust", chapter, level != null ? level.id : "");
+            ShowModalNotice(MoonLoc.T("+150 Ay Tozu eklendi!", "+150 Moon Dust added!"));
             return true;
         }
 
-        float sy = lifeCard.yMax + 18;
+        float sy = lifeCard.yMax + 14;
         for (int i = 0; i < skinNames.Length; i++)
         {
-            var sr = new Rect(left + (i % 2) * 178, sy + 26 + (i / 2) * 76, 170, 68);
+            var sr = new Rect(left + (i % 2) * 178, sy + 24 + (i / 2) * 72, 170, 64);
             if (!sr.Contains(p)) continue;
             bool owned = (unlockedSkins & (1 << i)) != 0;
             if (owned)
@@ -639,7 +665,7 @@ public sealed partial class MoonGame
                 SaveEconomy();
                 ApplyActiveSkinToMaterials();
                 PlayUi();
-                ShowModalNotice(skinNames[i] + " yüzeyi seçildi.");
+                ShowModalNotice(MoonLoc.T(SkinName(i) + " yüzeyi seçildi.", SkinName(i) + " equipped."));
             }
             else if (dust >= skinPrices[i])
             {
@@ -649,9 +675,33 @@ public sealed partial class MoonGame
                 SaveEconomy();
                 ApplyActiveSkinToMaterials();
                 Play(chime, .74f);
-                ShowModalNotice(skinNames[i] + " açıldı ve kuşanıldı!");
+                MoonHaptics.Success();
+                MoonTelemetry.Simple("shop_buy_skin", chapter, level != null ? level.id : "", skinNames[i]);
+                ShowModalNotice(MoonLoc.T(SkinName(i) + " açıldı ve kuşanıldı!", SkinName(i) + " unlocked & equipped!"));
             }
-            else ShowModalNotice("Yetersiz Ay Tozu (" + skinPrices[i] + " gerekli)");
+            else ShowModalNotice(MoonLoc.T("Yetersiz Ay Tozu (" + skinPrices[i] + " gerekli)", "Not enough Moon Dust (" + skinPrices[i] + " needed)"));
+            return true;
+        }
+
+        float py = sy + 24 + 2 * 72 + 4;
+        var langPill = new Rect(left, py, 168, 42);
+        var hapPill = new Rect(left + 180, py, 168, 42);
+        if (langPill.Contains(p))
+        {
+            MoonLoc.Toggle();
+            RefreshLocaleStrings();
+            MoonTelemetry.Simple("language_changed", chapter, level != null ? level.id : "", MoonLoc.Code);
+            PlayUi();
+            ShowModalNotice(MoonLoc.T("Dil Türkçe olarak ayarlandı.", "Language switched to English."));
+            return true;
+        }
+        if (hapPill.Contains(p))
+        {
+            MoonHaptics.Enabled = !MoonHaptics.Enabled;
+            PlayUi();
+            ShowModalNotice(MoonHaptics.Enabled
+                ? MoonLoc.T("Dokunsal titreşim açıldı.", "Tactile haptics enabled.")
+                : MoonLoc.T("Dokunsal titreşim kapatıldı.", "Tactile haptics disabled."));
             return true;
         }
         return true;

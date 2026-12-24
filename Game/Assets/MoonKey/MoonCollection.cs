@@ -33,7 +33,7 @@ public sealed partial class MoonGame
         for(int i=0;i<chapters.Length;i++)
         {
             numbers[i]=(i+1).ToString("00");
-            captions[i]="BÖLÜM  "+numbers[i];
+            captions[i]=MoonLoc.T("BÖLÜM  ","LEVEL  ")+numbers[i];
             earned[i]=PlayerPrefs.GetInt(Save+chapters[i].id)==1;
             if(earned[i])total++;
         }
@@ -49,10 +49,10 @@ public sealed partial class MoonGame
     void RefreshProgress()
     {
         tally=total+" / "+chapters.Length;
-        countCaption=tally+"  kilit";
-        recommendation=captions[resume]+"   ·   "+chapters[resume].title;
-        action=PlayerPrefs.HasKey(Save+"moves."+chapters[resume].id)?"Devam et":
-            earned[resume]?"Yeniden oyna":total==0 && !PlayerPrefs.HasKey(Last)?"Başla":"Devam et";
+        countCaption=tally+MoonLoc.T("  kilit","  locks");
+        recommendation=captions[resume]+"   ·   "+LockTitle(resume);
+        action=PlayerPrefs.HasKey(Save+"moves."+chapters[resume].id)?MoonLoc.T("Devam et","Continue"):
+            earned[resume]?MoonLoc.T("Yeniden oyna","Replay"):total==0 && !PlayerPrefs.HasKey(Last)?MoonLoc.T("Başla","Start"):MoonLoc.T("Devam et","Continue");
     }
 
     void Record(bool detached)
@@ -84,7 +84,7 @@ public sealed partial class MoonGame
         PlayerPrefs.SetString(Last,chapters[resume].id);
         PlayerPrefs.Save();
         RefreshProgress();
-        prize=total==chapters.Length?"Koleksiyon tamamlandı":fresh?"Koleksiyona eklendi":"Koleksiyonda";
+        prize=total==chapters.Length?MoonLoc.T("Koleksiyon tamamlandı","Collection complete"):fresh?MoonLoc.T("Koleksiyona eklendi","Added to Collection"):MoonLoc.T("Koleksiyonda","In Collection");
         OnLevelWonEconomy(fresh);
     }
 
@@ -102,6 +102,8 @@ public sealed partial class MoonGame
         }
         InitAttemptForCurrentLevel(restart || history.Count==0);
         SetupTutorialForLevel();
+        levelStartedAt=Time.unscaledTime;
+        MoonTelemetry.LevelStart(index, level.id, restart, attemptStartOpt, attemptInitialBudget, lives, winStreak);
         resume=index;
         atlasFocus=index;
         atlasTargetScroll=index*AtlasNodeStep;
@@ -151,7 +153,7 @@ public sealed partial class MoonGame
     {
         Display(index,false);
         PrepareExhibitReplay();
-        exhibitAction=PlayerPrefs.HasKey(Trail)?"Devam et":"Tekrar oyna";
+        exhibitAction=PlayerPrefs.HasKey(Trail)?MoonLoc.T("Devam et","Continue"):MoonLoc.T("Tekrar oyna","Replay");
         Play(pick);
     }
 

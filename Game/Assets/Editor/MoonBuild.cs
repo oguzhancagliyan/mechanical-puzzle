@@ -83,6 +83,21 @@ public static class MoonBuild
             for(int i=0;i<pieces.Length;i++)pieces[i]=AssetDatabase.LoadAssetAtPath<TextAsset>(dir+"Piece"+i+".json");
             return new MoonGame.Lock { level=level, pieces=pieces };
         });
+        var icon=AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"AppIcon.png");
+        if(icon!=null)
+        {
+            var iconImp=AssetImporter.GetAtPath(Folder+"AppIcon.png") as TextureImporter;
+            if(iconImp!=null && (iconImp.maxTextureSize!=1024 || iconImp.mipmapEnabled || iconImp.textureCompression!=TextureImporterCompression.Uncompressed || iconImp.alphaSource!=TextureImporterAlphaSource.None))
+            {
+                iconImp.maxTextureSize=1024;
+                iconImp.mipmapEnabled=false;
+                iconImp.textureCompression=TextureImporterCompression.Uncompressed;
+                iconImp.alphaSource=TextureImporterAlphaSource.None;
+                iconImp.SaveAndReimport();
+                icon=AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"AppIcon.png");
+            }
+            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown,new[]{icon},IconKind.Application);
+        }
         EditorSceneManager.SaveScene(scene,Scene);
     }
 
@@ -127,6 +142,8 @@ public static class MoonBuild
                 if(!device)PlayerSettings.iOS.simulatorSdkArchitecture=AppleMobileArchitectureSimulator.ARM64;
                 else PlayerSettings.productName="Ay Kapısı";
                 PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS,"studio.gecme.moon");
+                var appIcon=AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"AppIcon.png");
+                if(appIcon!=null)PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown,new[]{appIcon},IconKind.Application);
                 path=device?"Device":"Simulator";
                 break;
             case BuildTarget.StandaloneOSX:

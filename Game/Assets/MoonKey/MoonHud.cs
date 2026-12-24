@@ -331,16 +331,16 @@ public sealed partial class MoonGame
         bool boss=IsMasterLevel(chapter);
         Star(new Vector2(mid-(boss?72:59),y),5,gold);
         Star(new Vector2(mid+(boss?72:59),y),5,gold);
-        Label(mid-66,y-14,132,28,boss?"USTA · "+chapterLabel:chapterLabel,13,boss?new Color(.88f,.74f,1f):gold);
+        Label(mid-66,y-14,132,28,boss?MoonLoc.T("USTA · ","MASTER · ")+chapterLabel:chapterLabel,13,boss?new Color(.88f,.74f,1f):gold);
         if(ShowcasePlay)
         {
             float sx=boss?84:70, ex=boss?106:95;
             Stroke(new Vector2(mid-ex,y),new Vector2(mid-sx,y),1,gold);
             Stroke(new Vector2(mid+ex,y),new Vector2(mid+sx,y),1,gold);
-            Label(left,top+48,348,64,Won?"Kilit açıldı!":level.title,48,white,true,dawnTitle);
+            Label(left,top+48,348,64,Won?MoonLoc.T("Kilit açıldı!","Unlocked!"):CurrentLockTitle(),48,white,true,dawnTitle);
         }
-        else Label(left,top+59,348,54,Won?"Kilit açıldı!":level.title,42,white);
-        Label(left,top+115,348,28,Won?winCaption:"Altın anahtarı çıkar.",19,lilac,false);
+        else Label(left,top+59,348,54,Won?MoonLoc.T("Kilit açıldı!","Unlocked!"):CurrentLockTitle(),42,white);
+        Label(left,top+115,348,28,Won?winCaption:MoonLoc.T("Altın anahtarı çıkar.","Free the golden key."),19,lilac,false);
     }
 
     void Controls()
@@ -370,7 +370,7 @@ public sealed partial class MoonGame
         Arc(c,8,132,408,2,ink);
         Stroke(c+new Vector2(-4,9),c+new Vector2(4,9),2,ink);
         Stroke(c+new Vector2(-2,13),c+new Vector2(2,13),2,ink);
-        Label(help.x+46,help.y,61,65,"İpucu",18,ink);
+        Label(help.x+46,help.y,61,65,MoonLoc.T("İpucu","Hint"),18,ink);
     }
 
     void DrawCounterweightChain()
@@ -420,67 +420,82 @@ public sealed partial class MoonGame
         }
         string line;
         if(Time.unscaledTime<messageUntil)line=message;
-        else if(RearLock && !AtBack && !motor.CanExit(0,-1))line="Kilidi çevir, arkasına bak";
-        else if(hinted && motor.Turning(selected,hint.Slot))line="Anahtarı çeyrek tur çevir";
-        else if(hinted && Echo && selected>=2)line=level.pieces[selected].name+" · Dokun";
-        else if(hinted && Cocoon && selected>1 && motor.CanExit(selected,(int)Mathf.Sign(hint.Target-motor.Offset(selected))))line=level.pieces[selected].name+" · Çıkar";
-        else if(hinted && motor.Rotary(selected))line=level.pieces[selected].name+" · Çeyrek tur";
-        else if(hinted && Emanet && selected==4)line="İnciyi diğer çarka geçir";
-        else if(hinted && Twins && selected==2)line="Gümüş anahtarı çıkar";
-        else if(hinted && RemovableWedge && selected==2 && motor.CanExit(2,1))line=level.id=="koz"?"Kırmızı kamayı çıkar":level.id=="kule"?"Gümüş kapağı çıkar":"Gümüş kamayı çıkar";
-        else if(hinted && DawnFinale && selected==2 && motor.CanExit(2,1))line="Gümüş mührü çıkar";
-        else if(hinted && selected==0 && motor.CanExit(0,-1))line="Anahtarı çıkar";
-        else if(hinted)line=level.pieces[selected].name+" · "+Mathf.Abs(hint.Target-(int)motor.Offset(selected,hint.Slot))+" adım";
-        else if(selected==0 && motor.CanExit(0,-1))line="Şimdi anahtarı çek";
-        else if(RemovableWedge && !motor.Removed(2) && motor.CanExit(2,1))line=level.id=="koz"?"Kırmızı kamayı yukarı çek":level.id=="kule"?"Gümüş kapağı yukarı çıkar":"Gümüş kamayı yukarı çek";
-        else if(DawnFinale && !motor.Removed(2) && motor.CanExit(2,1))line="Gümüş mührü yukarı çıkar";
-        else if(KnotLock)line="Halkaların yarıklarını hizala, düğümü çöz";
-        else if(JanusLock)line="Çift perçini itip kilidin arka yüzüne bak";
-        else if(Counterweight && (selected==2 || selected==3))line="Biri inerken diğeri aynı anda yükselir";
-        else if(Counterweight)line="Karşı ağırlıkları dengeleyip anahtarı geçir";
-        else if(SideArch && selected>=2 && motor.AxisCount(selected)>1)line="Yukarı hizala, yan pencereden öne çek";
-        else if(SideArch)line="Yan kemer penceresine kaldırıp öne çek";
-        else if(ArchLock && selected>=2 && motor.AxisCount(selected)>1)line="Pencereye kaydır, ardından öne çek";
-        else if(ArchLock)line="Ön kemer penceresine hizalayıp öne çek";
-        else if(Gezgin && selected>=2 && motor.AxisCount(selected)>1)line="Gezgin taş hem yatay hem dikey kayar";
-        else if(Gezgin && (level.id=="kosegen" || level.id=="labirent" || level.id=="sancak") && selected<0)line="İki gezgin taşı köşe yuvalara kaydır";
-        else if(Gezgin)line="Gezgin taşı köşeden dolandırıp yuvaya al";
-        else if(PocketLock && (level.id=="civi" || level.id=="mengene" || level.id=="hazne") && selected<0)line="Derinlik pimini öne çek, yuvaları aç";
-        else if(PocketLock && level.id=="soket" && selected<0)line="Anahtarı yarı çekip pimi geri indir";
-        else if(PocketLock || Gezgin || ArchLock || SideArch || Counterweight || JanusLock || KnotLock)line="Üst ve alt yuvaları kullanarak yolu aç";
-        else if(Emanet && motor.EmanetUnlocked())line="İnci yuvaya oturdu · Anahtarı çek";
-        else if(Emanet && motor.EmanetCanTransferNow())line="Oyuklar hizalandı · İnciyi geçir";
-        else if(Emanet && motor.EmanetAligned() && motor.HasEmanetBridge)line="Aktarım köprüsünü yukarı kapat";
-        else if(Emanet && motor.HasEmanetPin && level.id=="sedef")line="Pim sağdayken çarklar birlikte döner";
-        else if(Emanet && motor.HasEmanetPin)line="Nöbet pimi tek çarkı serbest bırakır";
-        else if(Emanet)line="İki çarkın oyuklarını karşı karşıya getir";
-        else if(level.id=="saat" || level.id=="terazi")line="İki yıldız aynı anda ilerler";
-        else if(level.id=="mercan" && selected<=0)line="Mercan taşlarını kaydır, yolu aç";
-        else if(level.id=="cini" && selected<=0)line="Çini taşlarını kaydır, yolu aç";
-        else if((level.id=="kiragi" || level.id=="can" || level.id=="muhur" || level.id=="kule") && selected<0)line="Derinlik pimini it veya çek";
-        else if(StarMaze && selected<=0)line="Yıldızı kanalda sürükle";
-        else if(Echo)line="Tuşlar komşularını da değiştirir";
-        else if(Lift)line=motor.Carrying(2)||motor.Carrying(3)?"Kabini yıldızla birlikte kaydır":"Yıldızı kabine taşı";
-        else if(Cocoon)line="Kafesi katman katman sök";
-        else if(Auger)line="Anahtarı döndürmek için dikey çek";
-        else if(Duet)line="İki yıldız aynı anda ilerler";
-        else if(Twins && !motor.Removed(2) && motor.CanExit(2,1))line="Gümüş anahtarı çek";
-        else if(Lantern)line="Üç pencereyi aynı hizaya getir";
-        else if(Hook && selected==3)line="Yeşil düğmeyi içeri it";
-        else if(Hook && selected<0)line="Anahtar iki yöne de gider";
-        else if(Twins && !motor.Removed(2))line="İki anahtar birbirini tutuyor";
-        else if(Mosaic && selected<0)line="Taşları kaydır, yıldızın yolunu aç";
-        else if(Orrery && selected>=2 && !motor.CanSlide(selected,1))line="Altın pim halkayı tutuyor";
-        else if(Orrery && selected>=2)line="Halkayı çevir veya oka dokun";
-        else if(Orrery)line="Halkaların yarıklarını sola hizala";
-        else if(Maze && selected<=0)line="Yıldızı kanalda sürükle";
-        else if(Shuttle && selected<0)line="Pembe dişler birlikte hareket eder";
-        else if(selected>=0 && !motor.CanSlide(selected,-1) && !motor.CanSlide(selected,1))line="Sıkıştı · Diğer sürgüyü dene";
-        else if(chapter==0 && history.Count==0 && selected==2 && Project(2).normalized.y>.8f)line="Kırmızı sürgüyü aşağı çek";
-        else if(selected>=0)line="Parçayı sürükle veya oka dokun";
-        else line="Hareket ettirmek için bir parça seç";
+        else if(RearLock && !AtBack && !motor.CanExit(0,-1))line=MoonLoc.T("Kilidi çevir, arkasına bak","Rotate the lock to check the back");
+        else if(hinted && motor.Turning(selected,hint.Slot))line=MoonLoc.T("Anahtarı çeyrek tur çevir","Turn the key a quarter turn");
+        else if(hinted && Echo && selected>=2)line=MoonLoc.T(level.pieces[selected].name+" · Dokun","Tap the highlighted bar");
+        else if(hinted && Cocoon && selected>1 && motor.CanExit(selected,(int)Mathf.Sign(hint.Target-motor.Offset(selected))))line=MoonLoc.T(level.pieces[selected].name+" · Çıkar","Pull the highlighted shell out");
+        else if(hinted && motor.Rotary(selected))line=MoonLoc.T(level.pieces[selected].name+" · Çeyrek tur","Rotate a quarter turn");
+        else if(hinted && Emanet && selected==4)line=MoonLoc.T("İnciyi diğer çarka geçir","Pass the pearl to the other dial");
+        else if(hinted && Twins && selected==2)line=MoonLoc.T("Gümüş anahtarı çıkar","Pull out the silver key");
+        else if(hinted && RemovableWedge && selected==2 && motor.CanExit(2,1))line=MoonLoc.T(level.id=="koz"?"Kırmızı kamayı çıkar":level.id=="kule"?"Gümüş kapağı çıkar":"Gümüş kamayı çıkar","Remove the top wedge");
+        else if(hinted && DawnFinale && selected==2 && motor.CanExit(2,1))line=MoonLoc.T("Gümüş mührü çıkar","Remove the silver seal");
+        else if(hinted && selected==0 && motor.CanExit(0,-1))line=MoonLoc.T("Anahtarı çıkar","Pull out the golden key");
+        else if(hinted)line=MoonLoc.T(level.pieces[selected].name+" · "+Mathf.Abs(hint.Target-(int)motor.Offset(selected,hint.Slot))+" adım","Slide "+Mathf.Abs(hint.Target-(int)motor.Offset(selected,hint.Slot))+" step(s)");
+        else if(selected==0 && motor.CanExit(0,-1))line=MoonLoc.T("Şimdi anahtarı çek","Pull the golden key out now");
+        else if(RemovableWedge && !motor.Removed(2) && motor.CanExit(2,1))line=MoonLoc.T(level.id=="koz"?"Kırmızı kamayı yukarı çek":level.id=="kule"?"Gümüş kapağı yukarı çıkar":"Gümüş kamayı yukarı çek","Pull the top wedge out");
+        else if(DawnFinale && !motor.Removed(2) && motor.CanExit(2,1))line=MoonLoc.T("Gümüş mührü yukarı çıkar","Lift the silver seal out");
+        else if(KnotLock)line=MoonLoc.T("Halkaların yarıklarını hizala, düğümü çöz","Align the split rings to untie the knot");
+        else if(JanusLock)line=MoonLoc.T("Çift perçini itip kilidin arka yüzüne bak","Push the through-bolt and check the rear");
+        else if(Counterweight && (selected==2 || selected==3))line=MoonLoc.T("Biri inerken diğeri aynı anda yükselir","As one descends, the twin rises");
+        else if(Counterweight)line=MoonLoc.T("Karşı ağırlıkları dengeleyip anahtarı geçir","Balance the counterweights to free the key");
+        else if(SideArch && selected>=2 && motor.AxisCount(selected)>1)line=MoonLoc.T("Yukarı hizala, yan pencereden öne çek","Align up, then pull through the side window");
+        else if(SideArch)line=MoonLoc.T("Yan kemer penceresine kaldırıp öne çek","Lift to the side arch window and pull out");
+        else if(ArchLock && selected>=2 && motor.AxisCount(selected)>1)line=MoonLoc.T("Pencereye kaydır, ardından öne çek","Slide to the window, then pull forward");
+        else if(ArchLock)line=MoonLoc.T("Ön kemer penceresine hizalayıp öne çek","Align with the front arch window and pull");
+        else if(Gezgin && selected>=2 && motor.AxisCount(selected)>1)line=MoonLoc.T("Gezgin taş hem yatay hem dikey kayar","This wandering stone slides on two axes");
+        else if(Gezgin && (level.id=="kosegen" || level.id=="labirent" || level.id=="sancak") && selected<0)line=MoonLoc.T("İki gezgin taşı köşe yuvalara kaydır","Tuck both wandering stones into corners");
+        else if(Gezgin)line=MoonLoc.T("Gezgin taşı köşeden dolandırıp yuvaya al","Route the wandering stone into its pocket");
+        else if(PocketLock && (level.id=="civi" || level.id=="mengene" || level.id=="hazne") && selected<0)line=MoonLoc.T("Derinlik pimini öne çek, yuvaları aç","Pull the depth pin forward to clear pockets");
+        else if(PocketLock && level.id=="soket" && selected<0)line=MoonLoc.T("Anahtarı yarı çekip pimi geri indir","Half-pull the key, then lower the pin");
+        else if(PocketLock || Gezgin || ArchLock || SideArch || Counterweight || JanusLock || KnotLock)line=MoonLoc.T("Üst ve alt yuvaları kullanarak yolu aç","Use the carved pockets to clear the path");
+        else if(Emanet && motor.EmanetUnlocked())line=MoonLoc.T("İnci yuvaya oturdu · Anahtarı çek","Pearl seated · Pull the golden key");
+        else if(Emanet && motor.EmanetCanTransferNow())line=MoonLoc.T("Oyuklar hizalandı · İnciyi geçir","Notches aligned · Transfer the pearl");
+        else if(Emanet && motor.EmanetAligned() && motor.HasEmanetBridge)line=MoonLoc.T("Aktarım köprüsünü yukarı kapat","Raise the transfer bridge");
+        else if(Emanet && motor.HasEmanetPin && level.id=="sedef")line=MoonLoc.T("Pim sağdayken çarklar birlikte döner","With pin right, both dials turn together");
+        else if(Emanet && motor.HasEmanetPin)line=MoonLoc.T("Nöbet pimi tek çarkı serbest bırakır","The watch pin frees one dial at a time");
+        else if(Emanet)line=MoonLoc.T("İki çarkın oyuklarını karşı karşıya getir","Align both dial notches face to face");
+        else if(level.id=="saat" || level.id=="terazi")line=MoonLoc.T("İki yıldız aynı anda ilerler","Both stars move together");
+        else if(level.id=="mercan" && selected<=0)line=MoonLoc.T("Mercan taşlarını kaydır, yolu aç","Slide the coral tiles to clear the way");
+        else if(level.id=="cini" && selected<=0)line=MoonLoc.T("Çini taşlarını kaydır, yolu aç","Slide the glazed tiles to clear the way");
+        else if((level.id=="kiragi" || level.id=="can" || level.id=="muhur" || level.id=="kule") && selected<0)line=MoonLoc.T("Derinlik pimini it veya çek","Push or pull the depth pin");
+        else if(StarMaze && selected<=0)line=MoonLoc.T("Yıldızı kanalda sürükle","Guide the star through the channel");
+        else if(Echo)line=MoonLoc.T("Tuşlar komşularını da değiştirir","Each bar also toggles its neighbors");
+        else if(Lift)line=motor.Carrying(2)||motor.Carrying(3)?MoonLoc.T("Kabini yıldızla birlikte kaydır","Slide the cabin with the star inside"):MoonLoc.T("Yıldızı kabine taşı","Move the star into the lift cabin");
+        else if(Cocoon)line=MoonLoc.T("Kafesi katman katman sök","Peel the cage layer by layer");
+        else if(Auger)line=MoonLoc.T("Anahtarı döndürmek için dikey çek","Drag vertically to rotate the key");
+        else if(Duet)line=MoonLoc.T("İki yıldız aynı anda ilerler","Both stars move in unison");
+        else if(Twins && !motor.Removed(2) && motor.CanExit(2,1))line=MoonLoc.T("Gümüş anahtarı çek","Pull out the silver key");
+        else if(Lantern)line=MoonLoc.T("Üç pencereyi aynı hizaya getir","Line up all three lantern windows");
+        else if(Hook && selected==3)line=MoonLoc.T("Yeşil düğmeyi içeri it","Push the green catch inward");
+        else if(Hook && selected<0)line=MoonLoc.T("Anahtar iki yöne de gider","The key slides in both directions");
+        else if(Twins && !motor.Removed(2))line=MoonLoc.T("İki anahtar birbirini tutuyor","The twin keys interlock");
+        else if(Mosaic && selected<0)line=MoonLoc.T("Taşları kaydır, yıldızın yolunu aç","Slide the tiles to free the star");
+        else if(Orrery && selected>=2 && !motor.CanSlide(selected,1))line=MoonLoc.T("Altın pim halkayı tutuyor","The golden pin holds this ring");
+        else if(Orrery && selected>=2)line=MoonLoc.T("Halkayı çevir veya oka dokun","Turn the ring or tap an arrow");
+        else if(Orrery)line=MoonLoc.T("Halkaların yarıklarını sola hizala","Align the ring notches to the left");
+        else if(Maze && selected<=0)line=MoonLoc.T("Yıldızı kanalda sürükle","Slide the star along the track");
+        else if(Shuttle && selected<0)line=MoonLoc.T("Pembe dişler birlikte hareket eder","The linked teeth move together");
+        else if(selected>=0 && !motor.CanSlide(selected,-1) && !motor.CanSlide(selected,1))line=MoonLoc.T("Sıkıştı · Diğer sürgüyü dene","Blocked · Try another piece");
+        else if(chapter==0 && history.Count==0 && selected==2 && Project(2).normalized.y>.8f)line=MoonLoc.T("Kırmızı sürgüyü aşağı çek","Pull the red slider down");
+        else if(selected>=0)line=MoonLoc.T("Parçayı sürükle veya oka dokun","Drag the piece or tap an arrow");
+        else line=MoonLoc.T("Hareket ettirmek için bir parça seç","Tap a piece to slide it");
         Label(left,bottom-153,348,30,line,18,white);
-        Label(left,bottom-121,348,23,KnotLock?"İlmekleri kaydırıp altın anahtar gözünü kurtar":JanusLock?"Kilidi 360° çevirip hem ön hem arka yüzü çöz":Counterweight?"İki turkuaz ağırlık makarayla ters yönde bağlıdır":SideArch?"Dikey gezgin yan kemer penceresinden öne çıkar":ArchLock?"Derinlik gezgini kemer penceresinden öne çıkar":Gezgin?"Gezgin taşlar iki eksende (yatay+dikey) kayar":PocketLock?"Pimleri gövde yuvalarına kaydır, kilidi çöz":Emanet?"Çarkları çevir, inciyi sağ yuvaya taşı":Echo?"Bir tuşa dokun":Auger?"Yatay sürükleyerek anahtarı çek":Orrery?"Dış halkalar komşularını da çevirir":RearLock && !AtBack?"Boşlukta sağa veya sola sürükle":seenOrbit?(Input.touchSupported?"İki parmakla yakınlaştır":"Fare tekerleğiyle yakınlaştır"):"Boşlukta sürükle ve 360° çevir",14,lilac,false);
+        string subLine =
+            KnotLock?MoonLoc.T("İlmekleri kaydırıp altın anahtar gözünü kurtar","Slide the split rings to free the golden eye"):
+            JanusLock?MoonLoc.T("Kilidi 360° çevirip hem ön hem arka yüzü çöz","Orbit 360° to solve both front and rear faces"):
+            Counterweight?MoonLoc.T("İki turkuaz ağırlık makarayla ters yönde bağlıdır","Twin weights move in opposite directions on a pulley"):
+            SideArch?MoonLoc.T("Dikey gezgin yan kemer penceresinden öne çıkar","Pull the vertical stone through the side arch"):
+            ArchLock?MoonLoc.T("Derinlik gezgini kemer penceresinden öne çıkar","Pull the depth stone through the front arch"):
+            Gezgin?MoonLoc.T("Gezgin taşlar iki eksende (yatay+dikey) kayar","Wandering stones glide across both axes"):
+            PocketLock?MoonLoc.T("Pimleri gövde yuvalarına kaydır, kilidi çöz","Tuck pins into body pockets to unlock"):
+            Emanet?MoonLoc.T("Çarkları çevir, inciyi sağ yuvaya taşı","Rotate dials to carry the pearl to the right dock"):
+            Echo?MoonLoc.T("Bir tuşa dokun","Tap a bar"):
+            Auger?MoonLoc.T("Yatay sürükleyerek anahtarı çek","Drag horizontally to draw the key"):
+            Orrery?MoonLoc.T("Dış halkalar komşularını da çevirir","Outer rings carry their neighbors"):
+            RearLock && !AtBack?MoonLoc.T("Boşlukta sağa veya sola sürükle","Drag empty space to flip the lock"):
+            seenOrbit?(Input.touchSupported?MoonLoc.T("İki parmakla yakınlaştır","Pinch with two fingers to zoom"):MoonLoc.T("Fare tekerleğiyle yakınlaştır","Scroll to zoom")):
+            MoonLoc.T("Boşlukta sürükle ve 360° çevir","Drag empty space to orbit 360°");
+        Label(left,bottom-121,348,23,subLine,14,lilac,false);
     }
 
     void OnGUI()
@@ -512,8 +527,8 @@ public sealed partial class MoonGame
             if(lastWinDust>0 || lastWinGoldSeal)
             {
                 string winBadge=lastWinGoldSeal
-                    ?(lastWinDust>0?"Altın Mühür  ·  +"+lastWinDust+" Ay Tozu":"Altın Mühür Kazanıldı!")
-                    :"+"+lastWinDust+" Ay Tozu";
+                    ?(lastWinDust>0?MoonLoc.T("Altın Mühür  ·  +"+lastWinDust+" Ay Tozu","Gold Seal  ·  +"+lastWinDust+" Moon Dust"):MoonLoc.T("Altın Mühür Kazanıldı!","Gold Seal Earned!"))
+                    :MoonLoc.T("+"+lastWinDust+" Ay Tozu","+"+lastWinDust+" Moon Dust");
                 float bw=lastWinGoldSeal?246:184;
                 var dustBadge=new Rect(mid-bw*.5f,reward.y-36,bw,28);
                 Box(dustBadge,new Color(.12f,.08f,.24f,.88f),14);
@@ -522,12 +537,12 @@ public sealed partial class MoonGame
             }
             DrawReward();
             Button(advance,true);
-            Label(advance.x,advance.y,advance.width,advance.height,nextLock>=0?"Sonraki kilit":"Koleksiyonum",21,ink);
-            Label(mid-100,bottom-38,200,42,"Tekrar oyna",16,white);
+            Label(advance.x,advance.y,advance.width,advance.height,nextLock>=0?MoonLoc.T("Sonraki kilit","Next Lock"):MoonLoc.T("Koleksiyonum","My Collection"),21,ink);
+            Label(mid-100,bottom-38,200,42,MoonLoc.T("Tekrar oyna","Replay"),16,white);
         }
         else
         {
-            if(chapter>=5)
+            if(chapter>=MoonConfig.Current.safeOnboardingLevels && MoonConfig.Current.economyEnabled)
             {
                 int rem=Mathf.Max(0,MovesRemaining);
                 bool urgent=EcoActive && rem<=2;
@@ -538,14 +553,16 @@ public sealed partial class MoonGame
                 if(masterPack)
                 {
                     Star(new Vector2(pill.x+18,pill.center.y),5.5f,gold);
-                    Label(pill.x+22,pill.y,pill.width-28,pill.height,"Usta Paketi · Zen",13,gold);
+                    Label(pill.x+22,pill.y,pill.width-28,pill.height,MoonLoc.T("Usta Paketi · Zen","Master Pack · Zen"),13,gold);
                 }
                 else
                 {
                     var mc=new Vector2(pill.x+19,pill.center.y);
                     Dot(mc,6.5f,gold);
                     Dot(mc+new Vector2(2.6f,-1.4f),5.2f,urgent?new Color(.42f,.10f,.16f):new Color(.05f,.04f,.14f));
-                    string hudTxt=lives+" Can  ·  "+rem+" hamle"+(winStreak>0?"  ·  Seri x"+winStreak:"");
+                    string hudTxt=MoonLoc.T(
+                        lives+" Can  ·  "+rem+" hamle"+(winStreak>0?"  ·  Seri x"+winStreak:""),
+                        lives+" Lives  ·  "+rem+" moves"+(winStreak>0?"  ·  Streak x"+winStreak:""));
                     Label(pill.x+26,pill.y,pill.width-32,pill.height,hudTxt,winStreak>0?12:13,urgent?new Color(1,.62f,.62f):low?gold:white);
                 }
             }

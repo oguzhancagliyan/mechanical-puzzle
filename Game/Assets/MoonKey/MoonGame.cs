@@ -75,7 +75,7 @@ public sealed partial class MoonGame : MonoBehaviour
     bool AtBack => Vector3.Dot(lens.transform.forward,Vector3.forward)<-.35f;
     bool turning;
     Quaternion turnTarget;
-    float zoom, span, startOffset, flashUntil, messageUntil, animationTime, animationFrom, animationTo;
+    float zoom, span, startOffset, flashUntil, messageUntil, animationTime, animationFrom, animationTo, levelStartedAt;
     int animating = -1, exitDirection;
     bool undoAnimating;
     MoonDrive undoTargetState;
@@ -93,6 +93,9 @@ public sealed partial class MoonGame : MonoBehaviour
     {
         Application.targetFrameRate=60;
         Input.simulateMouseWithTouches=false;
+        MoonConfig.Load();
+        MoonLoc.EnsureInit();
+        MoonHaptics.Prepare();
         lens=new GameObject("Moon camera").AddComponent<Camera>();
         lens.orthographic=true;
         lens.clearFlags=CameraClearFlags.SolidColor;
@@ -126,7 +129,31 @@ public sealed partial class MoonGame : MonoBehaviour
         chapters=Array.ConvertAll(locks,l=>JsonUtility.FromJson<TableData>(l.level.text));
         SetupHud();
         SetupCollection();
+        MoonTelemetry.StartSession(total, MoonLoc.Code);
         Home();
+    }
+
+    string LockTitle(int idx) => idx>=0 && idx<chapters.Length ? MoonLoc.LockTitle(chapters[idx].id, chapters[idx].title) : "";
+    string CurrentLockTitle() => level!=null ? MoonLoc.LockTitle(level.id, level.title) : "";
+    string SeriesName(int idx) => idx>=0 && idx<series.Length ? MoonLoc.Series(idx, series[idx]) : "";
+    string InstrumentName(int idx) => idx>=0 && idx<instruments.Length ? MoonLoc.Instrument(idx, instruments[idx]) : "";
+    string SkinName(int idx) => idx>=0 && idx<skinNames.Length ? MoonLoc.Skin(idx, skinNames[idx]) : "";
+
+    void RefreshLocaleStrings()
+    {
+        if(captions!=null && chapters!=null)
+            for(int i=0;i<chapters.Length;i++)
+                captions[i]=MoonLoc.T("BÖLÜM  ","LEVEL  ")+numbers[i];
+        if(level!=null)
+        {
+            chapterLabel=MoonLoc.T("BÖLÜM  ","LEVEL  ")+(chapter+1).ToString("00");
+            winCaption=chapter==0
+                ? MoonLoc.T("İlk anahtar senin.","The first key is yours.")
+                : MoonLoc.T(CurrentLockTitle()+" çözüldü.", CurrentLockTitle()+" unlocked.");
+            exhibitAction=PlayerPrefs.HasKey(Trail)?MoonLoc.T("Devam et","Continue"):MoonLoc.T("Tekrar oyna","Replay");
+        }
+        RefreshProgress();
+        if(screen==ScreenKind.Play)SetupTutorialForLevel();
     }
 
     void Play(AudioClip clip, float vol = .48f, float pitch = 1f)
@@ -135,7 +162,7 @@ public sealed partial class MoonGame : MonoBehaviour
         audioOut.pitch=pitch;
         audioOut.PlayOneShot(clip, vol);
     }
-    void PlayUi() { Play(uiTap ? uiTap : pick, .42f, 1f); }
+    void PlayUi() { Play(uiTap ? uiTap : pick, .42f, 1f); MoonHaptics.Selection(); }
     void EnsureMusic()
     {
         if(!musicOut || !ambientMusic)return;
@@ -192,8 +219,10 @@ public sealed partial class MoonGame : MonoBehaviour
         }
         bodies.Clear();
         level=chapters[index];
-        chapterLabel="BÖLÜM  "+(index+1).ToString("00");
-        winCaption=index==0?"İlk anahtar senin.":level.title+" çözüldü.";
+        chapterLabel=MoonLoc.T("BÖLÜM  ","LEVEL  ")+(index+1).ToString("00");
+        winCaption=index==0
+            ? MoonLoc.T("İlk anahtar senin.","The first key is yours.")
+            : MoonLoc.T(CurrentLockTitle()+" çözüldü.", CurrentLockTitle()+" unlocked.");
         for(int i=0;i<level.pieces.Length;i++)
         {
             var part=level.pieces[i];
@@ -786,6 +815,8 @@ public sealed partial class MoonGame : MonoBehaviour
             }
         }
         Play(undoClip?undoClip:click);
+        MoonHaptics.Selection();
+        MoonTelemetry.Simple("undo_used", chapter, level!=null?level.id:"");
         if(changedCount==1 && movedPiece>=0 && !Echo && !Lift)
         {
             slot=movedSlot;
@@ -814,6 +845,8 @@ public sealed partial class MoonGame : MonoBehaviour
         hinted=true;
         messageUntil=0;
         Play(pick);
+        MoonHaptics.Selection();
+        MoonTelemetry.Simple("hint_used", chapter, level!=null?level.id:"");
     }
 
     Vector2 Project(int i,int lane=0)
@@ -876,6 +909,7 @@ public sealed partial class MoonGame : MonoBehaviour
             selected=touched;
             hinted=false;
             Play(pick);
+            MoonHaptics.Pick();
         }
         messageUntil=0;
         slideVector=Project(selected,slot);
@@ -909,10 +943,13 @@ public sealed partial class MoonGame : MonoBehaviour
         flashUntil=Time.unscaledTime+.48f;
         SpawnWorldSparks(new Vector3(hit.X,hit.Y,hit.Z), 4, false);
         Play(contact);
+        MoonHaptics.Blocked();
         for(int i=0;i<bodies.Count;i++)
             if((flash & (1u<<i))!=0)
             {
-                Status(i==1?"Sabit gövdeye dayandı":level.pieces[i].name+" yolu kapatıyor");
+                Status(i==1
+                    ? MoonLoc.T("Sabit gövdeye dayandı","Blocked by the lock body")
+                    : MoonLoc.T(level.pieces[i].name+" yolu kapatıyor","Path blocked by another piece"));
                 break;
             }
     }
@@ -983,7 +1020,7 @@ public sealed partial class MoonGame : MonoBehaviour
             if(Showcase)return;
             if(!moved && !cancel)
             {
-                if(touched>=0)Status("Gövde sabit · Sürükleyerek çevir");
+                if(touched>=0)Status(MoonLoc.T("Gövde sabit · Sürükleyerek çevir","Body is fixed · Drag to rotate"));
                 else {selected=-1;hinted=false;}
             }
             return;
@@ -994,7 +1031,7 @@ public sealed partial class MoonGame : MonoBehaviour
             if(!Echo || selected<2)return;
             if(motor.CanSlide(selected,1))arrow=1;
             else if(motor.CanSlide(selected,-1))arrow=-1;
-            else {Status("Anahtar tuşu tutuyor");Play(contact);return;}
+            else {Status(MoonLoc.T("Anahtar tuşu tutuyor","The key is holding this bar"));Play(contact);MoonHaptics.Blocked();return;}
         }
         float now=motor.Offset(selected,slot);
         float delta=moved?now-startOffset:arrow;
@@ -1041,7 +1078,7 @@ public sealed partial class MoonGame : MonoBehaviour
         animating=selected;
         escaping=toExit;
         exitDirection=dir;
-        if(escaping)Play(release, .56f);
+        if(escaping){Play(release, .56f);MoonHaptics.Release();}
     }
 
     void Settled()
@@ -1057,6 +1094,7 @@ public sealed partial class MoonGame : MonoBehaviour
             float v=UnityEngine.Random.Range(.48f, .56f);
             Play(click, v, p);
         }
+        MoonHaptics.Detent(motor.Rotary(selected) ? .55f : .72f);
         if(selected>=0 && selected<bodies.Count)
         {
             SpawnWorldSparks(bodies[selected].bounds.center, 7, false);
@@ -1072,12 +1110,12 @@ public sealed partial class MoonGame : MonoBehaviour
         else if(Shuttle && selected==0 && motor.Offset(0)<0)
         {
             selected=-1;
-            Status("Bir diş açıldı, diğeri kapandı");
+            Status(MoonLoc.T("Bir diş açıldı, diğeri kapandı","One tooth opened, the other closed"));
         }
         else if(selected==0 && chapter==1)
         {
             selected=-1;
-            if(motor.Offset(0)==-2)Status("Anahtar mavi sürgüye dayandı");
+            if(motor.Offset(0)==-2)Status(MoonLoc.T("Anahtar mavi sürgüye dayandı","Key stopped at the blue slider"));
         }
     }
 
@@ -1114,7 +1152,10 @@ public sealed partial class MoonGame : MonoBehaviour
                     selected=-1;
                     escaping=false;
                     Play(click);
-                    Status((Cocoon || RemovableWedge || DawnFinale)?level.pieces[i].name+" çıktı":"Gümüş anahtar çıktı");
+                    MoonHaptics.Release();
+                    Status((Cocoon || RemovableWedge || DawnFinale)
+                        ? MoonLoc.T(level.pieces[i].name+" çıktı","Piece released")
+                        : MoonLoc.T("Gümüş anahtar çıktı","Silver key released"));
                     Sync();
                     return;
                 }
@@ -1123,6 +1164,7 @@ public sealed partial class MoonGame : MonoBehaviour
                 TutorialOnMoveCommitted(0);
                 SpawnGuiSparks(new Vector2(mid, (top + bottom) * 0.5f), 18, true);
                 Play(chime, .78f);
+                MoonHaptics.Success();
                 selected=-1;
                 Award();
             }

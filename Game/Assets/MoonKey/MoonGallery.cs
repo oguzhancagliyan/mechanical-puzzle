@@ -128,13 +128,13 @@ public sealed partial class MoonGame
     {
         Back();
         if(fromGame)House(backHome);else SoundIcon();
-        Label(left,top-1,348,50,"Bölümler",30,white);
+        Label(left,top-1,348,50,MoonLoc.T("Bölümler","Levels"),30,white);
         float y=previousPage.center.y;
         Button(previousPage);
         Button(nextPage);
         Pointer(previousPage.center,Vector2.left,8,white);
         Pointer(nextPage.center,Vector2.right,8,white);
-        Label(mid-112,y-26,224,32,series[page],23,white);
+        Label(mid-112,y-26,224,32,SeriesName(page),23,white);
         for(int i=0;i<series.Length;i++)Dot(new Vector2(mid+12*(i-(series.Length-1)*.5f),y+16),i==page?3.6f:2.6f,i==page?gold:hair);
         for(int i=0;i<rows.Length;i++)
         {
@@ -146,7 +146,7 @@ public sealed partial class MoonGame
             Portrait(n,new Vector2(r.x+41,r.center.y),46);
             style.alignment=TextAnchor.MiddleLeft;
             Label(r.x+85,r.y+6,180,20,captions[n],12,current?gold:lilac);
-            Label(r.x+85,r.y+24,186,32,chapters[n].title,20,white);
+            Label(r.x+85,r.y+24,186,32,LockTitle(n),20,white);
             style.alignment=TextAnchor.MiddleCenter;
             var c=new Vector2(r.xMax-25,r.center.y);
             if(earned[n])Star(c,10,gold);
@@ -154,7 +154,7 @@ public sealed partial class MoonGame
         }
         Tray(shelf,22);
         Medal(shelf.center-Vector2.right*51);
-        Label(shelf.x+34,shelf.y,109,shelf.height,"Koleksiyon",18,white);
+        Label(shelf.x+34,shelf.y,109,shelf.height,MoonLoc.T("Koleksiyon","Collection"),18,white);
         Label(pickList.x,pickList.y,pickList.width,pickList.height,countCaption,17,lilac);
     }
 
@@ -163,7 +163,7 @@ public sealed partial class MoonGame
         Back();
         Button(sound);
         GridIcon(sound.center);
-        Label(left,top-4,348,44,"Koleksiyon",29,white);
+        Label(left,top-4,348,44,MoonLoc.T("Koleksiyon","Collection"),29,white);
         int cabPages=(chapters.Length+CabinetSize-1)/CabinetSize;
         if(cabPages>1)
         {
@@ -173,7 +173,7 @@ public sealed partial class MoonGame
             Pointer(collectionNext.center,Vector2.right,7,white);
         }
         Label(left,top+38,348,22,cabPages>1?countCaption+"  ·  "+(cabinetPage+1)+" / "+cabPages:countCaption,14,gold);
-        Label(left,top+64,348,18,"Altın Mühür: "+totalGoldSeals+" / "+chapters.Length+"  ·  Seri tamamlama +"+DustSeriesChest+" Toz",11,lilac,false);
+        Label(left,top+64,348,18,MoonLoc.T("Altın Mühür: "+totalGoldSeals+" / "+chapters.Length+"  ·  Seri tamamlama +"+DustSeriesChest+" Toz","Gold Seals: "+totalGoldSeals+" / "+chapters.Length+"  ·  Series bonus +"+DustSeriesChest+" Dust"),11,lilac,false);
         ProgressLine(top+85);
 
         for(int s=0;s<2;s++)
@@ -190,23 +190,23 @@ public sealed partial class MoonGame
 
             style.alignment=TextAnchor.MiddleLeft;
             string rom=sIdx<roman.Length?roman[sIdx]+" · ":"";
-            Label(left+2,by+2,238,28,rom+series[sIdx]+"  ("+solved+"/5)",15,done?gold:white);
+            Label(left+2,by+2,238,28,rom+SeriesName(sIdx)+"  ("+solved+"/5)",15,done?gold:white);
             style.alignment=TextAnchor.MiddleCenter;
 
             if(done && !claimed)
             {
                 Box(cb,gold,14);
-                Label(cb.x,cb.y,cb.width,cb.height,"+"+DustSeriesChest+" Toz Al!",12,ink);
+                Label(cb.x,cb.y,cb.width,cb.height,MoonLoc.T("+"+DustSeriesChest+" Toz Al!","Claim +"+DustSeriesChest+"!"),12,ink);
             }
             else if(claimed)
             {
                 Tray(cb,14,true);
-                Label(cb.x,cb.y,cb.width,cb.height,"Set Alındı",11,gold);
+                Label(cb.x,cb.y,cb.width,cb.height,MoonLoc.T("Set Alındı","Claimed"),11,gold);
             }
             else
             {
                 Tray(cb,14);
-                Label(cb.x,cb.y,cb.width,cb.height,"+"+DustSeriesChest+" Toz · "+solved+"/5",11,lilac,false);
+                Label(cb.x,cb.y,cb.width,cb.height,"+"+DustSeriesChest+MoonLoc.T(" Toz · "," Dust · ")+solved+"/5",11,lilac,false);
             }
 
             for(int k=0;k<PageSize;k++)
@@ -232,7 +232,7 @@ public sealed partial class MoonGame
                 {
                     var bTag=new Rect(r.x+32,r.y+4,46,16);
                     Box(bTag,new Color(.52f,.28f,.84f,.92f),8);
-                    Label(bTag.x,bTag.y,bTag.width,bTag.height,"USTA",9,white);
+                    Label(bTag.x,bTag.y,bTag.width,bTag.height,MoonLoc.T("USTA","MASTER"),9,white);
                 }
                 var c=new Vector2(r.xMax-14,r.y+14);
                 if(hasGold)
@@ -242,7 +242,7 @@ public sealed partial class MoonGame
                 }
                 else if(earned[idx])Star(c,6,new Color(.88f,.86f,1f,.85f));
                 else Pointer(c,Vector2.right,4.5f,lilac);
-                Label(r.x+4,r.yMax-21,r.width-8,18,chapters[idx].title,11,earned[idx]?white:lilac,earned[idx]);
+                Label(r.x+4,r.yMax-21,r.width-8,18,LockTitle(idx),11,earned[idx]?white:lilac,earned[idx]);
             }
         }
         DrawBottomNav(1);
@@ -254,7 +254,7 @@ public sealed partial class MoonGame
         House(backHome);
         Rule(top+23);
         Label(mid-60,top+9,120,28,chapterLabel,14,gold);
-        Label(left,top+54,348,56,level.title,38,white);
+        Label(left,top+54,348,56,CurrentLockTitle(),38,white);
         Constellation();
         if(total>1)
         {
@@ -263,7 +263,7 @@ public sealed partial class MoonGame
             Pointer(following.center,Vector2.right,9,white);
         }
         if(exhibitMoves.Count>0)DrawExhibitReplayBar();
-        else Label(mid-116,prior.y,232,prior.height,"Sürükle ve incele",18,lilac,false);
+        else Label(mid-116,prior.y,232,prior.height,MoonLoc.T("Sürükle ve incele","Drag to inspect"),18,lilac,false);
         Gilded(advance,exhibitAction);
     }
 
