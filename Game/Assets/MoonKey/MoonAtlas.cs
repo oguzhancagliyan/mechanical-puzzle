@@ -10,7 +10,7 @@ public sealed partial class MoonGame
     float atlasScroll, atlasTargetScroll, atlasVel;
     bool atlasDragging, atlasDragged;
     float atlasDragStartY, atlasDragLastY;
-    const float AtlasNodeStep = 94f;
+    const float AtlasNodeStep = 104f;
 
     Rect topLivesPill, topDustPill, topGridBtn;
     Rect atlasPlayBtn, atlasRecenterBtn;
@@ -332,7 +332,7 @@ public sealed partial class MoonGame
                 Arc(p, 65, 0, 360, 1.8f, new Color(1, .84f, .46f, .62f));
                 Arc(p, 58, time * 18f, time * 18f + 135f, 1.2f, new Color(1, .92f, .70f, .45f));
                 Arc(p, 58, time * 18f + 180f, time * 18f + 315f, 1.2f, new Color(1, .92f, .70f, .45f));
-                var badge = new Rect(p.x - 46, p.y + 52, 92, 22);
+                var badge = new Rect(p.x - 46, p.y + 46, 92, 22);
                 Box(badge, gold, 11);
                 Label(badge.x, badge.y, badge.width, badge.height, "BÖLÜM " + numbers[i], 11, ink);
                 continue;

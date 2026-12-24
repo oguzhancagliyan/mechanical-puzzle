@@ -90,7 +90,7 @@ public sealed partial class MoonGame
             else if(selected==motor.EmanetBridgePiece){pivot=body.bounds.center;reach=1.3f;}
             else {pivot=body.bounds.center;reach=1.25f;}
         }
-        else if(PocketLock || Gezgin)
+        else if(PocketLock || Gezgin || ArchLock)
         {
             if(selected==0){pivot=body.transform.position+Vector3.left*4;reach=1.4f;}
             else {pivot=body.bounds.center;reach=1.35f;}
@@ -405,12 +405,14 @@ public sealed partial class MoonGame
         else if(selected==0 && motor.CanExit(0,-1))line="Şimdi anahtarı çek";
         else if(RemovableWedge && !motor.Removed(2) && motor.CanExit(2,1))line=level.id=="koz"?"Kırmızı kamayı yukarı çek":level.id=="kule"?"Gümüş kapağı yukarı çıkar":"Gümüş kamayı yukarı çek";
         else if(DawnFinale && !motor.Removed(2) && motor.CanExit(2,1))line="Gümüş mührü yukarı çıkar";
+        else if(ArchLock && selected>=2 && motor.AxisCount(selected)>1)line="Pencereye kaydır, ardından öne çek";
+        else if(ArchLock)line="Ön kemer penceresine hizalayıp öne çek";
         else if(Gezgin && selected>=2 && motor.AxisCount(selected)>1)line="Gezgin taş hem yatay hem dikey kayar";
         else if(Gezgin && (level.id=="kosegen" || level.id=="labirent" || level.id=="sancak") && selected<0)line="İki gezgin taşı köşe yuvalara kaydır";
         else if(Gezgin)line="Gezgin taşı köşeden dolandırıp yuvaya al";
         else if(PocketLock && (level.id=="civi" || level.id=="mengene" || level.id=="hazne") && selected<0)line="Derinlik pimini öne çek, yuvaları aç";
         else if(PocketLock && level.id=="soket" && selected<0)line="Anahtarı yarı çekip pimi geri indir";
-        else if(PocketLock || Gezgin)line="Üst ve alt yuvaları kullanarak yolu aç";
+        else if(PocketLock || Gezgin || ArchLock)line="Üst ve alt yuvaları kullanarak yolu aç";
         else if(Emanet && motor.EmanetUnlocked())line="İnci yuvaya oturdu · Anahtarı çek";
         else if(Emanet && motor.EmanetCanTransferNow())line="Oyuklar hizalandı · İnciyi geçir";
         else if(Emanet && motor.EmanetAligned() && motor.HasEmanetBridge)line="Aktarım köprüsünü yukarı kapat";
@@ -443,7 +445,7 @@ public sealed partial class MoonGame
         else if(selected>=0)line="Parçayı sürükle veya oka dokun";
         else line="Hareket ettirmek için bir parça seç";
         Label(left,bottom-153,348,30,line,18,white);
-        Label(left,bottom-121,348,23,Gezgin?"Gezgin taşlar iki eksende (yatay+dikey) kayar":PocketLock?"Pimleri gövde yuvalarına kaydır, kilidi çöz":Emanet?"Çarkları çevir, inciyi sağ yuvaya taşı":Echo?"Bir tuşa dokun":Auger?"Yatay sürükleyerek anahtarı çek":Orrery?"Dış halkalar komşularını da çevirir":RearLock && !AtBack?"Boşlukta sağa veya sola sürükle":seenOrbit?(Input.touchSupported?"İki parmakla yakınlaştır":"Fare tekerleğiyle yakınlaştır"):"Boşlukta sürükle ve 360° çevir",14,lilac,false);
+        Label(left,bottom-121,348,23,ArchLock?"Derinlik gezgini kemer penceresinden öne çıkar":Gezgin?"Gezgin taşlar iki eksende (yatay+dikey) kayar":PocketLock?"Pimleri gövde yuvalarına kaydır, kilidi çöz":Emanet?"Çarkları çevir, inciyi sağ yuvaya taşı":Echo?"Bir tuşa dokun":Auger?"Yatay sürükleyerek anahtarı çek":Orrery?"Dış halkalar komşularını da çevirir":RearLock && !AtBack?"Boşlukta sağa veya sola sürükle":seenOrbit?(Input.touchSupported?"İki parmakla yakınlaştır":"Fare tekerleğiyle yakınlaştır"):"Boşlukta sürükle ve 360° çevir",14,lilac,false);
     }
 
     void OnGUI()

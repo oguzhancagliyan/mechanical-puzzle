@@ -173,6 +173,11 @@ class Locks
         if(name=="kosegen"){if(start.AxisCount(2)!=2 || start.AxisCount(3)!=2)throw new Exception("kosegen must have dual 2-axis pieces");Replay(start,(2,0,-1),(3,0,1),(4,0,1),(2,1,-2),(5,0,-1),(3,1,2),(0,0,-7));}
         if(name=="labirent")Replay(start,(2,0,-1),(3,0,-1),(4,0,1),(5,0,1),(3,1,-2),(6,0,-1),(4,1,2),(0,0,-7));
         if(name=="sancak")Replay(start,(2,0,-1),(3,0,-1),(4,0,-1),(5,0,1),(6,0,1),(4,1,-2),(7,0,-1),(5,1,2),(0,0,-7));
+        if(name=="derin"){if(start.AxisCount(2)!=2)throw new Exception("derin must have 3D X+Z piece");Replay(start,(4,0,-2),(3,0,-2),(2,0,2),(2,1,-1),(0,0,-7));}
+        if(name=="kademe"){if(start.AxisCount(2)!=2)throw new Exception("kademe must have 3D X+Z piece");Replay(start,(5,0,2),(4,0,-1),(3,0,-2),(2,0,2),(2,1,-1),(0,0,-7));}
+        if(name=="esik"){if(start.AxisCount(2)!=2 || start.AxisCount(3)!=2)throw new Exception("esik must have X+Z and X+Y pieces");Replay(start,(3,0,-1),(3,1,-2),(4,0,-1),(5,0,-2),(2,0,1),(2,1,-1),(0,0,-7));}
+        if(name=="dehliz"){if(start.AxisCount(2)!=2 || start.AxisCount(3)!=2)throw new Exception("dehliz must have dual 3D X+Z pieces");Replay(start,(5,0,-2),(3,0,1),(3,1,-1),(6,0,1),(4,0,-2),(2,0,-1),(2,1,-1),(0,0,-7));}
+        if(name=="mihrap")Replay(start,(2,0,-1),(5,0,-1),(6,0,-2),(3,0,1),(3,1,-1),(4,0,1),(4,1,1),(7,0,2),(0,0,-7));
         CheckResume(start);
         var states = new Queue<MoonDrive>();
         states.Enqueue(start);
