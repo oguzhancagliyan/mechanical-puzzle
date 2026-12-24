@@ -38,7 +38,10 @@ public static class MoonBuild
             "yuva","civi","soket","mengene","hazne",
             "gezgin","kavsak","kosegen","labirent","sancak",
             "derin","kademe","esik","dehliz","mihrap",
-            "galeri","sundurma","gecit","koridor","hisar"
+            "galeri","sundurma","gecit","koridor","hisar",
+            "makara","denge","kefe","askida","kantar",
+            "percin","otekiyuz","bogum","ciftemuhur","janus",
+            "halka","ilmek","zincir","kordugum","sonsuzluk"
         };
         // 200-level scalable Master Biome backdrop pool: levels without a custom NN_slug.png
         // automatically share a curated museum backdrop (zero WebGL size bloat!).

@@ -72,6 +72,7 @@ public sealed partial class MoonGame
     void Award()
     {
         bool fresh=!earned[chapter];
+        SaveWinningReplay();
         if(fresh)total++;
         earned[chapter]=true;
         PlayerPrefs.SetInt(Save+level.id,1);
@@ -112,6 +113,7 @@ public sealed partial class MoonGame
 
     void Change(ScreenKind kind)
     {
+        exhibitPlaying=false;
         screen=kind;
         entered=Time.unscaledTime;
         spun=false;
@@ -148,6 +150,7 @@ public sealed partial class MoonGame
     void Inspect(int index)
     {
         Display(index,false);
+        PrepareExhibitReplay();
         exhibitAction=PlayerPrefs.HasKey(Trail)?"Devam et":"Tekrar oyna";
         Play(pick);
     }
@@ -310,6 +313,7 @@ public sealed partial class MoonGame
         {
             if(levels.Contains(p))OpenCollection();
             else if(backHome.Contains(p))Home();
+            else if(exhibitMoves.Count>0 && exhibitReplayBtn.Contains(p))ToggleExhibitReplay();
             else if(advance.Contains(p)){ weeklyActive=false; TryStartLevelWithEconomy(chapter); }
             else if(total>1 && (prior.Contains(p) || following.Contains(p)))
             {

@@ -90,7 +90,7 @@ public sealed partial class MoonGame
             else if(selected==motor.EmanetBridgePiece){pivot=body.bounds.center;reach=1.3f;}
             else {pivot=body.bounds.center;reach=1.25f;}
         }
-        else if(PocketLock || Gezgin || ArchLock || SideArch)
+        else if(PocketLock || Gezgin || ArchLock || SideArch || Counterweight || JanusLock || KnotLock)
         {
             if(selected==0){pivot=body.transform.position+Vector3.left*4;reach=1.4f;}
             else {pivot=body.bounds.center;reach=1.35f;}
@@ -373,8 +373,37 @@ public sealed partial class MoonGame
         Label(help.x+46,help.y,61,65,"İpucu",18,ink);
     }
 
+    void DrawCounterweightChain()
+    {
+        if(!Counterweight || bodies.Count<4 || !lens)return;
+        Vector3 wL=bodies[2].bounds.center+Vector3.up*.9f;
+        Vector3 wR=bodies[3].bounds.center+Vector3.up*.9f;
+        Vector3 pL=new Vector3(0f,3.35f,-1f);
+        Vector3 pR=new Vector3(3f,3.35f,-1f);
+        Vector2 gL=GuiPoint(lens.WorldToScreenPoint(wL));
+        Vector2 gR=GuiPoint(lens.WorldToScreenPoint(wR));
+        Vector2 tL=GuiPoint(lens.WorldToScreenPoint(pL));
+        Vector2 tR=GuiPoint(lens.WorldToScreenPoint(pR));
+        var chainCol=new Color(.96f,.85f,.54f,.88f);
+        var shadowCol=new Color(.08f,.05f,.16f,.65f);
+        Stroke(gL+Vector2.up*1.5f,tL+Vector2.up*1.5f,3.6f,shadowCol);
+        Stroke(tL+Vector2.up*1.5f,tR+Vector2.up*1.5f,3.6f,shadowCol);
+        Stroke(tR+Vector2.up*1.5f,gR+Vector2.up*1.5f,3.6f,shadowCol);
+        Stroke(gL,tL,2.4f,chainCol);
+        Stroke(tL,tR,2.4f,chainCol);
+        Stroke(tR,gR,2.4f,chainCol);
+        // Twin brass pulleys at the upper bridge
+        foreach(var pt in new[]{tL,tR})
+        {
+            Dot(pt,7.5f,new Color(.12f,.08f,.22f,.95f));
+            Arc(pt,7f,0,360,2f,gold);
+            Dot(pt,2.6f,white);
+        }
+    }
+
     void Guide()
     {
+        DrawCounterweightChain();
         int lanes=selected<0?0:motor.AxisCount(selected);
         for(int lane=0;lane<lanes;lane++)
         for(int sign=-1;sign<=1;sign+=2)
@@ -405,6 +434,10 @@ public sealed partial class MoonGame
         else if(selected==0 && motor.CanExit(0,-1))line="Şimdi anahtarı çek";
         else if(RemovableWedge && !motor.Removed(2) && motor.CanExit(2,1))line=level.id=="koz"?"Kırmızı kamayı yukarı çek":level.id=="kule"?"Gümüş kapağı yukarı çıkar":"Gümüş kamayı yukarı çek";
         else if(DawnFinale && !motor.Removed(2) && motor.CanExit(2,1))line="Gümüş mührü yukarı çıkar";
+        else if(KnotLock)line="Halkaların yarıklarını hizala, düğümü çöz";
+        else if(JanusLock)line="Çift perçini itip kilidin arka yüzüne bak";
+        else if(Counterweight && (selected==2 || selected==3))line="Biri inerken diğeri aynı anda yükselir";
+        else if(Counterweight)line="Karşı ağırlıkları dengeleyip anahtarı geçir";
         else if(SideArch && selected>=2 && motor.AxisCount(selected)>1)line="Yukarı hizala, yan pencereden öne çek";
         else if(SideArch)line="Yan kemer penceresine kaldırıp öne çek";
         else if(ArchLock && selected>=2 && motor.AxisCount(selected)>1)line="Pencereye kaydır, ardından öne çek";
@@ -414,7 +447,7 @@ public sealed partial class MoonGame
         else if(Gezgin)line="Gezgin taşı köşeden dolandırıp yuvaya al";
         else if(PocketLock && (level.id=="civi" || level.id=="mengene" || level.id=="hazne") && selected<0)line="Derinlik pimini öne çek, yuvaları aç";
         else if(PocketLock && level.id=="soket" && selected<0)line="Anahtarı yarı çekip pimi geri indir";
-        else if(PocketLock || Gezgin || ArchLock || SideArch)line="Üst ve alt yuvaları kullanarak yolu aç";
+        else if(PocketLock || Gezgin || ArchLock || SideArch || Counterweight || JanusLock || KnotLock)line="Üst ve alt yuvaları kullanarak yolu aç";
         else if(Emanet && motor.EmanetUnlocked())line="İnci yuvaya oturdu · Anahtarı çek";
         else if(Emanet && motor.EmanetCanTransferNow())line="Oyuklar hizalandı · İnciyi geçir";
         else if(Emanet && motor.EmanetAligned() && motor.HasEmanetBridge)line="Aktarım köprüsünü yukarı kapat";
@@ -447,7 +480,7 @@ public sealed partial class MoonGame
         else if(selected>=0)line="Parçayı sürükle veya oka dokun";
         else line="Hareket ettirmek için bir parça seç";
         Label(left,bottom-153,348,30,line,18,white);
-        Label(left,bottom-121,348,23,SideArch?"Dikey gezgin yan kemer penceresinden öne çıkar":ArchLock?"Derinlik gezgini kemer penceresinden öne çıkar":Gezgin?"Gezgin taşlar iki eksende (yatay+dikey) kayar":PocketLock?"Pimleri gövde yuvalarına kaydır, kilidi çöz":Emanet?"Çarkları çevir, inciyi sağ yuvaya taşı":Echo?"Bir tuşa dokun":Auger?"Yatay sürükleyerek anahtarı çek":Orrery?"Dış halkalar komşularını da çevirir":RearLock && !AtBack?"Boşlukta sağa veya sola sürükle":seenOrbit?(Input.touchSupported?"İki parmakla yakınlaştır":"Fare tekerleğiyle yakınlaştır"):"Boşlukta sürükle ve 360° çevir",14,lilac,false);
+        Label(left,bottom-121,348,23,KnotLock?"İlmekleri kaydırıp altın anahtar gözünü kurtar":JanusLock?"Kilidi 360° çevirip hem ön hem arka yüzü çöz":Counterweight?"İki turkuaz ağırlık makarayla ters yönde bağlıdır":SideArch?"Dikey gezgin yan kemer penceresinden öne çıkar":ArchLock?"Derinlik gezgini kemer penceresinden öne çıkar":Gezgin?"Gezgin taşlar iki eksende (yatay+dikey) kayar":PocketLock?"Pimleri gövde yuvalarına kaydır, kilidi çöz":Emanet?"Çarkları çevir, inciyi sağ yuvaya taşı":Echo?"Bir tuşa dokun":Auger?"Yatay sürükleyerek anahtarı çek":Orrery?"Dış halkalar komşularını da çevirir":RearLock && !AtBack?"Boşlukta sağa veya sola sürükle":seenOrbit?(Input.touchSupported?"İki parmakla yakınlaştır":"Fare tekerleğiyle yakınlaştır"):"Boşlukta sürükle ve 360° çevir",14,lilac,false);
     }
 
     void OnGUI()

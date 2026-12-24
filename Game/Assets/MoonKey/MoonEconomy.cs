@@ -61,7 +61,8 @@ public sealed partial class MoonGame
     static readonly string[] instruments = {
         "Ay Pusulası", "Yıldız Küresi", "Gece Saati", "Gök Atlası",
         "Küçük Gökküre", "Güneş Kadranı", "Büyük Usturlap", "Ay Projektörü",
-        "Sedefli Ay Küresi", "Çift Aktarmalı Saat", "Mekanik Güneş", "Göksel Kemer", "Yan Galeri Saati"
+        "Sedefli Ay Küresi", "Çift Aktarmalı Saat", "Mekanik Güneş", "Göksel Kemer", "Yan Galeri Saati",
+        "Altın Terazi", "Janus Mührü", "Ay Düğümü Küresi"
     };
 
     static readonly string[] skinNames = { "Antik Pirinç", "Sedef Platin", "Obsidyen Bakır", "İznik Çini" };

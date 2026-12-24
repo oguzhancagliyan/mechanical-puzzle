@@ -1169,6 +1169,260 @@ def hisar():
     ]
 
 
+def makara():
+    # L66: Seri XIV Giriş — Coupled Opposing Counterweights (5 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(0, 3), open_bot=(), extra={(-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '234866', 0, frame, True),
+        part('Sol Ağırlık', '2ED4C6', 1, {(0, 0, -1), (0, 1, -1)}),
+        part('Sağ Ağırlık', '2ED4C6', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Alt Mandal', 'FF9238', 0, {(0, -1, -1), (1, -1, -1)}),
+    ]
+
+
+def denge():
+    # L67: Denge Taşı — Coupled Counterweights + Center Gate Pin (6 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(0, 2, 3), open_bot=(), extra={(-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '2B4472', 0, frame, True),
+        part('Sol Ağırlık', '2ED4C6', 1, {(0, 0, -1), (0, 1, -1)}),
+        part('Sağ Ağırlık', '2ED4C6', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Alt Mandal', 'FF9238', 0, {(0, -1, -1), (1, -1, -1)}),
+        part('Orta Pim', '4BC8FF', 1, {(2, 0, -1), (2, 1, -1)}),
+    ]
+
+
+def kefe():
+    # L68: Çifte Kefe — Intermediate Balance Stop (7 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(0, 3), open_bot=(), extra={(-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '1F4F6B', 0, frame, True),
+        part('Sol Ağırlık', '2ED4C6', 1, {(0, 0, -1), (0, 1, -1)}),
+        part('Sağ Ağırlık', '2ED4C6', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Uzun Mandal', 'FA6088', 0, {(0, -1, -1), (1, -1, -1), (2, -1, -1)}),
+    ]
+
+
+def askida():
+    # L69: Askıda — Intermediate Balance + Center Gate Pin (8 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(0, 2, 3), open_bot=(), extra={(-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '2E3B75', 0, frame, True),
+        part('Sol Ağırlık', '2ED4C6', 1, {(0, 0, -1), (0, 1, -1)}),
+        part('Sağ Ağırlık', '2ED4C6', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Uzun Mandal', 'FA6088', 0, {(0, -1, -1), (1, -1, -1), (2, -1, -1)}),
+        part('Orta Pim', '4BC8FF', 1, {(2, 0, -1), (2, 1, -1)}),
+    ]
+
+
+def kantar():
+    # L70: Seri XIV Usta Kilit — Ay Kantarı: Counterweights + Z-Depth Pin + Intermediate Balance (9 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(0, 2, 3), open_bot=(), extra={
+        (-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1),
+        (3, 3, -2), (3, 3, -3), (3, 3, -4), (3, 2, -4),
+    })
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '233568', 0, frame, True),
+        part('Sol Ağırlık', '2ED4C6', 1, {(0, 0, -1), (0, 1, -1)}),
+        part('Sağ Ağırlık', '2ED4C6', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Derinlik Pimi', 'B084FF', 2, {(3, 2, -1), (3, 2, -2)}),
+        part('Uzun Mandal', 'FA6088', 0, {(0, -1, -1), (1, -1, -1), (2, -1, -1)}),
+        part('Orta Pim', '4BC8FF', 1, {(2, 0, -1), (2, 1, -1)}),
+    ]
+
+
+def janus_key(fp=4, rp=4):
+    bow = {(x, y, 0) for x in (-5, -4, -3) for y in (-1, 0, 1) if (x, y) != (-4, 0)}
+    return bow | {(x, 0, 0) for x in range(-2, max(fp, rp) + 1)} | {(fp, 0, -1), (rp, 0, 1)}
+
+
+def janus_frame(open_top_f=(), open_bot_f=(), open_top_b=(), open_bot_b=(), bolt_holes=()):
+    f = set()
+    for z in (-1, 0, 1):
+        f |= {(x, y, z) for x in range(-2, 6) for y in (-3, 3)}
+        f |= {(5, y, z) for y in range(-2, 3)}
+        f |= {(-2, y, z) for y in (-2, -1, 1, 2)}
+    for x in range(-1, 5):
+        for y in (-2, 2):
+            if (x, y) not in bolt_holes:
+                f.add((x, y, 0))
+    f |= {(x, 2, -1) for x in range(-1, 5) if x not in open_top_f}
+    f |= {(x, -2, -1) for x in range(-1, 5) if x not in open_bot_f}
+    f |= {(x, 2, 1) for x in range(-1, 5) if x not in open_top_b}
+    f |= {(x, -2, 1) for x in range(-1, 5) if x not in open_bot_b}
+    for bx, by in bolt_holes:
+        wy = 3 if by > 0 else -3
+        for sz in (-2, -3, 2, 3):
+            f.add((bx, wy, sz))
+        f.add((bx, by, -3))
+        f.add((bx, by, 3))
+    return f
+
+
+def percin():
+    # L71: Seri XV Giriş — İki Yüzlü Mandal Through-Bolt (5 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, janus_key(4, 4)),
+        part('Gövde', '3A2C5E', 0, janus_frame(open_top_f=(-1, 0, 1, 2, 3), open_top_b=(1, 3), bolt_holes=((1, 2),)), True),
+        part('Çift Perçin', 'E85D75', 2, {(1, 2, -1), (1, 2, 0), (1, 2, 1)}),
+        part('Ön Mandal', 'FF9238', 0, {(2, 2, -1), (3, 2, -1)}),
+        part('Ön Pim', '42DFA8', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Arka Pim', '4BC8FF', 1, {(3, 0, 1), (3, 1, 1)}),
+    ]
+
+
+def otekiyuz():
+    # L72: Öteki Yüz — Push Through-Bolt Forward to Release Rear Face (6 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, janus_key(4, 4)),
+        part('Gövde', '3F2A56', 0, janus_frame(open_top_f=(1, 3), open_bot_f=(1,), open_top_b=(-1, 0, 1, 2, 3), bolt_holes=((1, 2),)), True),
+        part('Çift Perçin', 'E85D75', 2, {(1, 2, -1), (1, 2, 0), (1, 2, 1)}),
+        part('Arka Mandal', 'FF9238', 0, {(2, 2, 1), (3, 2, 1)}),
+        part('Arka Pim', '4BC8FF', 1, {(3, 0, 1), (3, 1, 1)}),
+        part('Ön Pim', '42DFA8', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Alt Pim', 'B084FF', 1, {(1, -1, -1), (1, 0, -1)}),
+    ]
+
+
+def bogum():
+    # L73: Boğum — Both Front and Rear Latches Cross One Central Through-Bolt (7 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, janus_key(4, 4)),
+        part('Gövde', '332C62', 0, janus_frame(open_top_f=(-1, 0, 1, 2, 3), open_top_b=(-1, 0, 1, 2, 3), bolt_holes=((1, 2),)), True),
+        part('Çift Perçin', 'E85D75', 2, {(1, 2, -1), (1, 2, 0), (1, 2, 1)}),
+        part('Ön Mandal', 'FF9238', 0, {(2, 2, -1), (3, 2, -1)}),
+        part('Ön Pim', '42DFA8', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Arka Mandal', 'FA6088', 0, {(2, 2, 1), (3, 2, 1)}),
+        part('Arka Pim', '4BC8FF', 1, {(3, 0, 1), (3, 1, 1)}),
+    ]
+
+
+def ciftemuhur():
+    # L74: Çifte Mühür — Dual-Face Bolt Crossing + Front Lower Gate (8 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, janus_key(4, 4)),
+        part('Gövde', '2E2B66', 0, janus_frame(open_top_f=(-1, 0, 1, 2, 3), open_bot_f=(1,), open_top_b=(-1, 0, 1, 2, 3), bolt_holes=((1, 2),)), True),
+        part('Çift Perçin', 'E85D75', 2, {(1, 2, -1), (1, 2, 0), (1, 2, 1)}),
+        part('Ön Mandal', 'FF9238', 0, {(2, 2, -1), (3, 2, -1)}),
+        part('Ön Pim', '42DFA8', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Arka Mandal', 'FA6088', 0, {(2, 2, 1), (3, 2, 1)}),
+        part('Arka Pim', '4BC8FF', 1, {(3, 0, 1), (3, 1, 1)}),
+        part('Alt Pim', 'B084FF', 1, {(1, -1, -1), (1, 0, -1)}),
+    ]
+
+
+def janus():
+    # L75: Seri XV Usta Kilit — Janus Kapısı: Relock Front Face to Escape Rear Face (9 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, janus_key(2, 4)),
+        part('Gövde', '382552', 0, janus_frame(open_top_f=(1,), open_top_b=(1,), bolt_holes=((1, 2),)), True),
+        part('Janus Perçini', 'E85D75', 2, {(1, 2, -1), (1, 2, 0), (1, 2, 1)}),
+        part('Ön Pim', '42DFA8', 1, {(1, -1, -1), (1, 0, -1)}),
+        part('Arka Pim', '4BC8FF', 1, {(1, -1, 1), (1, 0, 1)}),
+        part('Ön Mandal', 'FF9238', 0, {(1, 1, -1), (2, 1, -1)}),
+        part('Arka Mandal', 'B084FF', 0, {(1, 1, 1), (2, 1, 1)}),
+    ]
+
+
+def knot_key():
+    bow = {(x, y, 0) for x in (-5, -4, -3) for y in (-1, 0, 1) if (x, y) != (-4, 0)}
+    shaft = {(-2, 0, 0), (-1, 0, 0)}
+    eye = {(x, y, 0) for x in range(0, 5) for y in (-1, 1)} | {(0, 0, 0), (4, 0, 0)}
+    return bow | shaft | eye
+
+
+def knot_canopy_frame(extra=()):
+    f = {(x, y, z) for x in range(0, 7) for y in (-4, 4) for z in range(-4, 5)}
+    f |= {(6, y, z) for y in range(-3, 4) for z in range(-4, 5)}
+    f |= {(5, y, z) for y in range(-3, 4) for z in (-4, 4)}
+    f |= set(extra)
+    return f
+
+
+def double_c_link_xz():
+    c = {(x, 0, -2) for x in range(1, 6)} | {(5, 0, z) for z in range(-2, 3)} | {(x, 0, 2) for x in range(1, 6)}
+    return c | {(3, 0, 0), (3, 0, 1), (1, 0, -1), (1, 0, 0)}
+
+
+def yz_stirrup(x, z_gate, gap_y):
+    z_rib = z_gate + (1 if z_gate > 0 else -1)
+    c = {(x, y, z_rib) for y in range(-2, 3)} | {(x, 2, z_gate), (x, -2, z_gate)}
+    for y in (-1, 0, 1):
+        if y != gap_y:
+            c.add((x, y, z_gate))
+    return c
+
+
+def halka():
+    # L76: Seri XVI Giriş — Ay Düğümü: Interwoven Closed Key-Eye + XZ C-Link + YZ Stirrup (5 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, knot_key()),
+        part('Gövde', '243063', 0, knot_canopy_frame(), True),
+        part('Yatay Halka', '42DFA8', 2, double_c_link_xz()),
+        part('Arka İlmek', '4BC8FF', 1, yz_stirrup(4, 3, 1)),
+    ]
+
+
+def ilmek():
+    # L77: İlmek — Key-Eye + XZ Knot + Opposing Back & Front YZ Stirrups (6 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, knot_key()),
+        part('Gövde', '2A2E6A', 0, knot_canopy_frame(), True),
+        part('Yatay Halka', '42DFA8', 2, double_c_link_xz()),
+        part('Arka İlmek', '4BC8FF', 1, yz_stirrup(4, 3, 1)),
+        part('Ön İlmek', 'FA6088', 1, yz_stirrup(4, -3, -1)),
+    ]
+
+
+def zincir():
+    # L78: Zincir — Key-Eye + XZ Knot + Triple Perpendicular YZ Stirrups (7 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, knot_key()),
+        part('Gövde', '1F366A', 0, knot_canopy_frame(), True),
+        part('Yatay Halka', '42DFA8', 2, double_c_link_xz()),
+        part('Sağ Arka İlmek', '4BC8FF', 1, yz_stirrup(4, 3, 1)),
+        part('Sol Arka İlmek', 'B084FF', 1, yz_stirrup(2, 3, -1)),
+        part('Ön İlmek', 'FA6088', 1, yz_stirrup(4, -3, -1)),
+    ]
+
+
+def kordugum():
+    # L79: Kördüğüm — Key-Eye + XZ Knot + Four Opposing YZ Stirrups (8 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, knot_key()),
+        part('Gövde', '2E2964', 0, knot_canopy_frame(), True),
+        part('Yatay Halka', '42DFA8', 2, double_c_link_xz()),
+        part('Sağ Arka İlmek', '4BC8FF', 1, yz_stirrup(4, 3, 1)),
+        part('Sol Arka İlmek', 'B084FF', 1, yz_stirrup(2, 3, -1)),
+        part('Sağ Ön İlmek', 'FA6088', 1, yz_stirrup(4, -3, -1)),
+        part('Sol Ön İlmek', 'FF9238', 1, yz_stirrup(2, -3, 1)),
+    ]
+
+
+def sonsuzluk():
+    # L80: Seri XVI Usta Kilit & 80. Bölüm — Sonsuzluk: Quad-Stirrup 3D Knot + Front Lock Bar (9 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, knot_key()),
+        part('Gövde', '20285A', 0, knot_canopy_frame(extra={(0, -3, -3)}), True),
+        part('Yatay Halka', '42DFA8', 2, double_c_link_xz()),
+        part('Sağ Arka İlmek', '4BC8FF', 1, yz_stirrup(4, 3, 1)),
+        part('Sol Arka İlmek', 'B084FF', 1, yz_stirrup(2, 3, -1)),
+        part('Sağ Ön İlmek', 'FA6088', 1, yz_stirrup(4, -3, -1)),
+        part('Sol Ön İlmek', 'FF9238', 1, yz_stirrup(2, -3, 1)),
+        part('Kilit Çubuğu', 'FF5D62', 0, {(2, -3, -3), (3, -3, -3)}),
+    ]
+
+
 if __name__ == '__main__':
     import sys
     for index, (slug,title,create) in enumerate([
@@ -1197,7 +1451,13 @@ if __name__ == '__main__':
         ('derin','Derinlik Gezgini',derin), ('kademe','Kademe',kademe), ('esik','Eşik',esik),
         ('dehliz','Dehliz',dehliz), ('mihrap','Büyük Mihrap',mihrap),
         ('galeri','Galeri',galeri), ('sundurma','Sundurma',sundurma), ('gecit','Geçit',gecit),
-        ('koridor','Koridor',koridor), ('hisar','Büyük Hisar',hisar)]):
+        ('koridor','Koridor',koridor), ('hisar','Büyük Hisar',hisar),
+        ('makara','Makara',makara), ('denge','Denge Taşı',denge), ('kefe','Çifte Kefe',kefe),
+        ('askida','Askıda',askida), ('kantar','Ay Kantarı',kantar),
+        ('percin','Perçin',percin), ('otekiyuz','Öteki Yüz',otekiyuz), ('bogum','Boğum',bogum),
+        ('ciftemuhur','Çifte Mühür',ciftemuhur), ('janus','Janus Kapısı',janus),
+        ('halka','Halka',halka), ('ilmek','İlmek',ilmek), ('zincir','Zincir',zincir),
+        ('kordugum','Kördüğüm',kordugum), ('sonsuzluk','Sonsuzluk',sonsuzluk)]):
         if len(sys.argv)>1 and slug not in sys.argv[1:]:
             continue
         data=dict(id=slug,order=index+1,title=title,pieces=create())

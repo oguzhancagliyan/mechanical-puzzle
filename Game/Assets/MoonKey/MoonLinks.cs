@@ -8,7 +8,30 @@ public sealed partial class MoonDrive
     readonly float[] emanet;
     float phase, axial;
 
-    // A rocker flips itself and its immediate neighbours. Choose each neighbour's
+    // Counterweight carriages (Seri XIV · Karşı Ağırlık): pieces 2 & 3 hang from opposite sides
+    // of a twin-pulley brass chain so pulling either carriage raises its partner equally.
+    bool IsCounterweight => mode=="makara" || mode=="denge" || mode=="kefe" || mode=="askida" || mode=="kantar";
+    public bool Paired(int i) => IsCounterweight && (i==2 || i==3);
+    bool FreePair(int i,int dir) => rails!=null && rails.CanSlide(i,dir) && rails.CanSlide(5-i,-dir);
+
+    float Pair(int i,float delta,out Motion.Contact contact)
+    {
+        int j=5-i;
+        float xi=rails.Offset(i), xj=rails.Offset(j);
+        var pa=rails.Copy();
+        float a=pa.Slide(i,delta,out _,out var ca);
+        var pb=rails.Copy();
+        float b=pb.Slide(j,-delta,out _,out var cb);
+        float di=a-xi, dj=b-xj;
+        bool first=Math.Abs(di)<=Math.Abs(dj);
+        contact=first?ca:cb;
+        float step=(first?Math.Abs(di):Math.Abs(dj))*Math.Sign(delta);
+        if(step==0)return xi;
+        rails.Slide(j,-step,out _);
+        return rails.Slide(i,step,out _);
+    }
+
+    // Supported joints for the third page. Regular slides still go through Motion.
     // direction at the detent and retain it through a mid-stroke reversal.
     bool CanStrike(int i,int dir,out Motion.Contact contact,bool report=true)
     {

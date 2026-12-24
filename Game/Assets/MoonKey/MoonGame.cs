@@ -59,6 +59,9 @@ public sealed partial class MoonGame : MonoBehaviour
     bool Gezgin => level.id=="gezgin" || level.id=="kavsak" || level.id=="kosegen" || level.id=="labirent" || level.id=="sancak";
     bool ArchLock => level.id=="derin" || level.id=="kademe" || level.id=="esik" || level.id=="dehliz" || level.id=="mihrap";
     bool SideArch => level.id=="galeri" || level.id=="sundurma" || level.id=="gecit" || level.id=="koridor" || level.id=="hisar";
+    bool Counterweight => level.id=="makara" || level.id=="denge" || level.id=="kefe" || level.id=="askida" || level.id=="kantar";
+    bool JanusLock => level.id=="percin" || level.id=="otekiyuz" || level.id=="bogum" || level.id=="ciftemuhur" || level.id=="janus";
+    bool KnotLock => level.id=="halka" || level.id=="ilmek" || level.id=="zincir" || level.id=="kordugum" || level.id=="sonsuzluk";
     bool RemovableWedge => level.id=="koz" || level.id=="kama" || level.id=="kule";
     bool DawnFinale => level.id=="safak" || level.id=="dolunay";
     bool StarMaze => Maze || level.id=="pusula" || level.id=="mercan" || level.id=="firtina" || level.id=="saat" || level.id=="safak"
@@ -198,7 +201,7 @@ public sealed partial class MoonGame : MonoBehaviour
             if(i==0 || (Twins && i==2))
             {
                 var handle=go.AddComponent<BoxCollider>();
-                handle.center=i==2?new Vector3(1,4,-2):Vector3.left*(Orrery?5:(Emanet||PocketLock||Gezgin||ArchLock||SideArch)?4:3);
+                handle.center=i==2?new Vector3(1,4,-2):Vector3.left*(Orrery?5:(Emanet||PocketLock||Gezgin||ArchLock||SideArch||Counterweight||JanusLock||KnotLock)?4:3);
                 handle.size=Vector3.one;
             }
             var body=go.AddComponent<MeshRenderer>();
@@ -292,6 +295,21 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "gecit":
                 case "koridor":
                 case "hisar":    orientation=Quaternion.Euler(13,-22,0); break;
+                case "makara":
+                case "denge":
+                case "kefe":
+                case "askida":
+                case "kantar":   orientation=Quaternion.Euler(10,-12,0); break;
+                case "percin":
+                case "otekiyuz":
+                case "bogum":
+                case "ciftemuhur":
+                case "janus":    orientation=Quaternion.Euler(15,-24,0); break;
+                case "halka":
+                case "ilmek":
+                case "zincir":
+                case "kordugum":
+                case "sonsuzluk": orientation=Quaternion.Euler(18,-28,0); break;
                 default:         orientation=Quaternion.Euler(14,-20,0); break;
             }
         }
@@ -365,6 +383,21 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "gecit":
                 case "koridor":
                 case "hisar":    width=14.2f; break;
+                case "makara":
+                case "denge":
+                case "kefe":
+                case "askida":
+                case "kantar":   width=13.6f; break;
+                case "percin":
+                case "otekiyuz":
+                case "bogum":
+                case "ciftemuhur":
+                case "janus":    width=14.0f; break;
+                case "halka":
+                case "ilmek":
+                case "zincir":
+                case "kordugum":
+                case "sonsuzluk": width=15.4f; break;
                 default:
                     if(bodies.Count>0)
                     {
@@ -445,6 +478,21 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "gecit":
                 case "koridor":
                 case "hisar":    center=new Vector3(.7f,0f,-.8f); break;
+                case "makara":
+                case "denge":
+                case "kefe":
+                case "askida":
+                case "kantar":   center=new Vector3(.6f,.15f,-.5f); break;
+                case "percin":
+                case "otekiyuz":
+                case "bogum":
+                case "ciftemuhur":
+                case "janus":    center=new Vector3(.6f,0f,0f); break;
+                case "halka":
+                case "ilmek":
+                case "zincir":
+                case "kordugum":
+                case "sonsuzluk": center=new Vector3(.8f,0f,0f); break;
                 default:
                     if(bodies.Count>0)
                     {
@@ -1090,7 +1138,11 @@ public sealed partial class MoonGame : MonoBehaviour
             turning=Quaternion.Angle(orientation,turnTarget)>.05f;
         }
         if(screen==ScreenKind.Home)TickAtlas();
-        else if(Showcase)ShowpieceCamera();
+        else if(Showcase)
+        {
+            ShowpieceCamera();
+            TickExhibitReplay();
+        }
         else if(screen==ScreenKind.Play)FrameCamera();
         if(animating>=0)Animate();
         else ApplySettleBounce();

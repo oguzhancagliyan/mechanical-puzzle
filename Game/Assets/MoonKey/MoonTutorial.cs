@@ -118,6 +118,26 @@ public sealed partial class MoonGame
                     new TutStep(2, 1, -1, "Şimdi yan pencereden öne çek")
                 };
                 break;
+            case "makara":
+                tutorialSteps = new[] {
+                    new TutStep(4, 0,  1, "Alt mandalı sağa kaydır"),
+                    new TutStep(2, 0, -1, "Sol ağırlığı indir, sağ yükselir"),
+                    new TutStep(0, 0, -1, "Anahtarı ortaya kadar çek")
+                };
+                break;
+            case "percin":
+                tutorialSteps = new[] {
+                    new TutStep(2, 0,  1, "Çift perçini arkaya doğru it"),
+                    new TutStep(3, 0, -1, "Ön mandalı sola kaydır")
+                };
+                break;
+            case "halka":
+                tutorialSteps = new[] {
+                    new TutStep(3, 0, -1, "Arka ilmeği aşağı indir"),
+                    new TutStep(2, 0,  1, "Yatay halkayı geriye kaydır"),
+                    new TutStep(0, 0, -1, "Anahtarı yarıktan yarıya çek")
+                };
+                break;
         }
 
         if (TutorialActive)

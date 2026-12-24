@@ -4,7 +4,7 @@ public sealed partial class MoonGame
 {
     readonly Color hair=new Color(.91f,.83f,1,.18f),
         bronze=new Color(1,.72f,.34f,.35f);
-    readonly string[] series={"İlk Işık","Gökyüzü","Gece Yarısı","Yıldız Haritası","Gök Kubbe","Şafak","Rasathane","Dolunay","Sedef Koyu","Pim Yuvası","Gezgin Taşlar","Ön Kemer","Yan Kemer"};
+    readonly string[] series={"İlk Işık","Gökyüzü","Gece Yarısı","Yıldız Haritası","Gök Kubbe","Şafak","Rasathane","Dolunay","Sedef Koyu","Pim Yuvası","Gezgin Taşlar","Ön Kemer","Yan Kemer","Karşı Ağırlık","İki Yüzlü Mandal","Ay Düğümü"};
 
     void Tray(Rect rect,float radius,bool active=false)
     {
@@ -262,7 +262,8 @@ public sealed partial class MoonGame
             Pointer(prior.center,Vector2.left,9,white);
             Pointer(following.center,Vector2.right,9,white);
         }
-        Label(mid-116,prior.y,232,prior.height,"Sürükle ve incele",18,lilac,false);
+        if(exhibitMoves.Count>0)DrawExhibitReplayBar();
+        else Label(mid-116,prior.y,232,prior.height,"Sürükle ve incele",18,lilac,false);
         Gilded(advance,exhibitAction);
     }
 

@@ -63,6 +63,7 @@ public sealed partial class MoonDrive
     {
         if(mode=="auger")return i==0 && slot==0 && dir<0 && !Removed(0) && GateLimit(dir,out _)==-6;
         if(IsEmanet)return i==0 && slot==0 && dir<0 && !escaped && EmanetUnlocked();
+        if(Paired(i))return false;
         if(mode=="lift" && (i!=0 || slot!=0))return false;
         if(rails!=null)return rails.CanExit(i,slot,dir);
         return i==0 && !escaped && dir<0 && Limit(dir,out _)==-5;
@@ -73,6 +74,7 @@ public sealed partial class MoonDrive
     {
         if(mode=="auger")return i==0 && !Removed(0) && (slot==1 ? FreeToTurn() : (GateLimit(dir,out _)-Offset(0))*dir>0);
         if(IsEmanet)return !escaped && slot==0 && EmanetCanSlide(i,dir);
+        if(Paired(i))return !escaped && slot==0 && FreePair(i,dir);
         if(mode=="echo" && i>=2)return CanStrike(i,dir,out _,false);
         if(mode=="lift" && Carrying(i))return (CarLimit(i,dir)-Offset(i))*dir>0;
         if(mode=="lift" && slot!=0)return false;
@@ -114,6 +116,7 @@ public sealed partial class MoonDrive
         if(escaped || i==1 || delta==0 || float.IsNaN(delta) || float.IsInfinity(delta))return Offset(i,slot);
         if(mode=="auger")return Screw(i,slot,delta,out exit,out contact);
         if(IsEmanet)return EmanetSlide(i,delta,out exit,out contact);
+        if(Paired(i))return slot==0?Pair(i,delta,out contact):Offset(i,slot);
         if(mode=="echo" && i>=2)return Strike(i,delta,out contact);
         if(mode=="lift" && slot!=0)return Offset(i,slot);
         if(mode=="lift" && Carrying(i))return Carry(i,delta,out contact);
