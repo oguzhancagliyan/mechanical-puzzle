@@ -7,7 +7,7 @@ using Object = UnityEngine.Object;
 // Bake once from the shipped solids. Opening the collection never loads fifteen physics rigs.
 static class MoonPortraits
 {
-    const int W=256,H=200,Columns=3;
+    const int W=384,H=300,Columns=8;
     const string Folder="Assets/MoonKey/";
 
     [MenuItem("Geçme/Ay Kapısı/Koleksiyon görsellerini üret")]
@@ -24,7 +24,7 @@ static class MoonPortraits
         cam.backgroundColor=Color.clear;
         cam.allowHDR=false;
         var old=RenderTexture.active;
-        var rt=RenderTexture.GetTemporary(W,H,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
+        var rt=RenderTexture.GetTemporary(W,H,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,8);
         cam.targetTexture=rt;
         try
         {
@@ -46,9 +46,14 @@ static class MoonPortraits
         string path=Folder+"Miniatures.png";
         AssetDatabase.ImportAsset(path);
         var importer=(TextureImporter)AssetImporter.GetAtPath(path);
-        importer.npotScale=TextureImporterNPOTScale.None;
+        importer.maxTextureSize=4096;
+        importer.npotScale=TextureImporterNPOTScale.ToNearest;
+        importer.mipmapEnabled=false;
         importer.alphaIsTransparency=true;
-        importer.textureCompression=TextureImporterCompression.Uncompressed;
+        importer.filterMode=FilterMode.Bilinear;
+        importer.crunchedCompression=false;
+        importer.textureCompression=TextureImporterCompression.CompressedHQ;
+        importer.compressionQuality=100;
         importer.SaveAndReimport();
         game.miniatures=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         EditorSceneManager.SaveScene(scene);

@@ -11,7 +11,7 @@ public sealed partial class MoonGame
     const string Last=Save+"last";
     string Trail => Save+"moves."+level.id;
     bool[] earned;
-    const int CabinetSize=15;
+    const int CabinetSize=10;
     int total,resume,nextLock,cabinetPage;
     string[] numbers,captions;
     string tally,countCaption,recommendation,action,prize,exhibitAction;
@@ -19,6 +19,7 @@ public sealed partial class MoonGame
     float entered,heroX,heroY,heroSize;
     Rect primary,pickList,shelf,reward,backHome,prior,following,collectionPrev,collectionNext;
     Rect[] tiles;
+    readonly Rect[] seriesClaimBtns=new Rect[2];
     Vector3 focus;
     float diameter;
 
@@ -213,10 +214,27 @@ public sealed partial class MoonGame
         heroSize=Mathf.Min(336,height-366);
         prior=new Rect(left,bottom-207,54,52);
         following=new Rect(right-54,bottom-207,54,52);
-        collectionPrev=new Rect(mid-132,top+41,38,34);
-        collectionNext=new Rect(mid+94,top+41,38,34);
-        float h=(height-192)/5;
-        for(int i=0;i<tiles.Length;i++)tiles[i]=new Rect(left+118*(i%3),top+106+i/3*h,112,h-7);
+        collectionPrev=new Rect(mid-118,top+36,30,26);
+        collectionNext=new Rect(mid+88,top+36,30,26);
+        float usableH=Mathf.Max(340f,(bottom-72)-(top+92));
+        float blockH=usableH*.5f;
+        float rowH=(blockH-44f)*.5f;
+        for(int s=0;s<2;s++)
+        {
+            float by=top+92+s*blockH;
+            seriesClaimBtns[s]=new Rect(right-104,by+2,104,28);
+            float y1=by+34,y2=y1+rowH+4;
+            for(int c=0;c<3;c++)
+            {
+                int ti=s*5+c;
+                if(ti<tiles.Length)tiles[ti]=new Rect(left+c*118,y1,112,rowH-2);
+            }
+            for(int c=0;c<2;c++)
+            {
+                int ti=s*5+3+c;
+                if(ti<tiles.Length)tiles[ti]=new Rect(left+c*177,y2,171,rowH-2);
+            }
+        }
         LayoutAtlas();
     }
 
@@ -261,13 +279,31 @@ public sealed partial class MoonGame
                 cabinetPage=(cabinetPage+(collectionNext.Contains(p)?1:-1)+cabPages)%cabPages;
                 Play(pick);
             }
-            else for(int i=0;i<tiles.Length;i++)
+            else
             {
-                int idx=cabinetPage*CabinetSize+i;
-                if(idx>=chapters.Length || !tiles[i].Contains(p))continue;
-                if(earned[idx])Inspect(idx);
-                else { weeklyActive=false; TryStartLevelWithEconomy(idx); }
-                break;
+                for(int s=0;s<2;s++)
+                {
+                    int sIdx=cabinetPage*2+s;
+                    if(sIdx>=series.Length || !seriesClaimBtns[s].Contains(p))continue;
+                    if(IsSeriesComplete(sIdx) && !IsChestClaimed(sIdx))ClaimSeriesChest(sIdx);
+                    else
+                    {
+                        int firstUnsolved=sIdx*PageSize;
+                        for(int k=sIdx*PageSize;k<Mathf.Min(chapters.Length,(sIdx+1)*PageSize);k++)
+                            if(!earned[k]){firstUnsolved=k;break;}
+                        weeklyActive=false;
+                        TryStartLevelWithEconomy(firstUnsolved);
+                    }
+                    return true;
+                }
+                for(int i=0;i<tiles.Length;i++)
+                {
+                    int idx=cabinetPage*CabinetSize+i;
+                    if(idx>=chapters.Length || !tiles[i].Contains(p))continue;
+                    if(earned[idx])Inspect(idx);
+                    else { weeklyActive=false; TryStartLevelWithEconomy(idx); }
+                    break;
+                }
             }
         }
         else

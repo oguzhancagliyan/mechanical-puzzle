@@ -24,7 +24,7 @@ createUnityInstance(game,{
   codeUrl:"Build/Web.wasm.unityweb",
   streamingAssetsUrl:"StreamingAssets",
   companyName:"Gecme", productName:"AyKapisi",productVersion:"1",
-  devicePixelRatio:Math.min(devicePixelRatio,2)
+  devicePixelRatio:Math.min(window.devicePixelRatio||1,3)
 },p=>loading.querySelector("progress").value=p)
 .then(()=>{loading.remove();game.focus()})
 .catch(error=>{loading.textContent="Oyun yüklenemedi. "+error});

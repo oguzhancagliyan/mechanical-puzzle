@@ -51,12 +51,16 @@ public static class MoonBuild
             if (!File.Exists(Path.GetFullPath(texPath)))
                 texPath = Folder+"Backdrops/"+biomePool[(i - 40 + biomePool.Length * 4) % biomePool.Length]+".png";
             var imp = AssetImporter.GetAtPath(texPath) as TextureImporter;
-            if (imp != null && (imp.maxTextureSize != 1024 || imp.mipmapEnabled || !imp.crunchedCompression || imp.wrapMode != TextureWrapMode.Clamp))
+            if (imp != null && (imp.maxTextureSize != 2048 || imp.mipmapEnabled || imp.crunchedCompression || imp.textureCompression != TextureImporterCompression.CompressedHQ || imp.compressionQuality != 100 || imp.wrapMode != TextureWrapMode.Clamp || imp.npotScale != TextureImporterNPOTScale.ToNearest))
             {
-                imp.maxTextureSize = 1024;
+                imp.maxTextureSize = 2048;
+                imp.npotScale = TextureImporterNPOTScale.ToNearest;
                 imp.mipmapEnabled = false;
-                imp.crunchedCompression = true;
-                imp.compressionQuality = 85;
+                imp.crunchedCompression = false;
+                imp.textureCompression = TextureImporterCompression.CompressedHQ;
+                imp.compressionQuality = 100;
+                imp.filterMode = FilterMode.Bilinear;
+                imp.anisoLevel = 4;
                 imp.wrapMode = TextureWrapMode.Clamp;
                 imp.SaveAndReimport();
             }

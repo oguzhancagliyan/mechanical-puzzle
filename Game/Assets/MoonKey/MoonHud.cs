@@ -328,13 +328,15 @@ public sealed partial class MoonGame
     void DrawTitle()
     {
         float y=top+23;
-        Star(new Vector2(mid-59,y),5,gold);
-        Star(new Vector2(mid+59,y),5,gold);
-        Label(mid-52,y-14,104,28,chapterLabel,14,gold);
+        bool boss=IsMasterLevel(chapter);
+        Star(new Vector2(mid-(boss?72:59),y),5,gold);
+        Star(new Vector2(mid+(boss?72:59),y),5,gold);
+        Label(mid-66,y-14,132,28,boss?"USTA · "+chapterLabel:chapterLabel,13,boss?new Color(.88f,.74f,1f):gold);
         if(ShowcasePlay)
         {
-            Stroke(new Vector2(mid-95,y),new Vector2(mid-70,y),1,gold);
-            Stroke(new Vector2(mid+95,y),new Vector2(mid+70,y),1,gold);
+            float sx=boss?84:70, ex=boss?106:95;
+            Stroke(new Vector2(mid-ex,y),new Vector2(mid-sx,y),1,gold);
+            Stroke(new Vector2(mid+ex,y),new Vector2(mid+sx,y),1,gold);
             Label(left,top+48,348,64,Won?"Kilit açıldı!":level.title,48,white,true,dawnTitle);
         }
         else Label(left,top+59,348,54,Won?"Kilit açıldı!":level.title,42,white);
@@ -464,12 +466,16 @@ public sealed partial class MoonGame
                 float radius=Mathf.SmoothStep(48,137+21*Mathf.Sin(i*6.7f),t/.66f);
                 Star(new Vector2(mid,(top+bottom)*.5f)+radius*direction,5+3*Mathf.Sin(t*3+i),gold);
             }
-            if(lastWinDust>0)
+            if(lastWinDust>0 || lastWinGoldSeal)
             {
-                var dustBadge=new Rect(mid-92,reward.y-36,184,28);
-                Box(dustBadge,new Color(.12f,.08f,.24f,.86f),14);
-                Star(new Vector2(dustBadge.x+18,dustBadge.center.y),6,gold);
-                Label(dustBadge.x+24,dustBadge.y,dustBadge.width-28,dustBadge.height,"+"+lastWinDust+" Ay Tozu",14,gold);
+                string winBadge=lastWinGoldSeal
+                    ?(lastWinDust>0?"Altın Mühür  ·  +"+lastWinDust+" Ay Tozu":"Altın Mühür Kazanıldı!")
+                    :"+"+lastWinDust+" Ay Tozu";
+                float bw=lastWinGoldSeal?246:184;
+                var dustBadge=new Rect(mid-bw*.5f,reward.y-36,bw,28);
+                Box(dustBadge,new Color(.12f,.08f,.24f,.88f),14);
+                Star(new Vector2(dustBadge.x+16,dustBadge.center.y),6,gold);
+                Label(dustBadge.x+24,dustBadge.y,dustBadge.width-28,dustBadge.height,winBadge,13,gold);
             }
             DrawReward();
             Button(advance,true);
@@ -483,7 +489,8 @@ public sealed partial class MoonGame
                 int rem=Mathf.Max(0,MovesRemaining);
                 bool urgent=EcoActive && rem<=2;
                 bool low=EcoActive && rem<=4;
-                var pill=new Rect(mid-102,top+144,204,26);
+                float pw=winStreak>0 && !masterPack?252:204;
+                var pill=new Rect(mid-pw*.5f,top+144,pw,26);
                 Box(pill,urgent?new Color(.42f,.10f,.16f,.85f):new Color(.05f,.04f,.14f,.72f),13);
                 if(masterPack)
                 {
@@ -495,7 +502,8 @@ public sealed partial class MoonGame
                     var mc=new Vector2(pill.x+19,pill.center.y);
                     Dot(mc,6.5f,gold);
                     Dot(mc+new Vector2(2.6f,-1.4f),5.2f,urgent?new Color(.42f,.10f,.16f):new Color(.05f,.04f,.14f));
-                    Label(pill.x+26,pill.y,pill.width-32,pill.height,lives+" Can  ·  "+rem+" hamle",13,urgent?new Color(1,.62f,.62f):low?gold:white);
+                    string hudTxt=lives+" Can  ·  "+rem+" hamle"+(winStreak>0?"  ·  Seri x"+winStreak:"");
+                    Label(pill.x+26,pill.y,pill.width-32,pill.height,hudTxt,winStreak>0?12:13,urgent?new Color(1,.62f,.62f):low?gold:white);
                 }
             }
             Guide();

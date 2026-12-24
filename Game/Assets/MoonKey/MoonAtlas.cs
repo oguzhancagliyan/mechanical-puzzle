@@ -311,7 +311,7 @@ public sealed partial class MoonGame
                 bool lit = earned[s * PageSize + p];
                 Dot(new Vector2(box.center.x + (p - 2) * 9, box.yMax - 9), lit ? 2.8f : 2f, lit ? gold : hair);
             }
-            string chestLbl = claimed ? "Açıldı" : done ? "+30 Ay Tozu!" : (s < instruments.Length ? instruments[s] : "Sandık");
+            string chestLbl = claimed ? "Açıldı" : done ? "+" + DustSeriesChest + " Toz!" : (s < instruments.Length ? instruments[s] : "Sandık");
             Label(cp.x - 54, box.yMax + 2, 108, 18, chestLbl, 10, done && !claimed ? gold : lilac, done && !claimed);
         }
 
@@ -339,21 +339,31 @@ public sealed partial class MoonGame
             }
 
             if (p.y < vTop + 10 || p.y > vBot - 10) continue;
-            float r = isCurrentResume ? 31f : 27f;
+            bool isBoss = IsMasterLevel(i);
+            bool hasGold = goldSeals != null && i < goldSeals.Length && goldSeals[i];
+            float r = isCurrentResume ? 31f : isBoss ? 29f : 27f;
+            if (isBoss)
+                Arc(p, r + 4.5f, 0, 360, 1.8f, new Color(.78f, .52f, 1f, .72f));
             Box(new Rect(p.x - r - 1, p.y - r - 1, (r + 1) * 2, (r + 1) * 2),
-                isSolved ? gold : isCurrentResume ? new Color(1, .85f, .52f, .75f) : hair, r + 1);
+                isSolved ? gold : isBoss ? new Color(.76f, .48f, 1f, .88f) : isCurrentResume ? new Color(1, .85f, .52f, .75f) : hair, r + 1);
             Box(new Rect(p.x - r, p.y - r, r * 2, r * 2),
-                isSolved ? new Color(.14f, .09f, .26f) : new Color(.065f, .044f, .145f), r);
+                isSolved ? new Color(.14f, .09f, .26f) : isBoss ? new Color(.11f, .06f, .22f) : new Color(.065f, .044f, .145f), r);
             Portrait(i, p, r * 1.35f, !isSolved && !isCurrentResume);
             var nb = new Rect(p.x - 16, p.y + r - 9, 32, 17);
-            Box(nb, isSolved ? gold : new Color(.12f, .09f, .24f), 8);
+            Box(nb, isSolved ? gold : isBoss ? new Color(.52f, .28f, .84f) : new Color(.12f, .09f, .24f), 8);
             Label(nb.x, nb.y, nb.width, nb.height, numbers[i], 10, isSolved ? ink : white);
-            if (isSolved) Star(new Vector2(p.x + r - 4, p.y - r + 4), 7, gold);
+            if (hasGold)
+            {
+                Dot(new Vector2(p.x + r - 4, p.y - r + 4), 9, new Color(1, .82f, .32f, .25f));
+                Star(new Vector2(p.x + r - 4, p.y - r + 4), 7.5f, gold);
+            }
+            else if (isSolved) Star(new Vector2(p.x + r - 4, p.y - r + 4), 6.5f, new Color(.90f, .88f, 1f));
             bool hasChest = (i % PageSize == PageSize - 1);
             if (hasChest)
             {
                 // Keep 5th-node title directly below its number badge so it never touches the milestone chest!
-                Label(p.x - 56, p.y + r + 10, 112, 18, chapters[i].title, 11, isSolved || isCurrentResume ? white : lilac, isSolved || isCurrentResume);
+                string lbl = isBoss ? chapters[i].title + " · 2x" : chapters[i].title;
+                Label(p.x - 62, p.y + r + 10, 124, 18, lbl, 11, isBoss ? gold : isSolved || isCurrentResume ? white : lilac, isBoss || isSolved || isCurrentResume);
             }
             else
             {
@@ -369,6 +379,15 @@ public sealed partial class MoonGame
         DrawEconomyTopBar(true);
         Label(left, top + 46, 348, 18, "G E Ç M E   ·   A Y   K A P I S I", 10, gold);
         Label(left, top + 62, 348, 26, series[centerSeries] + "  ·  " + seriesSolved + "/5   (" + tally + ")", 16, white);
+
+        // Win Streak momentum pill (Candy Crush / Royal Match retention loop)
+        if (winStreak > 0)
+        {
+            var sp = new Rect(left, top + 96, 172, 30);
+            Tray(sp, 15, true);
+            Star(new Vector2(sp.x + 16, sp.center.y), 6.5f, gold);
+            Label(sp.x + 24, sp.y, sp.width - 28, sp.height, "Seri x" + winStreak + "  ·  +" + StreakBonusMoves + " hamle", 11, gold);
+        }
 
         // Quick jump back to current level if scrolled far away
         if (Mathf.Abs(atlasScroll - resume * AtlasNodeStep) > AtlasNodeStep * 2.2f)

@@ -15,7 +15,8 @@ public sealed partial class MoonGame
     const int DustForMoves = 30;
     const int DustForLives = 60;
     const int DustFirstWin = 10;
-    const int DustSeriesChest = 30;
+    const int DustGoldSeal = 15;
+    const int DustSeriesChest = 60;
     const int DustWeeklyWin = 25;
 
     enum ModalKind { None, OutOfMoves, ConfirmRestart, NoLives, AdPlaying, ChestReward, MasterInfo }
@@ -33,10 +34,15 @@ public sealed partial class MoonGame
     int activeSkin;
     int claimedChests;
     int lastWinDust;
+    bool lastWinGoldSeal;
+    int winStreak;
+    bool[] goldSeals;
+    int totalGoldSeals;
 
     // Active attempt state (persisted per level)
     string attemptId = "";
     int attemptInitialBudget;
+    int attemptStartOpt;
     int attemptSpentMoves;
     int attemptBonusMoves;
     int attemptAdsUsed;
@@ -69,6 +75,8 @@ public sealed partial class MoonGame
 
     bool SafeOnboarding => chapter < 5;
     bool EcoActive => !SafeOnboarding && !masterPack;
+    int StreakBonusMoves => Math.Min(3, winStreak);
+    bool IsMasterLevel(int idx) => idx >= 9 && (idx + 1) % PageSize == 0;
     int MovesRemaining => attemptInitialBudget + attemptBonusMoves - attemptSpentMoves;
     bool CanUseAyIzi => EcoActive && attemptAdsUsed < MaxAdsPerAttempt
         && attemptBestDist > 0 && attemptBestDist <= AdBonusMoves
@@ -91,6 +99,14 @@ public sealed partial class MoonGame
         unlockedSkins = Math.Max(1, PlayerPrefs.GetInt(Eco + "skins", 1));
         activeSkin = Mathf.Clamp(PlayerPrefs.GetInt(Eco + "skin", 0), 0, skinNames.Length - 1);
         claimedChests = PlayerPrefs.GetInt(Eco + "chests", 0);
+        winStreak = Math.Max(0, PlayerPrefs.GetInt(Eco + "streak", 0));
+        goldSeals = new bool[chapters.Length];
+        totalGoldSeals = 0;
+        for (int i = 0; i < chapters.Length; i++)
+        {
+            goldSeals[i] = PlayerPrefs.GetInt(Eco + "gold." + chapters[i].id, 0) == 1;
+            if (goldSeals[i]) totalGoldSeals++;
+        }
         LoadAttemptState();
         TickLives();
     }
@@ -104,6 +120,7 @@ public sealed partial class MoonGame
         PlayerPrefs.SetInt(Eco + "skins", unlockedSkins);
         PlayerPrefs.SetInt(Eco + "skin", activeSkin);
         PlayerPrefs.SetInt(Eco + "chests", claimedChests);
+        PlayerPrefs.SetInt(Eco + "streak", winStreak);
         SaveAttemptState();
         PlayerPrefs.Save();
     }
@@ -112,6 +129,7 @@ public sealed partial class MoonGame
     {
         PlayerPrefs.SetString(Eco + "att.id", attemptId ?? "");
         PlayerPrefs.SetInt(Eco + "att.budget", attemptInitialBudget);
+        PlayerPrefs.SetInt(Eco + "att.opt", attemptStartOpt);
         PlayerPrefs.SetInt(Eco + "att.spent", attemptSpentMoves);
         PlayerPrefs.SetInt(Eco + "att.bonus", attemptBonusMoves);
         PlayerPrefs.SetInt(Eco + "att.ads", attemptAdsUsed);
@@ -124,6 +142,7 @@ public sealed partial class MoonGame
     {
         attemptId = PlayerPrefs.GetString(Eco + "att.id", "");
         attemptInitialBudget = PlayerPrefs.GetInt(Eco + "att.budget", 15);
+        attemptStartOpt = PlayerPrefs.GetInt(Eco + "att.opt", 8);
         attemptSpentMoves = PlayerPrefs.GetInt(Eco + "att.spent", 0);
         attemptBonusMoves = PlayerPrefs.GetInt(Eco + "att.bonus", 0);
         attemptAdsUsed = PlayerPrefs.GetInt(Eco + "att.ads", 0);
@@ -160,7 +179,8 @@ public sealed partial class MoonGame
 
     void ConsumeLife()
     {
-        if (masterPack) return;
+        winStreak = 0;
+        if (masterPack) { SaveEconomy(); return; }
         if (lives == MaxLives) regenStartTicks = DateTime.UtcNow.Ticks;
         lives = Math.Max(0, lives - 1);
         SaveEconomy();
@@ -170,7 +190,7 @@ public sealed partial class MoonGame
     {
         int opt = KeyPath.Distance(startMotor);
         if (opt <= 0) opt = 8;
-        return Math.Max(10, Mathf.CeilToInt(opt * 1.8f) + 2);
+        return Math.Max(10, Mathf.CeilToInt(opt * 1.8f) + 2) + StreakBonusMoves;
     }
 
     void InitAttemptForCurrentLevel(bool forceFresh)
@@ -188,6 +208,7 @@ public sealed partial class MoonGame
             return;
         }
         attemptId = level.id;
+        attemptStartOpt = optNow > 0 ? optNow : 8;
         attemptInitialBudget = ComputeBudget(motor);
         attemptSpentMoves = 0;
         attemptBonusMoves = 0;
@@ -202,9 +223,9 @@ public sealed partial class MoonGame
     {
         if (Won) return;
         attemptCommitted = true;
+        attemptSpentMoves++;
         if (EcoActive)
         {
-            attemptSpentMoves++;
             int dist = KeyPath.Distance(motor);
             currentSolverDist = dist;
             if (dist > 0 && dist <= attemptBestDist)
@@ -228,10 +249,27 @@ public sealed partial class MoonGame
     void OnLevelWonEconomy(bool freshWin)
     {
         lastWinDust = 0;
+        lastWinGoldSeal = false;
+        winStreak++;
+        int winBase = IsMasterLevel(chapter) ? DustFirstWin * 2 : DustFirstWin;
         if (freshWin)
         {
-            lastWinDust += DustFirstWin;
-            dust += DustFirstWin;
+            lastWinDust += winBase;
+            dust += winBase;
+        }
+        int movesTaken = Math.Max(1, attemptSpentMoves > 0 ? attemptSpentMoves : history.Count);
+        bool earnedGoldNow = attemptAdsUsed == 0 && attemptStartOpt > 0 && movesTaken <= attemptStartOpt + 1;
+        if (earnedGoldNow)
+        {
+            lastWinGoldSeal = true;
+            if (goldSeals != null && chapter < goldSeals.Length && !goldSeals[chapter])
+            {
+                goldSeals[chapter] = true;
+                totalGoldSeals++;
+                PlayerPrefs.SetInt(Eco + "gold." + level.id, 1);
+                lastWinDust += DustGoldSeal;
+                dust += DustGoldSeal;
+            }
         }
         if (weeklyActive && chapter == WeeklyLevelIndex() && !IsWeeklyCompleted())
         {
@@ -301,6 +339,11 @@ public sealed partial class MoonGame
         if (!IsSeriesComplete(seriesIdx) || IsChestClaimed(seriesIdx)) return;
         claimedChests |= (1 << seriesIdx);
         dust += DustSeriesChest;
+        if (!masterPack && lives < MaxLives)
+        {
+            lives = Math.Min(MaxLives, lives + 1);
+            if (lives >= MaxLives) regenStartTicks = 0;
+        }
         chestModalSeries = seriesIdx;
         modal = ModalKind.ChestReward;
         SaveEconomy();
@@ -476,7 +519,9 @@ public sealed partial class MoonGame
             Label(btn2.x, btn2.y, btn2.width, btn2.height, DustForMoves + " Ay Tozu · +5 Hamle", 16, dust >= DustForMoves ? gold : lilac);
 
             Tray(btn3, 18);
-            Label(btn3.x, btn3.y, btn3.width, btn3.height, "Baştan dene (-1 Can)", 16, white);
+            Label(btn3.x, btn3.y, btn3.width, btn3.height,
+                winStreak > 0 ? "Baştan dene (-1 Can · Seri sıfırlanır)" : "Baştan dene (-1 Can)",
+                winStreak > 0 ? 13 : 16, white);
             return;
         }
 
@@ -484,8 +529,9 @@ public sealed partial class MoonGame
         {
             Label(card.x + 20, card.y + 34, card.width - 40, 26, "DENEMEYİ SIFIRLA", 14, gold);
             Label(card.x + 20, card.y + 68, card.width - 40, 42, "Başa almak istiyor musun?", 22, white);
-            Label(card.x + 24, card.y + 116, card.width - 48, 60,
-                MovesRemaining + " hamlen kaldı. Baştan başlarsan 1 Ay Işığı (can) harcanacak.", 15, lilac, false, null, true);
+            string restartMsg = MovesRemaining + " hamlen kaldı. Baştan başlarsan 1 Can harcanacak"
+                + (winStreak > 0 ? " ve " + winStreak + "'lik Galibiyet Serin sıfırlanacak." : ".");
+            Label(card.x + 24, card.y + 116, card.width - 48, 66, restartMsg, 14, lilac, false, null, true);
 
             var btnKeep = new Rect(card.x + 24, card.y + 194, card.width - 48, 54);
             var btnReset = new Rect(card.x + 24, card.y + 260, card.width - 48, 50);
@@ -518,7 +564,7 @@ public sealed partial class MoonGame
             Label(card.x + 20, card.y + 28, card.width - 40, 24, "RASATHANE KUTUSU AÇILDI", 13, gold);
             Label(card.x + 20, card.y + 62, card.width - 40, 42, inst, 26, white);
             Star(new Vector2(card.center.x, card.y + 148), 32, gold);
-            Label(card.x + 20, card.y + 196, card.width - 40, 34, "+" + DustSeriesChest + " Ay Tozu Kazandın!", 19, gold);
+            Label(card.x + 20, card.y + 196, card.width - 40, 34, "+" + DustSeriesChest + " Ay Tozu  ·  +1 Can!", 18, gold);
             Label(card.x + 24, card.y + 230, card.width - 48, 34, "Eser Rasathane koleksiyonuna eklendi.", 14, lilac, false, null, true);
             var btnOk = new Rect(card.x + 36, card.y + 272, card.width - 72, 50);
             Gilded(btnOk, "Harika!");

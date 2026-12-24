@@ -105,14 +105,15 @@ public sealed partial class MoonGame
         Label(shelf.x+34,shelf.y,109,shelf.height,"Koleksiyon",18,white);
     }
 
+    const int PortraitCols=8;
     void Portrait(int index,Vector2 c,float height,bool hidden=false)
     {
         float width=height*1.28f;
         var old=GUI.color;
         if(hidden)GUI.color=new Color(.038f,.028f,.105f,.72f);
-        float dy=1f/Mathf.Ceil(chapters.Length/3f);
+        float dy=1f/Mathf.Ceil(chapters.Length/(float)PortraitCols);
         GUI.DrawTextureWithTexCoords(new Rect(c.x-width/2,c.y-height/2,width,height),miniatures,
-            new Rect((index%3)/3f,1-(index/3+1)*dy,1f/3,dy));
+            new Rect((index%PortraitCols)/(float)PortraitCols,1-(index/PortraitCols+1)*dy,1f/PortraitCols,dy));
         GUI.color=old;
     }
 
@@ -162,7 +163,7 @@ public sealed partial class MoonGame
         Back();
         Button(sound);
         GridIcon(sound.center);
-        Label(left,top-4,348,48,"Koleksiyon",30,white);
+        Label(left,top-4,348,44,"Koleksiyon",29,white);
         int cabPages=(chapters.Length+CabinetSize-1)/CabinetSize;
         if(cabPages>1)
         {
@@ -171,20 +172,78 @@ public sealed partial class MoonGame
             Pointer(collectionPrev.center,Vector2.left,7,white);
             Pointer(collectionNext.center,Vector2.right,7,white);
         }
-        Label(left,top+43,348,29,cabPages>1?countCaption+"  ·  "+(cabinetPage+1)+" / "+cabPages:countCaption,17,gold);
-        ProgressLine(top+83);
-        int start=cabinetPage*CabinetSize;
-        for(int i=0;i<tiles.Length;i++)
+        Label(left,top+38,348,22,cabPages>1?countCaption+"  ·  "+(cabinetPage+1)+" / "+cabPages:countCaption,14,gold);
+        Label(left,top+64,348,18,"Altın Mühür: "+totalGoldSeals+" / "+chapters.Length+"  ·  Seri tamamlama +"+DustSeriesChest+" Toz",11,lilac,false);
+        ProgressLine(top+85);
+
+        for(int s=0;s<2;s++)
         {
-            int idx=start+i;
-            if(idx>=chapters.Length)break;
-            var r=tiles[i];
-            Tray(r,18);
-            Portrait(idx,r.center+Vector2.up*4,Mathf.Min(73,r.height-20),!earned[idx]);
-            Label(r.x+5,r.y+3,26,22,numbers[idx],13,earned[idx]?white:lilac);
-            var c=new Vector2(r.xMax-15,r.y+15);
-            if(earned[idx])Star(c,7,gold);
-            else Pointer(c,Vector2.right,5,lilac);
+            int sIdx=cabinetPage*2+s;
+            if(sIdx>=series.Length || sIdx*PageSize>=chapters.Length)break;
+            int solved=0;
+            for(int k=sIdx*PageSize;k<Mathf.Min(chapters.Length,(sIdx+1)*PageSize);k++)
+                if(earned[k])solved++;
+            bool done=IsSeriesComplete(sIdx);
+            bool claimed=IsChestClaimed(sIdx);
+            var cb=seriesClaimBtns[s];
+            float by=cb.y-2;
+
+            style.alignment=TextAnchor.MiddleLeft;
+            string rom=sIdx<roman.Length?roman[sIdx]+" · ":"";
+            Label(left+2,by+2,238,28,rom+series[sIdx]+"  ("+solved+"/5)",15,done?gold:white);
+            style.alignment=TextAnchor.MiddleCenter;
+
+            if(done && !claimed)
+            {
+                Box(cb,gold,14);
+                Label(cb.x,cb.y,cb.width,cb.height,"+"+DustSeriesChest+" Toz Al!",12,ink);
+            }
+            else if(claimed)
+            {
+                Tray(cb,14,true);
+                Label(cb.x,cb.y,cb.width,cb.height,"Set Alındı",11,gold);
+            }
+            else
+            {
+                Tray(cb,14);
+                Label(cb.x,cb.y,cb.width,cb.height,"+"+DustSeriesChest+" Toz · "+solved+"/5",11,lilac,false);
+            }
+
+            for(int k=0;k<PageSize;k++)
+            {
+                int ti=s*PageSize+k;
+                int idx=sIdx*PageSize+k;
+                if(idx>=chapters.Length || ti>=tiles.Length)break;
+                var r=tiles[ti];
+                bool boss=IsMasterLevel(idx);
+                bool hasGold=goldSeals!=null && idx<goldSeals.Length && goldSeals[idx];
+                if(boss)
+                {
+                    Box(r,earned[idx]?gold:new Color(.74f,.46f,1f,.62f),18);
+                    Box(new Rect(r.x+1.5f,r.y+1.5f,r.width-3,r.height-3),
+                        earned[idx]?new Color(.15f,.09f,.28f):new Color(.08f,.05f,.18f),16.5f);
+                }
+                else Tray(r,18,hasGold);
+
+                float pH=Mathf.Min(68,r.height-28);
+                Portrait(idx,new Vector2(r.center.x,r.y+pH*.5f+11),pH,!earned[idx]);
+                Label(r.x+4,r.y+3,26,18,numbers[idx],11,earned[idx]?white:lilac);
+                if(boss)
+                {
+                    var bTag=new Rect(r.x+32,r.y+4,46,16);
+                    Box(bTag,new Color(.52f,.28f,.84f,.92f),8);
+                    Label(bTag.x,bTag.y,bTag.width,bTag.height,"USTA",9,white);
+                }
+                var c=new Vector2(r.xMax-14,r.y+14);
+                if(hasGold)
+                {
+                    Dot(c,9,new Color(1,.82f,.32f,.24f));
+                    Star(c,7.5f,gold);
+                }
+                else if(earned[idx])Star(c,6,new Color(.88f,.86f,1f,.85f));
+                else Pointer(c,Vector2.right,4.5f,lilac);
+                Label(r.x+4,r.yMax-21,r.width-8,18,chapters[idx].title,11,earned[idx]?white:lilac,earned[idx]);
+            }
         }
         DrawBottomNav(1);
     }
