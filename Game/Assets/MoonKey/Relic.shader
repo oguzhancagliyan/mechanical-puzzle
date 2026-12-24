@@ -264,18 +264,19 @@ Shader "Gecme/MoonRelic"
                         + (coolRim * .54 + .30 * grazing) * float3(.38, .68, 1.06);
                     col = housingBase * light * (1 + .15 * peb + .14 * sin(2.0 * p.y + 1.4 * p.x)) + matteSpec;
 
-                    // Darken recessed star channels in Maze, Duet, Pusula, Mercan, Firtina, Saat, Safak
+                    // Darken recessed star channels in Maze, Duet, Pusula, Mercan, Firtina, Saat, Safak, Mercek, Cini, Terazi, Dolunay
                     bool milledMaze = abs(_Lock - 5) < .5 || abs(_Lock - 15) < .5 || abs(_Lock - 19) < .5
-                        || abs(_Lock - 23) < .5 || abs(_Lock - 25) < .5 || abs(_Lock - 29) < .5 || abs(_Lock - 30) < .5;
+                        || abs(_Lock - 23) < .5 || abs(_Lock - 25) < .5 || abs(_Lock - 29) < .5 || abs(_Lock - 30) < .5
+                        || abs(_Lock - 32) < .5 || abs(_Lock - 36) < .5 || abs(_Lock - 38) < .5 || abs(_Lock - 40) < .5;
                     if (milledMaze && localN.z < -.94 && p.z > -.1) {
                         col *= .24;
                         float rail = engrave(frac(p.x + .5) - .5, .025) + engrave(frac(p.y + .5) - .5, .025);
                         col = lerp(col, gold * .55, saturate(rail) * .35);
                     }
-                    // L03 Shadow & L26 Buzul front full lunar crest
-                    bool sealedFront = abs(_Lock - 3) < .5 || abs(_Lock - 26) < .5;
+                    // L03 Shadow, L26 Buzul & L34 Mahzen front full lunar crest
+                    bool sealedFront = abs(_Lock - 3) < .5 || abs(_Lock - 26) < .5 || abs(_Lock - 34) < .5;
                     if (sealedFront && localN.z < -.94 && p.z < -1.43) {
-                        float2 crestP = abs(_Lock - 26) < .5 ? (p.xy - float2(.5, .5)) : p.xy;
+                        float2 crestP = abs(_Lock - 26) < .5 ? (p.xy - float2(.5, .5)) : abs(_Lock - 34) < .5 ? (p.xy - float2(.5, -.5)) : p.xy;
                         col = shadowCrest(col, gold, crestP);
                     } else if (localN.z > .965 && p.z > _BoxCenter.z + _BoxHalf.z - .08 && !sealedFront) {
                         // Ornate back-face observatory dial on closed housing backs
@@ -297,24 +298,30 @@ Shader "Gecme/MoonRelic"
                         float sf = frame(p.zy - _BoxCenter.zy, ssz, .12);
                         col = lerp(col, gold * 1.22, engrave(sf, .022));
                     }
-                    // L15 Duet & L29 Saat central gold guide seam
-                    if ((abs(_Lock - 15) < .5 || abs(_Lock - 29) < .5) && localN.z < -.94 && p.z < -1.43 && abs(p.y) < .45)
+                    // L15 Duet, L29 Saat & L38 Terazi central gold guide seam
+                    if ((abs(_Lock - 15) < .5 || abs(_Lock - 29) < .5 || abs(_Lock - 38) < .5) && localN.z < -.94 && p.z < -1.43 && abs(p.y) < .45)
                         col = lerp(col, gold * 1.35, engrave(abs(p.y) - .14, .024));
                 } else if (_Mat > 6.5) {
-                    // Class 7: Mirror-polished Lunar Silver-Platinum (L08 Twins Silver Key & L30 Safak Dawn Seal!)
+                    // Class 7: Mirror-polished Lunar Silver-Platinum (L08 Twins, L30 Safak, L37 Kama, L39 Kule, L40 Dolunay)
                     col = silver;
                     if (abs(localN.z) > .965) {
-                        if (abs(_Lock - 30) < .5) {
-                            float2 dq = p.xy - float2(.5, 3.5);
+                        if (abs(_Lock - 30) < .5 || abs(_Lock - 40) < .5) {
+                            float sx = abs(_Lock - 40) < .5 ? 2.0 : 0.0;
+                            float2 dq = p.xy - float2(sx + .5, 3.5);
                             if (p.y > 2.45) {
                                 float outer = frame(dq, float2(.82, .82), .14);
                                 col *= 1 - .70 * engrave(outer, .024);
                                 col = lerp(col, float3(.02, .05, .14), fill(length(dq) - .38));
                                 col = lerp(col, gold * 1.65, max(engrave(length(dq) - .38, .022), star(dq, .34)));
                             } else {
-                                float sg = frame(p.xy - float2(0.0, 1.0), float2(.24, 1.45), .10);
+                                float sg = frame(p.xy - float2(sx, 1.0), float2(.24, 1.45), .10);
                                 col *= 1 - .62 * engrave(sg, .022);
                             }
+                        } else if (abs(_Lock - 37) < .5 || abs(_Lock - 39) < .5) {
+                            float2 wq = p.xy - float2(0.0, 3.5);
+                            float sg = frame(p.xy - float2(0.0, 2.5), float2(.24, 1.75), .10);
+                            col *= 1 - .62 * engrave(sg, .022);
+                            col = lerp(col, gold * 1.55, star(wq, .26));
                         } else {
                             float2 bq = p.xy - float2(1.0, 4.0);
                             if (p.y > 2.45) {

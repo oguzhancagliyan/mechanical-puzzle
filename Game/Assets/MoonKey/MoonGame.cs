@@ -38,7 +38,7 @@ public sealed partial class MoonGame : MonoBehaviour
     readonly List<MergedVolume> mergedVolumes = new List<MergedVolume>();
     float eclipseGlow;
     int chapter, selected, owner, arrow, touched, slot;
-    bool RearLock => level.id=="shadow" || level.id=="buzul";
+    bool RearLock => level.id=="shadow" || level.id=="buzul" || level.id=="mahzen";
     bool Shuttle => level.id=="tide";
     bool Maze => level.id=="maze";
     bool Lantern => level.id=="lantern";
@@ -51,9 +51,10 @@ public sealed partial class MoonGame : MonoBehaviour
     bool Cocoon => level.id=="cocoon";
     bool Auger => level.id=="auger";
     bool Duet => level.id=="duet";
-    bool RemovableWedge => level.id=="koz";
-    bool DawnFinale => level.id=="safak";
-    bool StarMaze => Maze || level.id=="pusula" || level.id=="mercan" || level.id=="firtina" || level.id=="saat" || level.id=="safak";
+    bool RemovableWedge => level.id=="koz" || level.id=="kama" || level.id=="kule";
+    bool DawnFinale => level.id=="safak" || level.id=="dolunay";
+    bool StarMaze => Maze || level.id=="pusula" || level.id=="mercan" || level.id=="firtina" || level.id=="saat" || level.id=="safak"
+        || level.id=="mercek" || level.id=="cini" || level.id=="terazi" || level.id=="dolunay";
     AudioClip[] bells;
     bool AtBack => Vector3.Dot(lens.transform.forward,Vector3.forward)<-.35f;
     bool turning;
@@ -212,6 +213,16 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "can":     orientation=Quaternion.Euler(21,-34,0); break;
                 case "saat":    orientation=Quaternion.Euler(8,-10,0); break;
                 case "safak":   orientation=Quaternion.Euler(11,-15,0); break;
+                case "usturlab": orientation=Quaternion.Euler(16,-24,0); break;
+                case "mercek":   orientation=Quaternion.Euler(10,-12,0); break;
+                case "muhur":    orientation=Quaternion.Euler(19,-30,0); break;
+                case "mahzen":   orientation=Quaternion.Euler(14,-24,0); break;
+                case "kopru":    orientation=Quaternion.Euler(16,-22,0); break;
+                case "cini":     orientation=Quaternion.Euler(8,-10,0); break;
+                case "kama":     orientation=Quaternion.Euler(15,-22,0); break;
+                case "terazi":   orientation=Quaternion.Euler(9,-12,0); break;
+                case "kule":     orientation=Quaternion.Euler(18,-28,0); break;
+                case "dolunay":  orientation=Quaternion.Euler(11,-14,0); break;
             }
         }
         zoom=1;
@@ -249,6 +260,16 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "can":     width=13.0f; break;
                 case "saat":    width=12.8f; break;
                 case "safak":   width=12.6f; break;
+                case "usturlab": width=12.0f; break;
+                case "mercek":   width=12.2f; break;
+                case "muhur":    width=12.6f; break;
+                case "mahzen":   width=10.6f; break;
+                case "kopru":    width=13.6f; break;
+                case "cini":     width=11.8f; break;
+                case "kama":     width=13.6f; break;
+                case "terazi":   width=13.0f; break;
+                case "kule":     width=13.8f; break;
+                case "dolunay":  width=14.0f; break;
             }
         }
         width+=extension*(Maze || Mosaic || Lantern || Orrery || chapter>=10?.96f:.58f);
@@ -286,6 +307,16 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "can":     center=new Vector3(.85f,0f,-.4f); break;
                 case "saat":    center=new Vector3(.45f,0f,-.2f); break;
                 case "safak":   center=new Vector3(.35f,.35f,-.3f); break;
+                case "usturlab": center=new Vector3(.35f,0f,-.2f); break;
+                case "mercek":   center=new Vector3(.45f,0f,-.35f); break;
+                case "muhur":    center=new Vector3(.45f,.35f,-.5f); break;
+                case "mahzen":   center=new Vector3(-.35f,-.25f,0f); break;
+                case "kopru":    center=new Vector3(1.1f,0f,-.2f); break;
+                case "cini":     center=new Vector3(0f,0f,-.35f); break;
+                case "kama":     center=new Vector3(1.1f,.25f,-.25f); break;
+                case "terazi":   center=new Vector3(.45f,0f,-.4f); break;
+                case "kule":     center=new Vector3(1.1f,.25f,-.55f); break;
+                case "dolunay":  center=new Vector3(1.25f,.35f,-.45f); break;
             }
         }
         center.x-=extension*.53f;
@@ -725,7 +756,7 @@ public sealed partial class MoonGame : MonoBehaviour
                     selected=-1;
                     escaping=false;
                     Play(click);
-                    Status(Cocoon?level.pieces[i].name+" çıktı":"Gümüş anahtar çıktı");
+                    Status((Cocoon || RemovableWedge || DawnFinale)?level.pieces[i].name+" çıktı":"Gümüş anahtar çıktı");
                     Sync();
                     return;
                 }
@@ -880,6 +911,16 @@ public sealed partial class MoonGame : MonoBehaviour
             case 27: fx=new Vector4(0,.54f,.70f,0); tint=new Color(1f,.74f,.62f,1); break;    // can: mountain pre-dawn mist
             case 28: fx=new Vector4(0,.50f,.71f,0); tint=new Color(1f,.76f,.38f,1); break;    // saat: desert sundial twilight
             case 29: fx=new Vector4(0,.34f,.70f,0); tint=new Color(1f,.82f,.52f,1); break;    // safak: grand Aegean sunrise!
+            case 30: fx=new Vector4(1,.72f,.72f,0); tint=new Color(1f,.82f,.46f,1); break;    // usturlab: midnight brass bay
+            case 31: fx=new Vector4(0,.50f,.72f,0); tint=new Color(.46f,.86f,1f,1); break;    // mercek: sapphire glass dome
+            case 32: fx=new Vector4(2,.14f,.58f,0); tint=new Color(1f,.54f,.34f,1); break;    // muhur: velvet archive sconces
+            case 33: fx=new Vector4(0,.80f,.80f,0); tint=new Color(.76f,.86f,1f,1); break;    // mahzen: silver canyon moon
+            case 34: fx=new Vector4(1,.50f,.72f,0); tint=new Color(.34f,.92f,.78f,1); break;  // kopru: emerald strait lanterns
+            case 35: fx=new Vector4(1,.50f,.74f,0); tint=new Color(.30f,.88f,.96f,1); break;  // cini: Iznik reflection pool
+            case 36: fx=new Vector4(2,.50f,.68f,0); tint=new Color(1f,.48f,.24f,1); break;    // kama: volcanic forge embers
+            case 37: fx=new Vector4(0,.66f,.74f,0); tint=new Color(1f,.78f,.44f,1); break;    // terazi: desert twilight balance
+            case 38: fx=new Vector4(2,.50f,.70f,0); tint=new Color(.56f,.88f,1f,1); break;    // kule: cloud-sea spire lanterns
+            case 39: fx=new Vector4(0,.74f,.74f,0); tint=new Color(.88f,.94f,1f,1); break;    // dolunay: grand silver full moon!
         }
         night.SetVector("_ThemeFX",fx);
         night.SetColor("_ThemeTint",tint);
@@ -919,6 +960,16 @@ public sealed partial class MoonGame : MonoBehaviour
             case 27: keyLight=new Color(1.26f,.98f,.84f,1); rimLight=new Color(.44f,.30f,.62f,1); break;  // can: mountain lavender-peach
             case 28: keyLight=new Color(1.30f,.96f,.68f,1); rimLight=new Color(.42f,.26f,.52f,1); break;  // saat: desert apricot-plum
             case 29: keyLight=new Color(1.34f,1.02f,.74f,1); rimLight=new Color(.58f,.38f,.54f,1); break; // safak: grand rose-gold dawn
+            case 30: keyLight=new Color(1.26f,1.02f,.76f,1); rimLight=new Color(.16f,.40f,.78f,1); break; // usturlab: antique brass navy
+            case 31: keyLight=new Color(1.10f,1.10f,1.24f,1); rimLight=new Color(.14f,.58f,.88f,1); break;// mercek: observatory sapphire
+            case 32: keyLight=new Color(1.28f,.92f,.68f,1); rimLight=new Color(.46f,.22f,.48f,1); break;  // muhur: crimson-bronze dusk
+            case 33: keyLight=new Color(1.08f,1.12f,1.24f,1); rimLight=new Color(.24f,.40f,.72f,1); break;// mahzen: silver moonstone
+            case 34: keyLight=new Color(1.22f,1.04f,.78f,1); rimLight=new Color(.10f,.58f,.58f,1); break; // kopru: emerald strait mist
+            case 35: keyLight=new Color(1.16f,1.08f,.94f,1); rimLight=new Color(.10f,.62f,.78f,1); break; // cini: Iznik cobalt-turquoise
+            case 36: keyLight=new Color(1.32f,.86f,.60f,1); rimLight=new Color(.54f,.20f,.20f,1); break;  // kama: basalt forge copper
+            case 37: keyLight=new Color(1.30f,.98f,.70f,1); rimLight=new Color(.40f,.26f,.56f,1); break;  // terazi: amber desert dusk
+            case 38: keyLight=new Color(1.14f,1.06f,1.22f,1); rimLight=new Color(.24f,.56f,.82f,1); break;// kule: amethyst-cyan spire
+            case 39: keyLight=new Color(1.18f,1.16f,1.28f,1); rimLight=new Color(.24f,.52f,.92f,1); break;// dolunay: grand silver full moon
         }
     }
 
@@ -926,7 +977,7 @@ public sealed partial class MoonGame : MonoBehaviour
     {
         if(pieceIdx==0)return 0f; // Brushed antique brass key
         if(pieceIdx==1)return 1f; // Matte-satin hammered astronomical housing
-        if((index==7 || index==29) && pieceIdx==2)return 7f; // L08 Twins Silver Key & L30 Safak Lunar Silver Dawn Seal!
+        if((index==7 || index==29 || index==36 || index==38 || index==39) && pieceIdx==2)return 7f; // Silver keys, wedges, caps & lunar seals!
         Color.RGBToHSV(col,out float h,out float s,out float v);
         if(s<.25f && v>.75f)return 7f;            // Silver/platinum
         if(h<.028f || h>.84f)return 2f;           // Ruby / crimson / rose-coral lacquer

@@ -120,6 +120,16 @@ class Locks
         if(name=="can")Replay(start,(3,0,-1),(0,0,1),(4,0,1),(2,0,-2),(0,0,-6));
         if(name=="saat")Replay(start,(0,1,1),(2,0,-1),(0,0,-2),(0,1,-2),(2,0,1),(4,0,1),(3,0,1),(0,0,-2),(0,1,1),(0,0,-2));
         if(name=="safak")Replay(start,(0,1,-2),(0,0,-2),(5,0,1),(4,0,-1),(3,0,2),(0,1,4),(2,0,4),(0,0,-2),(0,1,-2),(0,0,-2));
+        if(name=="usturlab")Replay(start,(3,0,-1),(2,0,-1),(0,0,-2),(2,0,1),(0,0,-4));
+        if(name=="mercek")Replay(start,(0,1,2),(0,0,-2),(2,0,1),(0,1,-2),(3,0,1),(0,0,-4));
+        if(name=="muhur")Replay(start,(2,0,-1),(0,0,-2),(2,0,1),(4,0,1),(3,0,1),(2,0,1),(0,0,-4));
+        if(name=="mahzen")Replay(start,(2,0,1),(3,0,-1),(4,0,-1),(0,0,-2),(4,0,1),(3,0,1),(2,0,-1),(0,0,-4));
+        if(name=="kopru")Replay(start,(0,0,-1),(3,0,-1),(4,0,1),(2,0,1),(0,0,-2),(2,0,-1),(4,0,-1),(3,0,1),(0,0,-6));
+        if(name=="cini")Replay(start,(0,1,1),(2,0,1),(3,0,-1),(4,0,-1),(0,0,-2),(0,1,-1),(4,0,1),(3,0,1),(2,0,-2),(0,0,-3));
+        if(name=="kama")Replay(start,(0,0,1),(4,0,-1),(3,0,1),(2,0,3),(3,0,-1),(4,0,1),(0,0,-2),(4,0,-1),(0,0,-2),(4,0,1),(0,0,-4));
+        if(name=="terazi")Replay(start,(0,1,1),(4,0,-1),(2,0,-1),(0,0,-2),(0,1,-2),(2,0,1),(4,0,2),(3,0,1),(0,0,-2),(0,1,1),(3,0,-1),(0,0,-2));
+        if(name=="kule")Replay(start,(0,0,1),(3,0,-1),(5,0,-1),(4,0,1),(2,0,3),(4,0,-1),(5,0,1),(3,0,1),(0,0,-2),(3,0,-1),(0,0,-2),(3,0,1),(0,0,-4));
+        if(name=="dolunay")Replay(start,(0,1,-2),(0,0,-2),(5,0,1),(4,0,-1),(3,0,2),(0,1,4),(2,0,4),(0,0,-2),(0,1,-4),(0,0,-2),(0,1,2),(3,0,-2),(4,0,1),(0,0,-2));
         CheckResume(start);
         var states = new Queue<MoonDrive>();
         states.Enqueue(start);
@@ -200,7 +210,7 @@ class Locks
                 }
                 if(next.Removed(i) && i!=0)
                 {
-                    if(!((name=="twins" || name=="koz" || name=="safak") && i==2 || name=="cocoon" && i>=2 && i<=4))throw new Exception("Lost captive slider "+name+" "+i);
+                    if(!((name=="twins" || name=="koz" || name=="safak" || name=="kama" || name=="kule" || name=="dolunay") && i==2 || name=="cocoon" && i>=2 && i<=4))throw new Exception("Lost captive slider "+name+" "+i);
                     states.Enqueue(next);
                 }
                 if (!next.Removed(i) && next.Offset(i,slot)!=offset) states.Enqueue(next);

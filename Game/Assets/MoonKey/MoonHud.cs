@@ -86,17 +86,22 @@ public sealed partial class MoonGame
             reach=1.45f;
             if(selected==0)
             {
-                if(level.id=="pusula" || level.id=="firtina" || level.id=="safak")
+                if(level.id=="pusula" || level.id=="firtina" || level.id=="safak" || level.id=="mercek")
                 {
                     pivot=body.transform.position+new Vector3(4,0,-2);
                     reach=1.22f;
                 }
-                else if(level.id=="mercan")
+                else if(level.id=="dolunay")
+                {
+                    pivot=body.transform.position+new Vector3(6,0,-2);
+                    reach=1.22f;
+                }
+                else if(level.id=="mercan" || level.id=="cini")
                 {
                     pivot=body.transform.position+new Vector3(3,0,-2);
                     reach=1.22f;
                 }
-                else if(level.id=="saat")
+                else if(level.id=="saat" || level.id=="terazi")
                 {
                     pivot=body.transform.position+new Vector3(4,0,0);
                     reach=1.35f;
@@ -124,7 +129,8 @@ public sealed partial class MoonGame
             }
             else if((RemovableWedge || DawnFinale) && selected==2)
             {
-                pivot=body.transform.position+new Vector3(RemovableWedge?1.5f:.5f,3.5f,-1.5f);
+                float px=level.id=="koz"?1.5f:level.id=="dolunay"?2.5f:level.id=="safak"?.5f:0f;
+                pivot=body.transform.position+new Vector3(px,3.5f,-1.5f);
                 reach=1.6f;
             }
             else reach=1.55f;
@@ -373,16 +379,17 @@ public sealed partial class MoonGame
         else if(hinted && Cocoon && selected>1 && motor.CanExit(selected,(int)Mathf.Sign(hint.Target-motor.Offset(selected))))line=level.pieces[selected].name+" · Çıkar";
         else if(hinted && motor.Dial(selected))line=level.pieces[selected].name+" · Çeyrek tur";
         else if(hinted && Twins && selected==2)line="Gümüş anahtarı çıkar";
-        else if(hinted && RemovableWedge && selected==2 && motor.CanExit(2,1))line="Kırmızı kamayı çıkar";
+        else if(hinted && RemovableWedge && selected==2 && motor.CanExit(2,1))line=level.id=="koz"?"Kırmızı kamayı çıkar":level.id=="kule"?"Gümüş kapağı çıkar":"Gümüş kamayı çıkar";
         else if(hinted && DawnFinale && selected==2 && motor.CanExit(2,1))line="Gümüş mührü çıkar";
         else if(hinted && selected==0 && motor.CanExit(0,-1))line="Anahtarı çıkar";
         else if(hinted)line=level.pieces[selected].name+" · "+Mathf.Abs(hint.Target-(int)motor.Offset(selected,hint.Slot))+" adım";
         else if(selected==0 && motor.CanExit(0,-1))line="Şimdi anahtarı çek";
-        else if(RemovableWedge && !motor.Removed(2) && motor.CanExit(2,1))line="Kırmızı kamayı yukarı çek";
+        else if(RemovableWedge && !motor.Removed(2) && motor.CanExit(2,1))line=level.id=="koz"?"Kırmızı kamayı yukarı çek":level.id=="kule"?"Gümüş kapağı yukarı çıkar":"Gümüş kamayı yukarı çek";
         else if(DawnFinale && !motor.Removed(2) && motor.CanExit(2,1))line="Gümüş mührü yukarı çıkar";
-        else if(level.id=="saat")line="İki yıldız aynı anda ilerler";
+        else if(level.id=="saat" || level.id=="terazi")line="İki yıldız aynı anda ilerler";
         else if(level.id=="mercan" && selected<=0)line="Mercan taşlarını kaydır, yolu aç";
-        else if((level.id=="kiragi" || level.id=="can") && selected<0)line="Derinlik pimlerini it veya çek";
+        else if(level.id=="cini" && selected<=0)line="Çini taşlarını kaydır, yolu aç";
+        else if((level.id=="kiragi" || level.id=="can" || level.id=="muhur" || level.id=="kule") && selected<0)line="Derinlik pimini it veya çek";
         else if(StarMaze && selected<=0)line="Yıldızı kanalda sürükle";
         else if(Echo)line="Tuşlar komşularını da değiştirir";
         else if(Lift)line=motor.Carrying(2)||motor.Carrying(3)?"Kabini yıldızla birlikte kaydır":"Yıldızı kabine taşı";

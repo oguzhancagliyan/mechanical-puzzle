@@ -530,6 +530,198 @@ def safak():
             part('Kırmızı', 'FF5A52', 1, red), part('Yeşil', '42DFA8', 2, green)]
 
 
+def usturlab():
+    # L31: Captive twin-notch brass shuttle locked by a lower crimson bar (5 moves).
+    k = key(4) | {(4, 0, -1)}
+    blue = {(1, 1, -1), (1, 2, -1), (2, 2, -1), (3, 2, -1),
+            (3, 2, -2), (3, 1, -2), (3, 0, -2), (3, 0, -1), (3, -1, -1)}
+    red = {(2, -2, -1), (3, -2, -1), (2, -2, -2), (3, -2, -2)}
+    frame = {(x, y, 1) for x in range(-1, 6) for y in range(-3, 4)}
+    frame |= {(x, y, 0) for x in range(-1, 6) for y in (-3, 3)}
+    frame |= {(x, -3, z) for x in range(-1, 6) for z in (-2, -1)}
+    frame |= {(x, 3, z) for x in range(-1, 6) for z in (-2, -1)}
+    frame |= {(-1, y, 0) for y in (-2, 2)} | {(5, y, 0) for y in range(-2, 3)}
+    frame |= {(5, y, -1) for y in range(-2, 3)}
+    frame |= {(-1, y, -1) for y in (-2, -1, 1, 2)}
+    frame |= {(0, -2, -1), (0, -2, -2), (4, -2, -1), (4, -2, -2)}
+    frame |= {(0, 2, -1), (4, 2, -1), (4, 2, -2)}
+    return [part('Anahtar', 'FFB329', 0, k), part('Gövde', '3A4F8C', 0, frame, True),
+            part('Mavi', '4BC8FF', 1, blue), part('Kırmızı', 'FF5A52', 0, red)]
+
+
+def mercek():
+    # L32: Two-axis observatory lens channel guarded by a crossing sapphire bridge and amber shutter (6 moves).
+    track = {(4, 0), (4, 1), (4, 2), (3, 2), (2, 2), (2, 1), (2, 0), (1, 0), (0, 0), (-1, 0)}
+    frame = {(x, y, -1) for x in range(-1, 6) for y in range(-3, 4) if (x, y) not in track}
+    frame |= {(x, y, 0) for x in range(-1, 6) for y in (-3, 3)}
+    frame |= {(5, y, 0) for y in range(-2, 3)}
+    frame |= {(x, y, 1) for x in range(-1, 6) for y in range(-3, 4)}
+    frame |= {(1, 1, -2), (5, 1, -2), (5, 0, -2), (0, 3, -2), (0, -1, -2)}
+    star = second_axis(part('Yıldız', 'FFB329', 0, key(4) | {(4, 0, -1), (4, 0, -2)}), 1)
+    blue = {(2, 1, -2), (3, 1, -2), (3, 0, -2)}
+    orange = {(0, 0, -2), (0, 1, -2)}
+    return [star, part('Gövde', '2B5B8E', 0, frame, True),
+            part('Mavi', '4BC8FF', 0, blue), part('Turuncu', 'FF7B42', 1, orange)]
+
+
+def muhur():
+    # L33: Three-stop vertical bolt interlocked with a Z-axis depth seal and upper latch (7 moves).
+    k = key(4) | {(4, 0, -1)}
+    blue = {(1, 0, -1), (1, 1, -1), (1, 2, -1),
+            (1, 1, -2), (2, 1, -2), (3, 1, -2), (3, 0, -2),
+            (3, 0, -1), (3, -1, -1)}
+    red = {(1, 3, -1), (2, 3, -1), (2, 3, -2), (3, 3, -2)}
+    green = {(4, y, -2) for y in range(-1, 4)} | {(4, -1, -3), (3, -1, -3)}
+    frame = {(x, y, 1) for x in range(-1, 6) for y in range(-3, 5)}
+    frame |= {(x, y, 0) for x in range(-1, 6) for y in (-3, 4)}
+    frame |= {(x, -3, z) for x in range(-1, 6) for z in (-3, -2, -1)}
+    frame |= {(x, 4, z) for x in range(-1, 6) for z in (-2, -1)}
+    frame |= {(5, y, 0) for y in range(-2, 4)}
+    frame |= {(5, y, -1) for y in range(-2, 4)}
+    frame |= {(5, y, -2) for y in (-2, -1, 2, 3)}
+    frame |= {(-1, y, 0) for y in (-2, 2, 3)}
+    frame |= {(-1, y, -1) for y in (-2, -1, 1, 2, 3)}
+    frame |= {(0, 3, -1), (0, 3, -2), (4, 3, 0)}
+    frame |= {(4, -3, -4), (4, -2, -4), (4, -1, -4)}
+    return [part('Anahtar', 'FFB329', 0, k), part('Gövde', '6E4B7E', 0, frame, True),
+            part('Mavi', '4BC8FF', 1, blue), part('Kırmızı', 'FF5A52', 0, red),
+            part('Yeşil', '42DFA8', 2, green)]
+
+
+def mahzen():
+    # L34: Sealed stone front vault hiding three reversible rear bolts (8 moves).
+    k = key(3) | {(2, -1, 0)}
+    frame = {(x, y, -1) for x in range(-2, 4) for y in range(-3, 3)}
+    frame |= {(x, y, 1) for x in range(-2, 4) for y in range(-3, 3) if x in (-2, 3) or y in (-3, 2)}
+    frame |= {(x, y, 0) for x in range(-2, 4) for y in (-3, 2)}
+    frame |= {(3, y, 0) for y in (-2, -1, 1)} | {(-2, -2, 0), (2, -2, 1), (0, 1, 0)}
+    blue = {(-1, -2, 1), (-1, -1, 1), (-1, 0, 1), (-1, -2, 0)}
+    green = {(0, -2, 1), (1, -2, 1)}
+    red = {(1, -1, 1), (1, 0, 1), (1, 1, 1), (1, -1, 0)}
+    return [part('Anahtar', 'FFB329', 0, k), part('Gövde', '525E8A', 0, frame, True),
+            part('Mavi', '4BC8FF', 1, blue), part('Yeşil', '42DFA8', 0, green),
+            part('Kırmızı', 'FF5A52', 1, red)]
+
+
+def kopru():
+    # L35: Two-stage suspension bridge lock: pull halfway to unpin the far arch, then reset both arches (9 moves).
+    k = key(7) | {(2, 1, 0), (3, -1, 0), (3, -1, -1), (7, -1, 0), (7, -1, -1)}
+    frame = {(x, y, 1) for x in range(-1, 8) for y in range(-3, 4)}
+    frame |= {(x, -3, z) for x in range(-1, 8) for z in (-1, 0)}
+    frame |= {(x, 3, z) for x in range(-1, 8) for z in (-2, -1, 0)}
+    frame |= {(-1, y, z) for y in (-2, 2) for z in (-1, 0)}
+    frame |= {(7, y, z) for y in (-2, 1, 2) for z in (-1, 0)}
+    frame |= {(-1, 2, -2), (5, 2, -2), (6, 2, -2), (7, 2, -2), (3, -2, -1), (3, 1, 0)}
+    frame |= {(0, 0, -2), (0, -1, -2), (0, -2, -2), (0, -3, -2), (-1, -2, -2), (-1, -3, -2)}
+    red = {(0, 0, -1), (0, 1, -1), (0, 1, 0), (0, 1, -2)}
+    green = {(3, y, -1) for y in (0, 1, 2)}
+    blue = {(x, 2, -2) for x in range(0, 4)} | {(0, 2, -1), (2, 2, -1)}
+    return [part('Anahtar', 'FFB329', 0, k), part('Gövde', '1F7270', 0, frame, True),
+            part('Kırmızı', 'FF5A52', 1, red), part('Yeşil', '42DFA8', 1, green),
+            part('Mavi', '4BC8FF', 0, blue)]
+
+
+def cini():
+    # L36: Compact Iznik ceramic sliding-tile courtyard with twin archway spurs (10 moves).
+    arena = {(x, y) for x in range(0, 4) for y in range(-2, 3)} | {(-1, 0)}
+    arena.remove((2, -2))
+    arena.remove((2, 2))
+    frame = {(x, y, -1) for x in range(-1, 5) for y in range(-3, 4) if (x, y) not in arena}
+    frame |= {(x, y, 0) for x in range(-1, 5) for y in (-3, 3)}
+    frame |= {(4, y, 0) for y in range(-2, 3)}
+    frame |= {(x, y, 1) for x in range(-1, 5) for y in range(-3, 4)}
+    frame |= {(x, y, -2) for x in (-1, 4) for y in range(-3, 4) if (x, y) != (-1, 0)}
+    frame |= {(x, y, -2) for x in range(0, 4) for y in (-3, 3)} | {(2, -2, -2), (2, 2, -2)}
+    star = second_axis(part('Yıldız', 'FFB329', 0, key(3) | {(3, 0, -1), (3, 0, -2)}), 1)
+    tile = lambda cs: {(x, y, z) for x, y in cs for z in (-1, -2)}
+    return [star, part('Gövde', '1B6B82', 0, frame, True),
+            part('Pembe', 'F65C8E', 1, tile([(0, -1), (0, 0)])),
+            part('Mavi', '4BC8FF', 0, tile([(1, -1), (2, -1)])),
+            part('Turuncu', 'FF7B42', 1, tile([(2, 0), (2, 1)])),
+            part('Yeşil', '42DFA8', 0, tile([(0, 2), (1, 2)]))]
+
+
+def kama():
+    # L37: Push-back crucible with a removable silver wedge and triple-notch emerald comb (11 moves).
+    k = key(5) | {(5, -1, 0), (5, -1, -1), (1, 1, 0)}
+    silver = {(0, 1, 0), (0, 1, -1), (0, 2, -1), (0, 3, -1), (0, 4, -1), (0, 1, -2)}
+    orange = {(x, 2, -2) for x in range(0, 5)}
+    green = {(x, 1, -1) for x in range(1, 6)} | {(1, 0, -1), (5, 0, -1), (5, 2, -1), (5, 2, -2),
+             (3, 1, -2), (3, 0, -2), (3, -1, -2), (3, -1, -1)}
+    frame = {(x, y, 1) for x in range(-1, 8) for y in range(-3, 4)}
+    frame |= {(x, -3, z) for x in range(-1, 8) for z in (-2, -1, 0)}
+    frame |= {(x, 3, z) for x in range(-1, 8) for z in (-2, -1, 0) if x != 0}
+    frame |= {(-1, -2, 0), (-1, 2, 0), (-1, -2, -1), (-1, 0, -1), (-1, 1, -1), (-1, 2, -1), (-1, 2, -2)}
+    frame |= {(-1, 0, -2), (-1, 1, -2), (0, 0, -2)}
+    frame |= {(7, y, z) for y in range(-2, 3) for z in (-1, 0)}
+    frame |= {(6, 2, -2), (6, 2, -1), (6, 3, -2)}
+    return [part('Anahtar', 'FFB329', 0, k), part('Gövde', '5A3B5E', 0, frame, True),
+            part('Gümüş Kama', 'DCE6F5', 1, silver), part('Turuncu', 'FF7B42', 0, orange),
+            part('Yeşil', '42DFA8', 1, green)]
+
+
+def terazi():
+    # L38: Dual-prong balance scale where a swinging blue beam couples opposing ruby and jade gates (12 moves).
+    path = {(4, 0), (4, 1), (3, 1), (2, 1), (2, 0), (2, -1), (1, -1), (0, -1), (0, 0), (-1, 0)}
+    upper = {(x, y + 2) for x, y in path} | {(4, 1), (0, 3)}
+    lower = {(x, y - 2) for x, y in path} | {(4, -1), (2, -1)}
+    case = {(x, y, -1) for x in range(-1, 6) for y in range(-4, 5) if (x, y) not in upper | lower}
+    case -= {(3, 1, -1), (3, 2, -1), (1, -2, -1), (1, -1, -1)}
+    case |= {(x, y, 1) for x in range(-1, 6) for y in range(-4, 5)}
+    case |= {(x, y, 0) for x in range(-1, 6) for y in (-4, 4)}
+    case |= {(5, y, 0) for y in range(-3, 4)} | {(5, 0, -2), (-1, 0, -2), (3, 4, -2), (1, -4, -2)}
+    pin = key(4) | {(4, y, 0) for y in range(-2, 3)} | {(4, y, z) for y in (-2, 2) for z in (-1, -2)}
+    red = {(3, 1, -2), (3, 2, -2), (3, 3, -2), (3, 2, -1)}
+    green = {(1, -3, -2), (1, -2, -2), (1, -1, -2), (1, -2, -1),
+             (1, -1, -3), (0, -1, -3), (-1, -1, -3), (-1, 0, -3), (-1, 1, -3), (-1, 1, -2)}
+    blue = {(1, 0, -2), (2, 0, -2), (3, 0, -2)}
+    return [second_axis(part('Yıldız', 'FFB329', 0, pin), 1), part('Gövde', '6E4D3B', 0, case, True),
+            part('Kırmızı', 'FF5A52', 1, red), part('Yeşil', '42DFA8', 1, green),
+            part('Mavi', '4BC8FF', 0, blue)]
+
+
+def kule():
+    # L39: Three-axis (X+Y+Z) celestial watchtower vault with a removable silver cap (13 moves).
+    k = key(5) | {(5, -1, 0), (5, -1, -1), (1, 1, 0)}
+    silver = {(0, 1, 0), (0, 1, -1), (0, 2, -1), (0, 3, -1), (0, 4, -1), (0, 1, -2)}
+    red = {(x, 1, -1) for x in range(1, 6)} | {(1, 0, -1), (5, 0, -1),
+           (3, 1, -2), (3, 0, -2), (3, -1, -2), (3, -1, -1),
+           (5, 1, -2), (5, 1, -3), (5, 2, -3)}
+    blue = {(x, 2, -2) for x in range(0, 5)}
+    green = {(5, 2, -2), (6, 2, -2), (6, 1, -2), (6, 1, -3)}
+    frame = {(x, y, 1) for x in range(-1, 8) for y in range(-3, 4)}
+    frame |= {(x, -3, z) for x in range(-1, 8) for z in (-3, -2, -1, 0)}
+    frame |= {(x, 3, z) for x in range(-1, 8) for z in (-3, -2, -1, 0) if x != 0}
+    frame |= {(-1, -2, 0), (-1, 2, 0), (-1, -2, -1), (-1, 0, -1), (-1, 1, -1), (-1, 2, -1), (-1, 2, -2)}
+    frame |= {(-1, 0, -2), (-1, 1, -2), (0, 0, -2)}
+    frame |= {(7, y, z) for y in range(-2, 3) for z in (-2, -1, 0)}
+    frame |= {(6, 2, -1), (6, 3, -4), (6, 3, -5), (6, 2, -5), (6, 1, -5)}
+    return [part('Anahtar', 'FFB329', 0, k), part('Gövde', '423D7E', 0, frame, True),
+            part('Gümüş Kapak', 'DCE6F5', 1, silver), part('Kırmızı', 'FF5A52', 1, red),
+            part('Mavi', '4BC8FF', 0, blue), part('Yeşil', '42DFA8', 2, green)]
+
+
+def dolunay():
+    # L40: Grand Full Moon finale — 2-axis star, Z-depth pin, removable lunar silver seal & resetting exit gate (14 moves).
+    track = {(6, 0), (6, -1), (6, -2), (5, -2), (4, -2), (4, -1), (4, 0), (4, 1), (4, 2),
+             (3, 2), (2, 2), (2, 1), (2, 0), (2, -1), (2, -2), (1, -2), (0, -2), (0, -1), (0, 0), (-1, 0)}
+    frame = {(x, y, -1) for x in range(-1, 8) for y in range(-3, 4) if (x, y) not in track}
+    frame -= {(5, -1, -1), (5, 0, -1)}
+    frame |= {(x, y, 0) for x in range(-1, 8) for y in (-3, 3)}
+    frame |= {(7, y, 0) for y in range(-2, 3)}
+    frame |= {(x, y, 1) for x in range(-1, 8) for y in range(-3, 4)}
+    frame |= {(1, 2, -2), (7, 2, -2), (5, 3, -2), (3, 0, -2)}
+    frame |= {(5, -3, -2), (5, -3, -3), (5, -2, -3), (5, -1, -3)}
+    star = second_axis(part('Yıldız', 'FFB329', 0, key(6) | {(6, 0, -1), (6, 0, -2)}), 1)
+    silver = {(2, y, -2) for y in range(0, 5)} | {(3, 1, -2), (3, 3, -2), (3, 4, -2)}
+    blue = {(3, 2, -2), (4, 2, -2)}
+    red = {(5, 0, -2), (5, 1, -2), (5, 2, -2), (-1, 1, -2)} | {(x, 1, -3) for x in range(-1, 6)}
+    green = {(5, -1, -2), (5, -1, -1), (5, 0, -1)}
+    return [star, part('Gövde', '2B3F7A', 0, frame, True),
+            part('Gümüş Mühür', 'E3E8F2', 1, silver), part('Mavi', '4BC8FF', 0, blue),
+            part('Kırmızı', 'FF5A52', 1, red), part('Yeşil', '42DFA8', 2, green)]
+
+
 if __name__ == '__main__':
     import sys
     for index, (slug,title,create) in enumerate([
@@ -544,7 +736,11 @@ if __name__ == '__main__':
         ('kiragi','Kırağı',kiragi), ('koz','Köz',koz), ('mercan','Mercan',mercan),
         ('kubbe','Kubbe',kubbe), ('firtina','Fırtına',firtina),
         ('buzul','Buzul',buzul), ('sarnic','Sarnıç',sarnic), ('can','Çan',can),
-        ('saat','Güneş Saati',saat), ('safak','İlk Şafak',safak)]):
+        ('saat','Güneş Saati',saat), ('safak','İlk Şafak',safak),
+        ('usturlab','Usturlab',usturlab), ('mercek','Mercek',mercek), ('muhur','Mühür',muhur),
+        ('mahzen','Mahzen',mahzen), ('kopru','Asma Köprü',kopru),
+        ('cini','Çini',cini), ('kama','Kama',kama), ('terazi','Terazi',terazi),
+        ('kule','Kule',kule), ('dolunay','Dolunay',dolunay)]):
         if len(sys.argv)>1 and slug not in sys.argv[1:]:
             continue
         data=dict(id=slug,order=index+1,title=title,pieces=create())

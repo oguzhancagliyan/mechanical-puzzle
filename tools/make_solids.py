@@ -118,11 +118,17 @@ def main():
         bev.width = .055 if piece.get('ring') else 0.105
         bev.segments = 5
         bev.profile = 0.5
-        bev.use_clamp_overlap = True
+        bev.use_clamp_overlap = bool(piece.get('ring'))
         try:
             bev.harden_normals = False
         except Exception:
             pass
+
+        if hasattr(me, 'use_auto_smooth'):
+            me.use_auto_smooth = True
+            me.auto_smooth_angle = math.radians(30.0)
+        for p in me.polygons:
+            p.use_smooth = True
 
         wn = obj.modifiers.new(name='weighted_normal', type='WEIGHTED_NORMAL')
         try:
@@ -137,20 +143,29 @@ def main():
 
         loop_count = len(me_ev.loops)
 
-        # Per-loop corner normals from the evaluated mesh
+        # Per-loop corner normals from the evaluated mesh (Blender 4.1+ corner_normals or Blender 4.0 split normals)
         loop_normals = []
-        try:
-            cn = me_ev.corner_normals
-            for i in range(loop_count):
-                loop_normals.append(Vector((cn[i].vector.x, cn[i].vector.y, cn[i].vector.z)))
-        except Exception:
-            loop_normals = []
+        if hasattr(me_ev, 'corner_normals'):
+            try:
+                cn = me_ev.corner_normals
+                for i in range(loop_count):
+                    loop_normals.append(Vector((cn[i].vector.x, cn[i].vector.y, cn[i].vector.z)))
+            except Exception:
+                loop_normals = []
+        elif hasattr(me_ev, 'calc_normals_split'):
+            try:
+                me_ev.calc_normals_split()
+                for l in me_ev.loops:
+                    loop_normals.append(l.normal.copy())
+            except Exception:
+                loop_normals = []
 
         if len(loop_normals) != loop_count:
-            loop_normals = []
-            for l in me_ev.loops:
-                f = me_ev.polygons[l.polygon_index]
-                loop_normals.append(f.normal.copy())
+            loop_normals = [Vector((0.0, 0.0, 1.0))] * loop_count
+            for poly in me_ev.polygons:
+                fn = poly.normal.copy()
+                for li in poly.loop_indices:
+                    loop_normals[li] = fn
 
         positions = []
         normals = []
