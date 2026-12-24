@@ -25,7 +25,8 @@ public sealed partial class MoonGame : MonoBehaviour
     AudioSource audioOut, musicOut;
     AudioClip pick, click, contact, chime, release, undoClip, chestClip, uiTap, ambientMusic;
     int harmonicStep;
-    static readonly float[] harmonicPitches = { 1f, 1.059f, 1.122f, 1.189f, 1.26f, 1.122f };
+    // Exact D-minor pentatonic intervals from D5 (D, F, G, A, G, F) so every move sings in key with AmbientMusic!
+    static readonly float[] harmonicPitches = { 1f, 1.1892f, 1.3348f, 1.4983f, 1.3348f, 1.1892f };
     TableData level;
     TableData[] chapters;
     float wonAt, extension;
@@ -831,7 +832,7 @@ public sealed partial class MoonGame : MonoBehaviour
         else
         {
             float p=harmonicPitches[harmonicStep++ % harmonicPitches.Length];
-            Play(click, .62f, p);
+            Play(click, .70f, p);
         }
         if(motor.CanExit(0,-1))selected=0;
         else if(Emanet && motor.EmanetAligned())selected=4;
