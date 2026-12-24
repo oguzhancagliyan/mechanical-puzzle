@@ -1,0 +1,32 @@
+{
+  "en": {
+    "title": "Moonclasp · 3D Lock Puzzles",
+    "subtitle": "Slide pins, free the gold key",
+    "googleShortDesc": "Unlock 100 handcrafted 3D brass locks in a tactile mechanical puzzle game.",
+    "keywords": "mechanical,logic,brain,teaser,spatial,relaxing,metal,ring,strategy,calm,mind,challenge,rotate",
+    "promotionalText": "A pearl changes hands. A counterweight rises. Two brass rings come apart. Discover the ingenious workings of 100 handcrafted locks.",
+    "description": "The gold key is right there. What’s holding it in place?\n\nTurn a brass lock in your hands. Slide a pin, follow the curve of a ring and look behind the enamel face. Sometimes the smallest movement reveals the entire mechanism.\n\nMoonclasp brings together 100 handcrafted 3D locks across 20 series inspired by the night sky. Every lock has a solution, and every position leaves a way forward.\n\n• Explore 15+ mechanisms, from hidden rear latches to interwoven brass rings.\n• Pass pearls between dials, balance counterweights and turn screw keys.\n• Inspect every angle with smooth 120Hz rotation and pinch zoom.\n• Feel each movement through subtle haptics, accompanied by soft felt piano and harp.\n• Build your Museum Collection, earn Gold Mastery Seals and revisit solutions in 3D with Master’s Trace.\n\nReturn for seven days of Lunar Gifts and put your spatial reasoning to the test in the Weekly Challenge. The optional Master Pack includes Zen mode for a quieter session.\n\nTake your time. Turn the lock once more. There’s a beautiful moment when the last piece slips into place and the gold key slides free.",
+    "slides": [
+      { "slug": "dawn",   "backdrop": "04_tide",     "kicker": "FIRST LIGHT",          "headline": "Free the Golden Key" },
+      { "slug": "emanet", "backdrop": "41_emanet",   "kicker": "TWIN DIALS",           "headline": "Pass the Pearl" },
+      { "slug": "derin",  "backdrop": "31_usturlab", "kicker": "BRASS ARCH",           "headline": "Look Behind the Arch" },
+      { "slug": "makara", "backdrop": "29_saat",     "kicker": "COUNTERWEIGHT PULLEYS","headline": "Lift One, Lower Another" },
+      { "slug": "halka",  "backdrop": "30_safak",    "kicker": "100 HANDCRAFTED LOCKS","headline": "Untangle the Lunar Knot" }
+    ]
+  },
+  "tr": {
+    "title": "Moonclasp · Kilit Bulmacası",
+    "subtitle": "Çevir, kaydır, anahtarı çıkar",
+    "googleShortDesc": "100 özgün 3B pirinç kilidi çöz. Mekanizmaları keşfet, altın anahtarı çıkar.",
+    "keywords": "zeka,mantık,mekanik,3d,oyun,düşünme,uzamsal,rahatlatıcı,halka,metal,strateji,zihin,sürgü",
+    "promotionalText": "Bir inci el değiştirir. Karşı ağırlık yükselir. İç içe geçmiş iki halka ayrılır. Tek tek tasarlanmış 100 kilidin ardındaki mekanizmaları keşfet.",
+    "description": "Altın anahtar gözünün önünde. Peki onu yerinde tutan ne?\n\nPirinç kilidi elinde çevir. Bir sürgüyü kaydır, halkanın kıvrımını takip et, mine kaplı yüzeyin arkasına bak. Bazen küçücük bir hareket, bütün mekanizmanın nasıl çalıştığını ortaya çıkarır.\n\nMoonclasp, gökyüzünden ilham alan 20 seride, tek tek tasarlanmış 100 üç boyutlu kilidi bir araya getiriyor. Her kilidin bir çözümü var. Hangi hamleyi yaparsan yap, çözüme ulaşman her zaman mümkün.\n\n• Gizli arka mandallardan iç içe geçen pirinç halkalara kadar 15’ten fazla mekanizmayı keşfet.\n• İncileri kadranlar arasında aktar, karşı ağırlıkları dengele, vidalı anahtarları çevir.\n• Akıcı 120 Hz dönüş ve iki parmakla yakınlaştırma sayesinde her açıyı incele.\n• Piyano ve arpın yumuşak tınıları eşliğinde her hareketi parmak uçlarında hisset.\n• Müze Koleksiyonu’nu genişlet, Altın Ustalık Mühürleri kazan ve Ustanın İzi ile çözümleri üç boyutlu izle.\n\nYedi gün boyunca Ay Hediyeleri’ni topla. Haftalık Mücadele’de becerini sına. İsteğe bağlı Usta Paketi ile Zen modunda kendi ritminde oyna.\n\nAcele etme. Kilidi bir kez daha çevir. Son parça yerine oturduğunda altın anahtar usulca kayıp çıkacak.",
+    "slides": [
+      { "slug": "dawn",   "backdrop": "04_tide",     "kicker": "İLK IŞIK",             "headline": "Altın Anahtarı Çıkar" },
+      { "slug": "emanet", "backdrop": "41_emanet",   "kicker": "İKİZ KADRANLAR",       "headline": "İnciyi Diğer Kadrana Aktar" },
+      { "slug": "derin",  "backdrop": "31_usturlab", "kicker": "PİRİNÇ KEMER",         "headline": "Kemerin Ardına Bak" },
+      { "slug": "makara", "backdrop": "29_saat",     "kicker": "MAKARA SİSTEMİ",       "headline": "Karşı Ağırlığı Dengele" },
+      { "slug": "halka",  "backdrop": "30_safak",    "kicker": "100 ÖZGÜN KİLİT",      "headline": "Ay Düğümünü Çöz" }
+    ]
+  }
+}

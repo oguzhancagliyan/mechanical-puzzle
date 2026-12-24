@@ -21,6 +21,9 @@ public static class MoonTelemetry
     static int sessionEvents;
     const int MaxLogBytes = 512 * 1024;
 
+    public static int SessionEventCount => sessionEvents;
+    public static string LogFilePath => logPath ?? "(memory/webgl)";
+
     public static void RegisterSink(IMoonAnalyticsSink sink)
     {
         if (sink != null && !sinks.Contains(sink)) sinks.Add(sink);

@@ -107,6 +107,8 @@ public static class MoonBuild
         var originalSdk=PlayerSettings.iOS.sdkVersion;
         var architecture=PlayerSettings.iOS.simulatorSdkArchitecture;
         var identifier=PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS);
+        var androidId=PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android);
+        var androidAab=EditorUserBuildSettings.buildAppBundle;
         var compression=PlayerSettings.WebGL.compressionFormat;
         var fallback=PlayerSettings.WebGL.decompressionFallback;
         try { BuildActiveTarget(); }
@@ -116,6 +118,8 @@ public static class MoonBuild
             PlayerSettings.iOS.sdkVersion=originalSdk;
             PlayerSettings.iOS.simulatorSdkArchitecture=architecture;
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS,identifier);
+            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android,androidId);
+            EditorUserBuildSettings.buildAppBundle=androidAab;
             PlayerSettings.WebGL.compressionFormat=compression;
             PlayerSettings.WebGL.decompressionFallback=fallback;
             AssetDatabase.SaveAssets();
@@ -146,11 +150,23 @@ public static class MoonBuild
                 if(appIcon!=null)PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown,new[]{appIcon},IconKind.Application);
                 path=device?"Device":"Simulator";
                 break;
-            case BuildTarget.StandaloneOSX:
-                PlayerSettings.productName="AyKapisi";
-                path="AyKapisi.app";
+            case BuildTarget.Android:
+                bool aab=Array.IndexOf(Environment.GetCommandLineArgs(),"-moonAab")>=0;
+                PlayerSettings.productName="Moonclasp";
+                PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android,"app.moonclasp.game");
+                PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
+                PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
+                PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel24;
+                EditorUserBuildSettings.buildAppBundle=aab;
+                var androidIcon=AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"AppIcon.png");
+                if(androidIcon!=null)PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown,new[]{androidIcon},IconKind.Application);
+                path=aab?"Moonclasp.aab":"Moonclasp.apk";
                 break;
-            default: throw new InvalidOperationException("Use WebGL, standalone macOS or iOS.");
+            case BuildTarget.StandaloneOSX:
+                PlayerSettings.productName="Moonclasp";
+                path="Moonclasp.app";
+                break;
+            default: throw new InvalidOperationException("Use WebGL, Android, standalone macOS or iOS.");
         }
         var result=BuildPipeline.BuildPlayer(new[]{Scene},Path.Combine(output,path),target,BuildOptions.None);
         if(result.summary.result!=BuildResult.Succeeded)throw new Exception("Build failed");

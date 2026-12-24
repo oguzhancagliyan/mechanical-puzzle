@@ -21,8 +21,10 @@ public sealed partial class MoonGame
     static int HintRefillCount => MoonConfig.Current.hintRefillCount;
     static int DustForHints => MoonConfig.Current.dustForHints;
 
-    enum ModalKind { None, OutOfMoves, ConfirmRestart, NoLives, AdPlaying, ChestReward, MasterInfo, OutOfHints, Settings, LegalTerms, LegalPrivacy }
+    enum ModalKind { None, OutOfMoves, ConfirmRestart, NoLives, AdPlaying, ChestReward, MasterInfo, OutOfHints, Settings, LegalTerms, LegalPrivacy, QaDiagnostics }
     ModalKind modal;
+    int versionTapCount;
+    float lastVersionTapAt;
     int pendingLevel = -1;
     string modalNotice;
     float modalNoticeUntil;
@@ -537,7 +539,7 @@ public sealed partial class MoonGame
     // --- Modal UI Layout & Drawing ---
     Rect ModalCard()
     {
-        float h = (modal == ModalKind.Settings || modal == ModalKind.LegalTerms || modal == ModalKind.LegalPrivacy) ? 452f : 344f;
+        float h = (modal == ModalKind.Settings || modal == ModalKind.LegalTerms || modal == ModalKind.LegalPrivacy || modal == ModalKind.QaDiagnostics) ? 452f : 344f;
         return new Rect(mid - 162, (top + bottom) * .5f - h * .5f, 324, h);
     }
 
@@ -741,6 +743,28 @@ public sealed partial class MoonGame
             style.alignment = TextAnchor.MiddleCenter;
             var backBtn = new Rect(card.x + 48, card.yMax - 62, card.width - 96, 44);
             Gilded(backBtn, MoonLoc.T("Ayarlara Dön", "Back to Settings"));
+            return;
+        }
+
+        if (modal == ModalKind.QaDiagnostics)
+        {
+            Label(card.x + 20, card.y + 18, card.width - 40, 20, "Q A   D I A G N O S T I C S", 11, gold);
+            Label(card.x + 20, card.y + 38, card.width - 40, 32, "Moonclasp Build Info", 22, white);
+            string diag =
+                "Version: v1.0 (" + chapters.Length + " locks)\n" +
+                "Platform: " + Application.platform + "  ·  Target FPS: " + Application.targetFrameRate + "\n" +
+                "Language: " + MoonLoc.Code.ToUpperInvariant() + "  ·  Haptics: " + (MoonHaptics.Enabled ? "ON" : "OFF") + "\n" +
+                "Solved: " + total + "/" + chapters.Length + "  ·  Gold Seals: " + totalGoldSeals + "\n" +
+                "Streak: x" + winStreak + "  ·  Daily Day: " + (dailyStreakDay + 1) + "/7\n" +
+                "Config Variant: " + MoonConfig.Current.variant + " (eco=" + MoonConfig.Current.economyEnabled + ")\n" +
+                "ATT Status: " + MoonMonetization.GetAttStatus() + "  ·  Live Ad SDK: " + (MoonMonetization.HasLiveAdSdk ? "YES" : "TEST") + "\n" +
+                "Session Events: " + MoonTelemetry.SessionEventCount + "\n" +
+                "Telemetry Log:\n" + MoonTelemetry.LogFilePath;
+            style.alignment = TextAnchor.UpperLeft;
+            Label(card.x + 20, card.y + 82, card.width - 40, 290, diag, 12, lilac, false, null, true);
+            style.alignment = TextAnchor.MiddleCenter;
+            var backBtn = new Rect(card.x + 48, card.yMax - 62, card.width - 96, 44);
+            Gilded(backBtn, MoonLoc.T("Ayarlara Dön", "Back to Settings"));
         }
     }
 
@@ -940,10 +964,22 @@ public sealed partial class MoonGame
                         : MoonLoc.T("Geri yüklenecek satın alma bulunamadı.", "No prior purchases found to restore."));
                 }
             }
+            else if (new Rect(card.x + 20, card.yMax - 28, card.width - 40, 28).Contains(p))
+            {
+                if (Time.unscaledTime - lastVersionTapAt > 1.5f) versionTapCount = 0;
+                lastVersionTapAt = Time.unscaledTime;
+                versionTapCount++;
+                if (versionTapCount >= 5)
+                {
+                    versionTapCount = 0;
+                    modal = ModalKind.QaDiagnostics;
+                    PlayUi();
+                }
+            }
             return true;
         }
 
-        if (modal == ModalKind.LegalTerms || modal == ModalKind.LegalPrivacy)
+        if (modal == ModalKind.LegalTerms || modal == ModalKind.LegalPrivacy || modal == ModalKind.QaDiagnostics)
         {
             modal = ModalKind.Settings;
             PlayUi();
