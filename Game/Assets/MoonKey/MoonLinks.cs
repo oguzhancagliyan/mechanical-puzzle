@@ -10,7 +10,9 @@ public sealed partial class MoonDrive
 
     // Counterweight carriages (Seri XIV · Karşı Ağırlık): pieces 2 & 3 hang from opposite sides
     // of a twin-pulley brass chain so pulling either carriage raises its partner equally.
-    bool IsCounterweight => mode=="makara" || mode=="denge" || mode=="kefe" || mode=="askida" || mode=="kantar";
+    bool IsCounterweight => mode=="makara" || mode=="denge" || mode=="kefe" || mode=="askida" || mode=="kantar"
+        || mode=="kefekemer" || mode=="salkim" || mode=="dengekapi" || mode=="salinim" || mode=="terazitac"
+        || mode=="rasat" || mode=="goktasi" || mode=="yildiztaci" || mode=="yuzuncuay";
     public bool Paired(int i) => IsCounterweight && (i==2 || i==3);
     bool FreePair(int i,int dir) => rails!=null && rails.CanSlide(i,dir) && rails.CanSlide(5-i,-dir);
 

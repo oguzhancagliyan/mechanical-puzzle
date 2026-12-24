@@ -62,7 +62,8 @@ public sealed partial class MoonGame
         "Ay Pusulası", "Yıldız Küresi", "Gece Saati", "Gök Atlası",
         "Küçük Gökküre", "Güneş Kadranı", "Büyük Usturlap", "Ay Projektörü",
         "Sedefli Ay Küresi", "Çift Aktarmalı Saat", "Mekanik Güneş", "Göksel Kemer", "Yan Galeri Saati",
-        "Altın Terazi", "Janus Mührü", "Ay Düğümü Küresi"
+        "Altın Terazi", "Janus Mührü", "Ay Düğümü Küresi",
+        "Terazi Kemeri", "Çifte Mühür", "Sedef Düğümü", "Yüzüncü Ay Tacı"
     };
 
     static readonly string[] skinNames = { "Antik Pirinç", "Sedef Platin", "Obsidyen Bakır", "İznik Çini" };

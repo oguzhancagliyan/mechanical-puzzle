@@ -1423,6 +1423,293 @@ def sonsuzluk():
     ]
 
 
+def kefekemer():
+    # L81: Seri XVII Giriş — Counterweights + Top-Left Z-Depth Pin (6 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(0, 3), open_bot=(), extra={
+        (-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1),
+        (0, 3, -2), (0, 3, -3), (0, 3, -4), (0, 2, -4),
+    })
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '244668', 0, frame, True),
+        part('Sol Ağırlık', '2ED4C6', 1, {(0, 0, -1), (0, 1, -1)}),
+        part('Sağ Ağırlık', '2ED4C6', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Derinlik Pimi', 'B084FF', 2, {(0, 2, -1), (0, 2, -2)}),
+        part('Alt Mandal', 'FF9238', 0, {(0, -1, -1), (1, -1, -1)}),
+    ]
+
+
+def salkim():
+    # L82: Salkım — Counterweights + Dual Z-Depth Pins (7 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(0, 3), open_bot=(), extra={
+        (-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1),
+        (0, 3, -2), (0, 3, -3), (0, 3, -4), (0, 2, -4),
+        (3, 3, -2), (3, 3, -3), (3, 3, -4), (3, 2, -4),
+    })
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '2B3F72', 0, frame, True),
+        part('Sol Ağırlık', '2ED4C6', 1, {(0, 0, -1), (0, 1, -1)}),
+        part('Sağ Ağırlık', '2ED4C6', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Sol Pim', 'B084FF', 2, {(0, 2, -1), (0, 2, -2)}),
+        part('Sağ Pim', 'FA6088', 2, {(3, 2, -1), (3, 2, -2)}),
+        part('Alt Mandal', 'FF9238', 0, {(0, -1, -1), (1, -1, -1)}),
+    ]
+
+
+def dengekapi():
+    # L83: Denge Kapısı — Counterweights + 2-Axis Gezgin Taş (7 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(0, 1, 3), open_bot=(), extra={(-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '1E4B68', 0, frame, True),
+        part('Sol Ağırlık', '2ED4C6', 1, {(0, 0, -1), (0, 1, -1)}),
+        part('Sağ Ağırlık', '2ED4C6', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Gezgin Taş', '42DFA8', 0, {(2, 0, -1), (2, 1, -1)}, lane2=1),
+        part('Alt Mandal', 'FF9238', 0, {(0, -1, -1), (1, -1, -1)}),
+    ]
+
+
+def salinim():
+    # L84: Salınım — Counterweights + Intermediate Balance + Dual Z-Depth Pins (9 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(0, 3), open_bot=(), extra={
+        (-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1),
+        (0, 3, -2), (0, 3, -3), (0, 3, -4), (0, 2, -4),
+        (3, 3, -2), (3, 3, -3), (3, 3, -4), (3, 2, -4),
+    })
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '2B3874', 0, frame, True),
+        part('Sol Ağırlık', '2ED4C6', 1, {(0, 0, -1), (0, 1, -1)}),
+        part('Sağ Ağırlık', '2ED4C6', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Sol Pim', 'B084FF', 2, {(0, 2, -1), (0, 2, -2)}),
+        part('Sağ Pim', 'FA6088', 2, {(3, 2, -1), (3, 2, -2)}),
+        part('Uzun Mandal', 'FF9238', 0, {(0, -1, -1), (1, -1, -1), (2, -1, -1)}),
+    ]
+
+
+def terazitac():
+    # L85: Seri XVII Usta Kilit — Terazi Tacı: Counterweights + Intermediate Balance + Gezgin Taş + Z-Depth Pin (10 moves).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(0, 1, 3), open_bot=(), extra={
+        (-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1),
+        (3, 3, -2), (3, 3, -3), (3, 3, -4), (3, 2, -4),
+    })
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '223368', 0, frame, True),
+        part('Sol Ağırlık', '2ED4C6', 1, {(0, 0, -1), (0, 1, -1)}),
+        part('Sağ Ağırlık', '2ED4C6', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Sağ Pim', 'B084FF', 2, {(3, 2, -1), (3, 2, -2)}),
+        part('Gezgin Taş', '42DFA8', 0, {(2, 0, -1), (2, 1, -1)}, lane2=1),
+        part('Uzun Mandal', 'FA6088', 0, {(0, -1, -1), (1, -1, -1), (2, -1, -1)}),
+    ]
+
+
+def ikizpercin():
+    # L86: Seri XVIII Giriş — Pure Janus Relock (7 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, janus_key(2, 4)),
+        part('Gövde', '3A2B5E', 0, janus_frame(open_top_f=(1,), open_top_b=(1,), bolt_holes=((1, 2),)), True),
+        part('Çift Perçin', 'E85D75', 2, {(1, 2, -1), (1, 2, 0), (1, 2, 1)}),
+        part('Ön Pim', '42DFA8', 1, {(1, 0, -1), (1, 1, -1)}),
+        part('Arka Pim', '4BC8FF', 1, {(1, 0, 1), (1, 1, 1)}),
+    ]
+
+
+def tersyuz():
+    # L87: Ters Yüz — Janus Relock + Front Latch (8 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, janus_key(2, 4)),
+        part('Gövde', '412958', 0, janus_frame(open_top_f=(1,), open_top_b=(1,), bolt_holes=((1, 2),)), True),
+        part('Çift Perçin', 'E85D75', 2, {(1, 2, -1), (1, 2, 0), (1, 2, 1)}),
+        part('Ön Pim', '42DFA8', 1, {(1, -1, -1), (1, 0, -1)}),
+        part('Arka Pim', '4BC8FF', 1, {(1, 0, 1), (1, 1, 1)}),
+        part('Ön Mandal', 'FF9238', 0, {(1, 1, -1), (2, 1, -1)}),
+    ]
+
+
+def ayna():
+    # L88: Ayna — Janus Relock + Front 2-Axis Gezgin Taş (8 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, janus_key(2, 4)),
+        part('Gövde', '322C64', 0, janus_frame(open_top_f=(1,), open_top_b=(1,), bolt_holes=((1, 2),)), True),
+        part('Çift Perçin', 'E85D75', 2, {(1, 2, -1), (1, 2, 0), (1, 2, 1)}),
+        part('Ön Gezgin', '42DFA8', 0, {(0, 0, -1), (0, 1, -1)}, lane2=1),
+        part('Arka Pim', '4BC8FF', 1, {(1, 0, 1), (1, 1, 1)}),
+    ]
+
+
+def kilitliayna():
+    # L89: Kilitli Ayna — Janus Relock + Front 2-Axis Gezgin + Rear Latch (9 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, janus_key(2, 4)),
+        part('Gövde', '2D2B66', 0, janus_frame(open_top_f=(1,), open_top_b=(1,), bolt_holes=((1, 2),)), True),
+        part('Çift Perçin', 'E85D75', 2, {(1, 2, -1), (1, 2, 0), (1, 2, 1)}),
+        part('Ön Gezgin', '42DFA8', 0, {(0, 0, -1), (0, 1, -1)}, lane2=1),
+        part('Arka Pim', '4BC8FF', 1, {(1, -1, 1), (1, 0, 1)}),
+        part('Arka Mandal', 'B084FF', 0, {(1, 1, 1), (2, 1, 1)}),
+    ]
+
+
+def kralkapi():
+    # L90: Seri XVIII Usta Kilit — Kral Kapı: Janus Relock + Dual Latches + Rear Gate Pin (10 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, janus_key(2, 4)),
+        part('Gövde', '392452', 0, janus_frame(open_top_f=(1,), open_top_b=(1, 3), bolt_holes=((1, 2),)), True),
+        part('Janus Perçini', 'E85D75', 2, {(1, 2, -1), (1, 2, 0), (1, 2, 1)}),
+        part('Ön Pim', '42DFA8', 1, {(1, -1, -1), (1, 0, -1)}),
+        part('Arka Pim', '4BC8FF', 1, {(1, -1, 1), (1, 0, 1)}),
+        part('Ön Mandal', 'FF9238', 0, {(1, 1, -1), (2, 1, -1)}),
+        part('Arka Mandal', 'B084FF', 0, {(1, 1, 1), (2, 1, 1)}),
+        part('Arka Kapı', 'FA6088', 1, {(3, 0, 1), (3, 1, 1)}),
+    ]
+
+
+def dugumyolu():
+    # L91: Seri XIX Giriş — 3D Knot + Back YZ Stirrup + Back Lock Bar (6 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, knot_key()),
+        part('Gövde', '243063', 0, knot_canopy_frame(extra={(0, -3, 3)}), True),
+        part('Yatay Halka', '42DFA8', 2, double_c_link_xz()),
+        part('Arka İlmek', '4BC8FF', 1, yz_stirrup(4, 3, 1)),
+        part('Arka Kilit', 'FF9238', 0, {(3, -3, 3), (4, -3, 3)}),
+    ]
+
+
+def buka():
+    # L92: Büke — 3D Knot + Back & Front Stirrups + Back Lock Bar (7 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, knot_key()),
+        part('Gövde', '2B2E6A', 0, knot_canopy_frame(extra={(0, -3, 3)}), True),
+        part('Yatay Halka', '42DFA8', 2, double_c_link_xz()),
+        part('Arka İlmek', '4BC8FF', 1, yz_stirrup(4, 3, 1)),
+        part('Ön İlmek', 'FA6088', 1, yz_stirrup(4, -3, -1)),
+        part('Arka Kilit', 'FF9238', 0, {(3, -3, 3), (4, -3, 3)}),
+    ]
+
+
+def cengel():
+    # L93: Çengel — 3D Knot + Dual Stirrups + Dual Lock Bars (8 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, knot_key()),
+        part('Gövde', '1F366A', 0, knot_canopy_frame(extra={(0, -3, 3), (0, 3, -3)}), True),
+        part('Yatay Halka', '42DFA8', 2, double_c_link_xz()),
+        part('Arka İlmek', '4BC8FF', 1, yz_stirrup(4, 3, 1)),
+        part('Ön İlmek', 'FA6088', 1, yz_stirrup(4, -3, -1)),
+        part('Arka Kilit', 'FF9238', 0, {(3, -3, 3), (4, -3, 3)}),
+        part('Ön Kilit', 'B084FF', 0, {(3, 3, -3), (4, 3, -3)}),
+    ]
+
+
+def halat():
+    # L94: Halat — 3D Knot + Triple YZ Stirrups + Back Lock Bar (8 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, knot_key()),
+        part('Gövde', '2E2964', 0, knot_canopy_frame(extra={(0, -3, 3)}), True),
+        part('Yatay Halka', '42DFA8', 2, double_c_link_xz()),
+        part('Sağ Arka İlmek', '4BC8FF', 1, yz_stirrup(4, 3, 1)),
+        part('Sol Arka İlmek', 'B084FF', 1, yz_stirrup(2, 3, -1)),
+        part('Ön İlmek', 'FA6088', 1, yz_stirrup(4, -3, -1)),
+        part('Arka Kilit', 'FF9238', 0, {(3, -3, 3), (4, -3, 3)}),
+    ]
+
+
+def burma():
+    # L95: Seri XIX Usta Kilit — Burma: 3D Knot + Triple YZ Stirrups + Dual Lock Bars (9 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, knot_key()),
+        part('Gövde', '20285A', 0, knot_canopy_frame(extra={(0, -3, 3), (0, 3, -3)}), True),
+        part('Yatay Halka', '42DFA8', 2, double_c_link_xz()),
+        part('Sağ Arka İlmek', '4BC8FF', 1, yz_stirrup(4, 3, 1)),
+        part('Sol Arka İlmek', 'B084FF', 1, yz_stirrup(2, 3, -1)),
+        part('Ön İlmek', 'FA6088', 1, yz_stirrup(4, -3, -1)),
+        part('Arka Kilit', 'FF9238', 0, {(3, -3, 3), (4, -3, 3)}),
+        part('Ön Kilit', 'FF5D62', 0, {(3, 3, -3), (4, 3, -3)}),
+    ]
+
+
+def rasat():
+    # L96: Seri XX Giriş — Counterweights × 3D Front Brass Arch (7 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = arch_frame(open_top=(0, 1, 2, 3), open_bot=(), bridge_gaps=(2,),
+                       extra={(-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '263B70', 0, frame, True),
+        part('Sol Ağırlık', '2ED4C6', 1, {(0, 0, -1), (0, 1, -1)}),
+        part('Sağ Ağırlık', '2ED4C6', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Derinlik Gezgini', '42DFA8', 0, {(1, 0, -1), (1, 1, -1), (1, 2, -1)}, lane2=2),
+        part('Alt Mandal', 'FF9238', 0, {(0, -1, -1), (1, -1, -1)}),
+    ]
+
+
+def goktasi():
+    # L97: Göktaşı — Counterweights × 3D Front Arch × Intermediate Balance (9 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = arch_frame(open_top=(0, 1, 2, 3), open_bot=(), bridge_gaps=(2,),
+                       extra={(-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '2F3675', 0, frame, True),
+        part('Sol Ağırlık', '2ED4C6', 1, {(0, 0, -1), (0, 1, -1)}),
+        part('Sağ Ağırlık', '2ED4C6', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Derinlik Gezgini', '42DFA8', 0, {(1, 0, -1), (1, 1, -1), (1, 2, -1)}, lane2=2),
+        part('Uzun Mandal', 'FA6088', 0, {(0, -1, -1), (1, -1, -1), (2, -1, -1)}),
+    ]
+
+
+def yildiztaci():
+    # L98: Yıldız Tacı — Counterweights × 3D Front Arch × Pin Return Reversal (9 moves, 0 dead ends).
+    k = pocket_key(4)
+    frame = arch_frame(open_top=(0, 1, 2, 3), open_bot=(2,), bridge_gaps=(2,),
+                       extra={(-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '23446D', 0, frame, True),
+        part('Sol Ağırlık', '2ED4C6', 1, {(0, 0, -1), (0, 1, -1)}),
+        part('Sağ Ağırlık', '2ED4C6', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Derinlik Gezgini', '42DFA8', 0, {(1, 0, -1), (1, 1, -1), (1, 2, -1)}, lane2=2),
+        part('Mavi Pim', '4BC8FF', 1, {(2, 0, -1), (2, 1, -1)}),
+        part('Alt Mandal', 'FF9238', 0, {(0, -1, -1), (1, -1, -1)}),
+    ]
+
+
+def aytac():
+    # L99: Ay Tacı — Janus Through-Bolt × Front Gezgin Taş × Rear Gate Pin (9 moves, 0 dead ends).
+    return [
+        part('Anahtar', 'FFB329', 0, janus_key(2, 4)),
+        part('Gövde', '342862', 0, janus_frame(open_top_f=(1,), open_top_b=(1, 3), bolt_holes=((1, 2),)), True),
+        part('Janus Perçini', 'E85D75', 2, {(1, 2, -1), (1, 2, 0), (1, 2, 1)}),
+        part('Ön Gezgin', '42DFA8', 0, {(0, 0, -1), (0, 1, -1)}, lane2=1),
+        part('Arka Pim', '4BC8FF', 1, {(1, 0, 1), (1, 1, 1)}),
+        part('Arka Kapı', 'B084FF', 1, {(3, 0, 1), (3, 1, 1)}),
+    ]
+
+
+def yuzuncuay():
+    # L100: 100. BÖLÜM FİNALİ — Yüzüncü Ay: Counterweights × 3D Front Arch × Z-Depth Pin × Pin Return Reversal (10 moves).
+    k = pocket_key(4)
+    frame = arch_frame(open_top=(0, 1, 2, 3), open_bot=(2,), bridge_gaps=(2,), extra={
+        (-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1),
+        (2, -3, -2), (2, -3, -3), (2, -3, -4), (2, -2, -4),
+    })
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '242B64', 0, frame, True),
+        part('Sol Ağırlık', '2ED4C6', 1, {(0, 0, -1), (0, 1, -1)}),
+        part('Sağ Ağırlık', '2ED4C6', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Derinlik Pimi', 'FA6088', 2, {(2, -2, -1), (2, -2, -2)}),
+        part('Derinlik Gezgini', '42DFA8', 0, {(1, 0, -1), (1, 1, -1), (1, 2, -1)}, lane2=2),
+        part('Mavi Pim', '4BC8FF', 1, {(2, 0, -1), (2, 1, -1)}),
+        part('Alt Mandal', 'FF9238', 0, {(0, -1, -1), (1, -1, -1)}),
+    ]
+
+
 if __name__ == '__main__':
     import sys
     for index, (slug,title,create) in enumerate([
@@ -1457,7 +1744,15 @@ if __name__ == '__main__':
         ('percin','Perçin',percin), ('otekiyuz','Öteki Yüz',otekiyuz), ('bogum','Boğum',bogum),
         ('ciftemuhur','Çifte Mühür',ciftemuhur), ('janus','Janus Kapısı',janus),
         ('halka','Halka',halka), ('ilmek','İlmek',ilmek), ('zincir','Zincir',zincir),
-        ('kordugum','Kördüğüm',kordugum), ('sonsuzluk','Sonsuzluk',sonsuzluk)]):
+        ('kordugum','Kördüğüm',kordugum), ('sonsuzluk','Sonsuzluk',sonsuzluk),
+        ('kefekemer','Kefe Kemeri',kefekemer), ('salkim','Salkım',salkim), ('dengekapi','Denge Kapısı',dengekapi),
+        ('salinim','Salınım',salinim), ('terazitac','Terazi Tacı',terazitac),
+        ('ikizpercin','İkiz Perçin',ikizpercin), ('tersyuz','Ters Yüz',tersyuz), ('ayna','Ayna',ayna),
+        ('kilitliayna','Kilitli Ayna',kilitliayna), ('kralkapi','Kral Kapı',kralkapi),
+        ('dugumyolu','Düğüm Yolu',dugumyolu), ('buka','Büke',buka), ('cengel','Çengel',cengel),
+        ('halat','Halat',halat), ('burma','Burma',burma),
+        ('rasat','Rasat',rasat), ('goktasi','Göktaşı',goktasi), ('yildiztaci','Yıldız Tacı',yildiztaci),
+        ('aytac','Ay Tacı',aytac), ('yuzuncuay','Yüzüncü Ay',yuzuncuay)]):
         if len(sys.argv)>1 and slug not in sys.argv[1:]:
             continue
         data=dict(id=slug,order=index+1,title=title,pieces=create())

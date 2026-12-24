@@ -138,6 +138,12 @@ public sealed partial class MoonGame
                     new TutStep(0, 0, -1, "Anahtarı yarıktan yarıya çek")
                 };
                 break;
+            case "rasat":
+                tutorialSteps = new[] {
+                    new TutStep(4, 0,  1, "Derinlik gezginini pencereye kaydır"),
+                    new TutStep(4, 1, -1, "Öne çek, sonra ağırlıkları dengele")
+                };
+                break;
         }
 
         if (TutorialActive)
