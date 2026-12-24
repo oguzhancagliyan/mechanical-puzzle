@@ -7,11 +7,16 @@ ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / 'Game/Assets/MoonKey/Art'
 
 
-def part(name, color, lane, cells, fixed=False):
+def part(name, color, lane, cells, fixed=False, lane2=None):
     axis = [0, 0, 0]
     axis[lane] = 1
-    return dict(name=name, color=color, anchor=fixed, axis=dict(zip('xyz',axis)),
-                cells=[dict(zip('xyz', point)) for point in sorted(cells)])
+    d = dict(name=name, color=color, anchor=fixed, axis=dict(zip('xyz', axis)),
+             cells=[dict(zip('xyz', point)) for point in sorted(cells)])
+    if lane2 is not None:
+        a2 = [0, 0, 0]
+        a2[lane2] = 1
+        d['axis2'] = dict(zip('xyz', a2))
+    return d
 
 
 def lock(second):
@@ -893,6 +898,96 @@ def hazne():
     ]
 
 
+def gezgin_frame(open_top=(), open_bot=(), extra=()):
+    f = {(x, y, 1) for x in range(-2, 6) for y in range(-3, 4)}
+    f |= {(x, y, 0) for x in range(-2, 6) for y in (-3, -2, 2, 3)} | {(5, y, 0) for y in range(-2, 3)}
+    f |= {(x, y, -1) for x in range(-2, 6) for y in (-3, 3)} | {(5, y, -1) for y in range(-2, 3)}
+    f |= {(-2, y, -1) for y in (-2, -1, 1, 2)}
+    f |= {(x, 2, -1) for x in range(-1, 5) if x not in open_top}
+    f |= {(x, -2, -1) for x in range(-1, 5) if x not in open_bot}
+    f |= set(extra)
+    return f
+
+
+def gezgin():
+    # L51: Seri XI Giriş — 2-Axis Gezgin Taş (X+Y) corner weave (5 moves, 56 stops, 0 dead ends).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(3,), open_bot=(2,), extra={(-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '2B3E72', 0, frame, True),
+        part('Gezgin Taş', '42DFA8', 0, {(0, 0, -1), (0, 1, -1)}, lane2=1),
+        part('Mavi Pim', '4BC8FF', 1, {(2, 0, -1), (2, 1, -1)}),
+        part('Turuncu Mandal', 'FF9238', 0, {(2, -1, -1), (3, -1, -1)}),
+    ]
+
+
+def kavsak():
+    # L52: Kavşak — Gezgin Taş (X+Y) + Dual-Pocket Junction (6 moves, 126 stops, 0 dead ends).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(0, 3), open_bot=(2,), extra={(-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '343A78', 0, frame, True),
+        part('Gezgin Taş', '42DFA8', 0, {(1, 0, -1), (1, 1, -1)}, lane2=1),
+        part('Mavi Pim', '4BC8FF', 1, {(2, 0, -1), (2, 1, -1)}),
+        part('Turuncu Mandal', 'FF9238', 0, {(1, -1, -1), (2, -1, -1)}),
+        part('Kırmızı Pim', 'FF5D62', 1, {(0, -1, -1), (0, 0, -1)}),
+    ]
+
+
+def kosegen():
+    # L53: Köşegen — Dual 2-Axis Gezgin Taşlar (X+Y) Klotski choreography (7 moves, 143 stops, 0 dead ends).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(3,), open_bot=(0,), extra={(-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1)})
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '24496D', 0, frame, True),
+        part('Zümrüt Gezgin', '42DFA8', 0, {(1, 0, -1), (1, 1, -1)}, lane2=1),
+        part('Safir Gezgin', '4BC8FF', 0, {(2, -1, -1), (2, 0, -1)}, lane2=1),
+        part('Alt Mandal', 'FF9238', 0, {(0, -1, -1), (1, -1, -1)}),
+        part('Üst Mandal', 'FA6088', 0, {(2, 1, -1), (3, 1, -1)}),
+    ]
+
+
+def labirent():
+    # L54: İç Geçit — Dual Gezgin Taşlar (X+Y) + Top-Right Z-Depth Pin (8 moves, 236 stops, 0 dead ends).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(3,), open_bot=(0,), extra={
+        (-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1),
+        (3, 3, -2), (3, 3, -3), (3, 3, -4), (3, 2, -4),
+    })
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '3D3476', 0, frame, True),
+        part('Derinlik Pimi', 'B084FF', 2, {(3, 2, -1), (3, 2, -2)}),
+        part('Zümrüt Gezgin', '42DFA8', 0, {(1, 0, -1), (1, 1, -1)}, lane2=1),
+        part('Safir Gezgin', '4BC8FF', 0, {(2, -1, -1), (2, 0, -1)}, lane2=1),
+        part('Alt Mandal', 'FF9238', 0, {(0, -1, -1), (1, -1, -1)}),
+        part('Üst Mandal', 'FA6088', 0, {(2, 1, -1), (3, 1, -1)}),
+    ]
+
+
+def sancak():
+    # L55: Seri XI Usta Kilit — Dual Gezgin Taşlar (X+Y) + Dual Z-Depth Pins (9 moves, 402 stops, 0 dead ends).
+    k = pocket_key(4)
+    frame = gezgin_frame(open_top=(3,), open_bot=(0,), extra={
+        (-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1),
+        (3, 3, -2), (3, 3, -3), (3, 3, -4), (3, 2, -4),
+        (0, -3, -2), (0, -3, -3), (0, -3, -4), (0, -2, -4),
+    })
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '29326A', 0, frame, True),
+        part('Üst Pim', 'B084FF', 2, {(3, 2, -1), (3, 2, -2)}),
+        part('Alt Pim', 'FA6088', 2, {(0, -2, -1), (0, -2, -2)}),
+        part('Zümrüt Gezgin', '42DFA8', 0, {(1, 0, -1), (1, 1, -1)}, lane2=1),
+        part('Safir Gezgin', '4BC8FF', 0, {(2, -1, -1), (2, 0, -1)}, lane2=1),
+        part('Alt Mandal', 'FF9238', 0, {(0, -1, -1), (1, -1, -1)}),
+        part('Üst Mandal', 'FF5D62', 0, {(2, 1, -1), (3, 1, -1)}),
+    ]
+
+
 if __name__ == '__main__':
     import sys
     for index, (slug,title,create) in enumerate([
@@ -915,7 +1010,9 @@ if __name__ == '__main__':
         ('emanet','Emanet',emanet), ('nobet','Nöbet',nobet), ('iskele','İskele',iskele),
         ('medcezir','Medcezir',medcezir), ('sedef','Son İnci',sedef),
         ('yuva','Yuva',yuva), ('civi','Çivi',civi), ('soket','Soket',soket),
-        ('mengene','Mengene',mengene), ('hazne','Büyük Hazne',hazne)]):
+        ('mengene','Mengene',mengene), ('hazne','Büyük Hazne',hazne),
+        ('gezgin','Gezgin Taş',gezgin), ('kavsak','Kavşak',kavsak), ('kosegen','Köşegen',kosegen),
+        ('labirent','İç Geçit',labirent), ('sancak','Büyük Sancak',sancak)]):
         if len(sys.argv)>1 and slug not in sys.argv[1:]:
             continue
         data=dict(id=slug,order=index+1,title=title,pieces=create())

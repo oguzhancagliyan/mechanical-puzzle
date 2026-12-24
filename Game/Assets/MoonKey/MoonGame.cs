@@ -56,6 +56,7 @@ public sealed partial class MoonGame : MonoBehaviour
     bool Duet => level.id=="duet";
     bool Emanet => level.id=="emanet" || level.id=="nobet" || level.id=="iskele" || level.id=="medcezir" || level.id=="sedef";
     bool PocketLock => level.id=="yuva" || level.id=="civi" || level.id=="soket" || level.id=="mengene" || level.id=="hazne";
+    bool Gezgin => level.id=="gezgin" || level.id=="kavsak" || level.id=="kosegen" || level.id=="labirent" || level.id=="sancak";
     bool RemovableWedge => level.id=="koz" || level.id=="kama" || level.id=="kule";
     bool DawnFinale => level.id=="safak" || level.id=="dolunay";
     bool StarMaze => Maze || level.id=="pusula" || level.id=="mercan" || level.id=="firtina" || level.id=="saat" || level.id=="safak"
@@ -195,7 +196,7 @@ public sealed partial class MoonGame : MonoBehaviour
             if(i==0 || (Twins && i==2))
             {
                 var handle=go.AddComponent<BoxCollider>();
-                handle.center=i==2?new Vector3(1,4,-2):Vector3.left*(Orrery?5:(Emanet||PocketLock)?4:3);
+                handle.center=i==2?new Vector3(1,4,-2):Vector3.left*(Orrery?5:(Emanet||PocketLock||Gezgin)?4:3);
                 handle.size=Vector3.one;
             }
             var body=go.AddComponent<MeshRenderer>();
@@ -273,7 +274,12 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "civi":
                 case "soket":
                 case "mengene":
-                case "hazne":    orientation=Quaternion.Euler(11,-14,0); break;
+                case "hazne":
+                case "gezgin":
+                case "kavsak":
+                case "kosegen":
+                case "labirent":
+                case "sancak":   orientation=Quaternion.Euler(11,-14,0); break;
                 default:         orientation=Quaternion.Euler(14,-20,0); break;
             }
         }
@@ -332,6 +338,11 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "soket":    width=13.4f; break;
                 case "mengene":  width=13.8f; break;
                 case "hazne":    width=13.8f; break;
+                case "gezgin":
+                case "kavsak":
+                case "kosegen":  width=13.4f; break;
+                case "labirent":
+                case "sancak":   width=13.8f; break;
                 default:
                     if(bodies.Count>0)
                     {
@@ -397,6 +408,11 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "soket":    center=new Vector3(.6f,0f,-.4f); break;
                 case "mengene":  center=new Vector3(.6f,.1f,-.6f); break;
                 case "hazne":    center=new Vector3(.6f,0f,-.6f); break;
+                case "gezgin":
+                case "kavsak":
+                case "kosegen":  center=new Vector3(.6f,0f,-.4f); break;
+                case "labirent":
+                case "sancak":   center=new Vector3(.6f,0f,-.6f); break;
                 default:
                     if(bodies.Count>0)
                     {
@@ -694,6 +710,7 @@ public sealed partial class MoonGame : MonoBehaviour
             return;
         }
         if(ActionAt(GuiPoint(p)) || Won)return;
+        if(bouncePiece>=0){bouncePiece=-1;Sync();}
         owner=id;
         press=last=p;
         held=true;
@@ -745,6 +762,7 @@ public sealed partial class MoonGame : MonoBehaviour
         bumped=true;
         flash=hit.Blockers;
         flashUntil=Time.unscaledTime+.48f;
+        SpawnWorldSparks(new Vector3(hit.X,hit.Y,hit.Z), 4, false);
         Play(contact);
         for(int i=0;i<bodies.Count;i++)
             if((flash & (1u<<i))!=0)
@@ -894,6 +912,11 @@ public sealed partial class MoonGame : MonoBehaviour
             float v=UnityEngine.Random.Range(.48f, .56f);
             Play(click, v, p);
         }
+        if(selected>=0 && selected<bodies.Count)
+        {
+            SpawnWorldSparks(bodies[selected].bounds.center, 7, false);
+            TriggerSettleBounce(selected, slot, motor.Offset(selected, slot) - startOffset);
+        }
         if(motor.CanExit(0,-1))selected=0;
         else if(Emanet && motor.EmanetCanTransferNow())selected=4;
         else if(Lift && selected==0 && motor.Carrying(2))selected=2;
@@ -953,6 +976,7 @@ public sealed partial class MoonGame : MonoBehaviour
                 wonAt=Time.unscaledTime;
                 flashUntil=0;
                 TutorialOnMoveCommitted(0);
+                SpawnGuiSparks(new Vector2(mid, (top + bottom) * 0.5f), 18, true);
                 Play(chime, .78f);
                 selected=-1;
                 Award();
@@ -1037,6 +1061,7 @@ public sealed partial class MoonGame : MonoBehaviour
         else if(Showcase)ShowpieceCamera();
         else if(screen==ScreenKind.Play)FrameCamera();
         if(animating>=0)Animate();
+        else ApplySettleBounce();
         if(screen==ScreenKind.Play && Won)PresentKey();
         if(Input.touchCount>0)ReadTouches();
         else

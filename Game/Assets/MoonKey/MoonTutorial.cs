@@ -83,6 +83,20 @@ public sealed partial class MoonGame
                     new TutStep(0, 0, -1, "Anahtarı yarıya kadar sola çek")
                 };
                 break;
+            case "gezgin":
+                tutorialSteps = new[] {
+                    new TutStep(4, 0, -1, "Turuncu mandalı sola çek"),
+                    new TutStep(3, 0, -1, "Mavi pimi alt yuvaya indir"),
+                    new TutStep(2, 0,  1, "Gezgin taşı sağa kaydır"),
+                    new TutStep(2, 1,  1, "Şimdi aynı taşı yukarı yuvaya al")
+                };
+                break;
+            case "kosegen":
+                tutorialSteps = new[] {
+                    new TutStep(2, 0, -1, "Zümrüt gezgini sola çek"),
+                    new TutStep(3, 0,  1, "Safir gezgini sağa al")
+                };
+                break;
         }
 
         if (TutorialActive)

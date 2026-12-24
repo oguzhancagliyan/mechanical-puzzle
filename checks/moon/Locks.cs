@@ -168,6 +168,11 @@ class Locks
         if(name=="soket")Replay(start,(3,0,2),(0,0,-2),(3,0,-2),(2,0,1),(4,0,2),(5,0,1),(6,0,-2),(0,0,-5));
         if(name=="mengene")Replay(start,(2,0,-1),(4,0,2),(0,0,-2),(4,0,-2),(3,0,1),(5,0,2),(6,0,1),(7,0,-2),(0,0,-5));
         if(name=="hazne")Replay(start,(2,0,-1),(3,0,-1),(5,0,2),(0,0,-2),(5,0,-2),(4,0,1),(6,0,2),(7,0,1),(8,0,-2),(0,0,-5));
+        if(name=="gezgin"){if(start.AxisCount(2)!=2)throw new Exception("gezgin must have 2-axis piece");Replay(start,(4,0,-2),(3,0,-2),(2,0,3),(2,1,1),(0,0,-7));}
+        if(name=="kavsak"){if(start.AxisCount(2)!=2)throw new Exception("kavsak must have 2-axis piece");Replay(start,(5,0,2),(4,0,-1),(3,0,-2),(2,0,2),(2,1,1),(0,0,-7));}
+        if(name=="kosegen"){if(start.AxisCount(2)!=2 || start.AxisCount(3)!=2)throw new Exception("kosegen must have dual 2-axis pieces");Replay(start,(2,0,-1),(3,0,1),(4,0,1),(2,1,-2),(5,0,-1),(3,1,2),(0,0,-7));}
+        if(name=="labirent")Replay(start,(2,0,-1),(3,0,-1),(4,0,1),(5,0,1),(3,1,-2),(6,0,-1),(4,1,2),(0,0,-7));
+        if(name=="sancak")Replay(start,(2,0,-1),(3,0,-1),(4,0,-1),(5,0,1),(6,0,1),(4,1,-2),(7,0,-1),(5,1,2),(0,0,-7));
         CheckResume(start);
         var states = new Queue<MoonDrive>();
         states.Enqueue(start);
