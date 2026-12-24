@@ -388,7 +388,7 @@ public sealed partial class MoonGame
         // Top gradient scrim + Series Header + Economy Bar
         Box(new Rect(0, 0, Screen.width / scale + 2, vTop + 4), new Color(.045f, .032f, .11f, .94f));
         DrawEconomyTopBar(true);
-        Label(left, top + 46, 348, 18, MoonLoc.T("G E Ç M E   ·   A Y   K A P I S I", "I N T E R L O C K   ·   M O O N   G A T E"), 10, gold);
+        Label(left, top + 46, 348, 18, "M O O N C L A S P", 11, gold);
         Label(left, top + 62, 348, 26, SeriesName(centerSeries) + "  ·  " + seriesSolved + "/5   (" + tally + ")", 16, white);
 
         // Win Streak momentum pill (Candy Crush / Royal Match retention loop)

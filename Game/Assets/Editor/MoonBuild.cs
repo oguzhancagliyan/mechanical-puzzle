@@ -140,7 +140,7 @@ public static class MoonBuild
                 bool device=Array.IndexOf(Environment.GetCommandLineArgs(),"-moonDevice")>=0;
                 PlayerSettings.iOS.sdkVersion=device?iOSSdkVersion.DeviceSDK:iOSSdkVersion.SimulatorSDK;
                 if(!device)PlayerSettings.iOS.simulatorSdkArchitecture=AppleMobileArchitectureSimulator.ARM64;
-                else PlayerSettings.productName="Ay Kapısı";
+                else PlayerSettings.productName="Moonclasp";
                 PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS,"studio.gecme.moon");
                 var appIcon=AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"AppIcon.png");
                 if(appIcon!=null)PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown,new[]{appIcon},IconKind.Application);

@@ -675,7 +675,7 @@ public sealed partial class MoonGame
             var closeBtn = new Rect(card.x + 48, card.yMax - 68, card.width - 96, 42);
             Gilded(closeBtn, MoonLoc.T("Kapat", "Close"));
             Label(card.x + 20, card.yMax - 24, card.width - 40, 18,
-                MoonLoc.T("Ay Kapısı  ·  v1.0  ·  " + chapters.Length + " Kilit", "Moon Gate  ·  v1.0  ·  " + chapters.Length + " Locks"),
+                MoonLoc.T("Moonclasp  ·  v1.0  ·  " + chapters.Length + " Kilit", "Moonclasp  ·  v1.0  ·  " + chapters.Length + " Locks"),
                 10, lilac, false);
 
             if (Time.unscaledTime < modalNoticeUntil)
@@ -692,27 +692,27 @@ public sealed partial class MoonGame
                 22, white);
             string body = terms
                 ? MoonLoc.T(
-                    "Geçme · Ay Kapısı'nı kullanarak bu koşulları kabul edersiniz.\n\n" +
+                    "Moonclasp'ı kullanarak bu koşulları kabul edersiniz.\n\n" +
                     "• Oyun içi sanal öğeler (Ay Tozu, anahtar yüzeyleri, Usta Paketi) yalnızca kişisel eğlence içindir ve nakde çevrilemez.\n\n" +
                     "• İlerlemeniz ve tercihleriniz cihazınızda saklanır. Uygulama silinirse yerel kayıtlar sıfırlanabilir.\n\n" +
                     "• Ödüllü reklamlar ve uygulama içi satın alımlar tamamen isteğe bağlıdır; tüm kilitler beceriyle çözülebilir.\n\n" +
-                    "• Destek & iletişim: support@gecme.studio",
-                    "By playing Interlock · Moon Gate, you agree to these terms.\n\n" +
+                    "• Destek & iletişim: support@moonclasp.app",
+                    "By playing Moonclasp, you agree to these terms.\n\n" +
                     "• Virtual items (Moon Dust, key finishes, Master Pack) are licensed for personal play only and hold no cash value.\n\n" +
                     "• Progress and settings are stored locally on your device. Uninstalling may clear local save data.\n\n" +
                     "• Rewarded ads and in-app purchases are optional; every lock is mathematically solvable without spending.\n\n" +
-                    "• Support & contact: support@gecme.studio")
+                    "• Support & contact: support@moonclasp.app")
                 : MoonLoc.T(
                     "Gizliliğinize saygı duyuyoruz.\n\n" +
                     "• Kişisel kimlik bilgisi, konum veya kişi listeniz toplanmaz.\n\n" +
                     "• Oyun ilerlemesi, ses/titreşim tercihleri ve anonim bölüm istatistikleri yalnızca oyun deneyimini iyileştirmek için kullanılır.\n\n" +
                     "• Reklam veya mağaza servisleri etkinleştirildiğinde Apple App Store / Google Play gizlilik standartlarına uyulur.\n\n" +
-                    "• Veri talepleri için: privacy@gecme.studio",
+                    "• Veri talepleri için: privacy@moonclasp.app",
                     "We respect your privacy.\n\n" +
                     "• We do not collect personal identity data, precise location, or contacts.\n\n" +
                     "• Save progress, audio/haptics preferences, and anonymous puzzle diagnostics are used solely to improve gameplay balance.\n\n" +
                     "• When ad or store SDKs are enabled, platform privacy rules (Apple ATT / Google Play) are strictly honored.\n\n" +
-                    "• Privacy requests: privacy@gecme.studio");
+                    "• Privacy requests: privacy@moonclasp.app");
             style.alignment = TextAnchor.UpperLeft;
             Label(card.x + 22, card.y + 82, card.width - 44, 294, body, 13, lilac, false, null, true);
             style.alignment = TextAnchor.MiddleCenter;
