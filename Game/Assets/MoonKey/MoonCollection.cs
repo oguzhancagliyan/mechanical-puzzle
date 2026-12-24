@@ -221,7 +221,7 @@ public sealed partial class MoonGame
         following=new Rect(right-54,bottom-207,54,52);
         collectionPrev=new Rect(mid-118,top+36,30,26);
         collectionNext=new Rect(mid+88,top+36,30,26);
-        float usableH=Mathf.Max(340f,(bottom-72)-(top+92));
+        float usableH=Mathf.Max(340f,(dockTop-10)-(top+92));
         float blockH=usableH*.5f;
         float rowH=(blockH-44f)*.5f;
         for(int s=0;s<2;s++)
@@ -262,7 +262,7 @@ public sealed partial class MoonGame
                 if(fromGame)Change(ScreenKind.Play);
                 else Home();
             }
-            else if(backHome.Contains(p)){if(fromGame)Home();else ToggleSound();}
+            else if(backHome.Contains(p)){if(fromGame)Home();else OpenSettings();}
             else if(shelf.Contains(p))OpenCollection();
             else for(int i=0;i<rows.Length;i++)
             {

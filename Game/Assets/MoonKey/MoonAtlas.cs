@@ -30,16 +30,16 @@ public sealed partial class MoonGame
         topLivesPill = new Rect(left, top + 1, 102, 42);
         topDustPill = new Rect(left + 110, top + 1, 114, 42);
         topGridBtn = new Rect(right - 98, top + 1, 44, 42);
-        // Keep primary CTA right in the classic vertical zone (~bottom-144..bottom-88) for muscle memory & web.cjs.
-        atlasPlayBtn = new Rect(mid - 156, bottom - 138, 312, 58);
+        // Seat primary CTA cleanly above the grounded bottom dock (also preserves web.cjs click zone).
+        atlasPlayBtn = new Rect(mid - 156, dockTop - 80, 312, 60);
         atlasRecenterBtn = new Rect(right - 122, top + 96, 122, 32);
         float navW = 348f / 4f;
         for (int i = 0; i < 4; i++)
-            navTabs[i] = new Rect(left + i * navW, bottom - 64, navW, 58);
+            navTabs[i] = new Rect(left + i * navW, dockTop + 4, navW, 58);
     }
 
     float AtlasViewTop => top + 90;
-    float AtlasViewBottom => bottom - 148;
+    float AtlasViewBottom => dockTop - 88;
     float AtlasCenterY => (AtlasViewTop + AtlasViewBottom) * .5f + 10f;
     float AtlasMaxScroll => Math.Max(0, (chapters.Length - 1) * AtlasNodeStep);
 
@@ -183,8 +183,12 @@ public sealed partial class MoonGame
 
     void DrawBottomNav(int activeIndex)
     {
-        var bar = new Rect(left, bottom - 64, 348, 58);
-        Tray(bar, 22);
+        // Full-width grounded museum dock extending cleanly down to the bottom edge (hugs iOS home indicator).
+        float fullW = Mathf.Max(screenW + 4f, right + 24f);
+        float dockH = Mathf.Max(68f, screenH - dockTop + 4f);
+        Box(new Rect(-2, dockTop, fullW, dockH), new Color(.055f, .038f, .13f, .99f));
+        Box(new Rect(-2, dockTop, fullW, 1.5f), new Color(1, .84f, .46f, .34f));
+        Box(new Rect(-2, dockTop + 1.5f, fullW, 1f), new Color(.92f, .86f, 1f, .07f));
         string[] labels = {
             MoonLoc.T("Atlas", "Atlas"),
             MoonLoc.T("Koleksiyon", "Collection"),
@@ -197,10 +201,10 @@ public sealed partial class MoonGame
             bool act = i == activeIndex;
             if (act)
             {
-                Box(new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8), new Color(1, .84f, .45f, .14f), 16);
-                Box(new Rect(r.center.x - 14, r.y + 3, 28, 3), gold, 1.5f);
+                Box(new Rect(r.x + 5, r.y + 2, r.width - 10, r.height - 4), new Color(1, .84f, .45f, .13f), 14);
+                Box(new Rect(r.center.x - 16, dockTop, 32, 3), gold, 1.5f);
             }
-            var ic = new Vector2(r.center.x, r.y + 21);
+            var ic = new Vector2(r.center.x, r.y + 20);
             var col = act ? gold : lilac;
             if (i == 0)
             {
@@ -259,7 +263,7 @@ public sealed partial class MoonGame
             int firstInSeries = s * PageSize;
             if (firstInSeries >= chapters.Length) break;
             var baseP = AtlasNodePos(firstInSeries);
-            float bannerY = baseP.y + 46f;
+            float bannerY = baseP.y + 52f;
             if (bannerY > vTop - 20 && bannerY < vBot + 20)
             {
                 Stroke(new Vector2(left + 8, bannerY), new Vector2(mid - 74, bannerY), 1f, new Color(1, .84f, .45f, .22f));
@@ -404,8 +408,9 @@ public sealed partial class MoonGame
             Label(atlasRecenterBtn.x + 18, atlasRecenterBtn.y, atlasRecenterBtn.width - 20, atlasRecenterBtn.height, MoonLoc.T("BÖLÜM ", "LEVEL ") + numbers[resume], 12, gold);
         }
 
-        // Bottom scrim + Gilded CTA + 4-Tab Nav
-        Box(new Rect(0, vBot - 4, Screen.width / scale + 2, Screen.height / scale - vBot + 10), new Color(.045f, .032f, .11f, .96f));
+        // Bottom scrim + Gilded CTA + Grounded 4-Tab Dock
+        Box(new Rect(-2, vBot - 6, Mathf.Max(screenW + 4f, right + 24f), dockTop - (vBot - 6) + 2), new Color(.045f, .032f, .11f, .985f));
+        Box(new Rect(-2, vBot - 6, Mathf.Max(screenW + 4f, right + 24f), 1f), new Color(.91f, .83f, 1f, .10f));
         string ctaTitle = (atlasFocus == resume && PlayerPrefs.HasKey(Save + "moves." + chapters[atlasFocus].id))
             ? MoonLoc.T("Devam et  ·  ", "Continue  ·  ") + LockTitle(atlasFocus)
             : (earned[atlasFocus] ? MoonLoc.T("Yeniden oyna  ·  ", "Replay  ·  ") : MoonLoc.T("Başla  ·  ", "Play  ·  ")) + LockTitle(atlasFocus);
@@ -423,7 +428,7 @@ public sealed partial class MoonGame
         }
         if (topDustPill.Contains(p)) { OpenShop(); return true; }
         if (topGridBtn.Contains(p)) { OpenPicker(); return true; }
-        if (sound.Contains(p)) { ToggleSound(); return true; }
+        if (sound.Contains(p)) { OpenSettings(); return true; }
         if (atlasPlayBtn.Contains(p)) { weeklyActive = false; TryStartLevelWithEconomy(atlasFocus); return true; }
         if (HandleBottomNavTap(p)) return true;
 
@@ -509,7 +514,7 @@ public sealed partial class MoonGame
     bool BrowseEvents(Vector2 p)
     {
         if (topLivesPill.Contains(p) || topDustPill.Contains(p)) { OpenShop(); return true; }
-        if (sound.Contains(p)) { ToggleSound(); return true; }
+        if (sound.Contains(p)) { OpenSettings(); return true; }
         if (HandleBottomNavTap(p)) return true;
         var playWeekly = new Rect(mid - 156, top + 478, 312, 58);
         if (playWeekly.Contains(p))
@@ -571,41 +576,30 @@ public sealed partial class MoonGame
         Label(dustCard.x + 18, dustCard.yMax - 32, dustCard.width - 36, 25, MoonLoc.T("Demo Al", "Claim Demo"), 13, ink);
 
         // 3. Cosmetic Key Finishes ("Kilit Yüzeyleri")
-        float sy = lifeCard.yMax + 14;
-        Label(left, sy, 348, 20, MoonLoc.T("ANAHTAR YÜZEYLERİ", "KEY FINISHES"), 12, gold);
+        float sy = lifeCard.yMax + 18;
+        Label(left, sy, 348, 22, MoonLoc.T("ANAHTAR YÜZEYLERİ", "KEY FINISHES"), 12, gold);
         for (int i = 0; i < skinNames.Length; i++)
         {
-            var sr = new Rect(left + (i % 2) * 178, sy + 24 + (i / 2) * 72, 170, 64);
+            var sr = new Rect(left + (i % 2) * 178, sy + 26 + (i / 2) * 76, 170, 68);
             bool owned = (unlockedSkins & (1 << i)) != 0;
             bool equipped = activeSkin == i;
             Tray(sr, 16, equipped);
             Dot(new Vector2(sr.x + 24, sr.center.y), 13, skinKeyTints[i] * gold);
             style.alignment = TextAnchor.MiddleLeft;
-            Label(sr.x + 44, sr.y + 8, 120, 22, SkinName(i), 12, white);
-            Label(sr.x + 44, sr.y + 32, 120, 20, equipped ? MoonLoc.T("Kuşanıldı", "Equipped") : owned ? MoonLoc.T("Seç", "Select") : skinPrices[i] + MoonLoc.T(" Ay Tozu", " Dust"), 11, equipped ? gold : lilac, owned);
+            Label(sr.x + 44, sr.y + 10, 120, 22, SkinName(i), 12, white);
+            Label(sr.x + 44, sr.y + 34, 120, 20, equipped ? MoonLoc.T("Kuşanıldı", "Equipped") : owned ? MoonLoc.T("Seç", "Select") : skinPrices[i] + MoonLoc.T(" Ay Tozu", " Dust"), 11, equipped ? gold : lilac, owned);
             style.alignment = TextAnchor.MiddleCenter;
         }
 
-        // 4. Preferences Row: Language (TR/EN) + Native Haptics (Taptic)
-        float py = sy + 24 + 2 * 72 + 4;
-        var langPill = new Rect(left, py, 168, 42);
-        var hapPill = new Rect(left + 180, py, 168, 42);
-        Tray(langPill, 16);
-        Label(langPill.x + 8, langPill.y, langPill.width - 16, langPill.height, MoonLoc.T("Dil: Türkçe", "Language: EN"), 13, white);
-        Tray(hapPill, 16, MoonHaptics.Enabled);
-        Label(hapPill.x + 8, hapPill.y, hapPill.width - 16, hapPill.height,
-            MoonHaptics.Enabled ? MoonLoc.T("Titreşim: Açık", "Haptics: On") : MoonLoc.T("Titreşim: Kapalı", "Haptics: Off"),
-            13, MoonHaptics.Enabled ? gold : lilac);
-
         if (Time.unscaledTime < modalNoticeUntil)
-            Label(left, bottom - 90, 348, 22, modalNotice, 12, gold);
+            Label(left, dockTop - 30, 348, 22, modalNotice, 13, gold);
 
         DrawBottomNav(3);
     }
 
     bool BrowseShop(Vector2 p)
     {
-        if (sound.Contains(p)) { ToggleSound(); return true; }
+        if (sound.Contains(p)) { OpenSettings(); return true; }
         if (HandleBottomNavTap(p)) return true;
 
         var masterCard = new Rect(left, top + 114, 348, 120);
@@ -653,10 +647,10 @@ public sealed partial class MoonGame
             return true;
         }
 
-        float sy = lifeCard.yMax + 14;
+        float sy = lifeCard.yMax + 18;
         for (int i = 0; i < skinNames.Length; i++)
         {
-            var sr = new Rect(left + (i % 2) * 178, sy + 24 + (i / 2) * 72, 170, 64);
+            var sr = new Rect(left + (i % 2) * 178, sy + 26 + (i / 2) * 76, 170, 68);
             if (!sr.Contains(p)) continue;
             bool owned = (unlockedSkins & (1 << i)) != 0;
             if (owned)
@@ -680,28 +674,6 @@ public sealed partial class MoonGame
                 ShowModalNotice(MoonLoc.T(SkinName(i) + " açıldı ve kuşanıldı!", SkinName(i) + " unlocked & equipped!"));
             }
             else ShowModalNotice(MoonLoc.T("Yetersiz Ay Tozu (" + skinPrices[i] + " gerekli)", "Not enough Moon Dust (" + skinPrices[i] + " needed)"));
-            return true;
-        }
-
-        float py = sy + 24 + 2 * 72 + 4;
-        var langPill = new Rect(left, py, 168, 42);
-        var hapPill = new Rect(left + 180, py, 168, 42);
-        if (langPill.Contains(p))
-        {
-            MoonLoc.Toggle();
-            RefreshLocaleStrings();
-            MoonTelemetry.Simple("language_changed", chapter, level != null ? level.id : "", MoonLoc.Code);
-            PlayUi();
-            ShowModalNotice(MoonLoc.T("Dil Türkçe olarak ayarlandı.", "Language switched to English."));
-            return true;
-        }
-        if (hapPill.Contains(p))
-        {
-            MoonHaptics.Enabled = !MoonHaptics.Enabled;
-            PlayUi();
-            ShowModalNotice(MoonHaptics.Enabled
-                ? MoonLoc.T("Dokunsal titreşim açıldı.", "Tactile haptics enabled.")
-                : MoonLoc.T("Dokunsal titreşim kapatıldı.", "Tactile haptics disabled."));
             return true;
         }
         return true;

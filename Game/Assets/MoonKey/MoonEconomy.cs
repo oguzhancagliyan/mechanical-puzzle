@@ -18,8 +18,10 @@ public sealed partial class MoonGame
     static int DustGoldSeal => MoonConfig.Current.dustGoldSeal;
     static int DustSeriesChest => MoonConfig.Current.dustSeriesChest;
     static int DustWeeklyWin => MoonConfig.Current.dustWeeklyWin;
+    static int HintRefillCount => MoonConfig.Current.hintRefillCount;
+    static int DustForHints => MoonConfig.Current.dustForHints;
 
-    enum ModalKind { None, OutOfMoves, ConfirmRestart, NoLives, AdPlaying, ChestReward, MasterInfo }
+    enum ModalKind { None, OutOfMoves, ConfirmRestart, NoLives, AdPlaying, ChestReward, MasterInfo, OutOfHints, Settings, LegalTerms, LegalPrivacy }
     ModalKind modal;
     int pendingLevel = -1;
     string modalNotice;
@@ -50,9 +52,10 @@ public sealed partial class MoonGame
     int attemptBestDist = int.MaxValue;
     string attemptBestTrail = "";
     int currentSolverDist = -1;
+    int attemptHintsLeft = 3;
 
     // Simulated Rewarded Ad playback (SDK-ready hook: replace with Unity Ads / AdMob callback)
-    enum AdAction { None, PlusMoves, AyIzi, PlusOneLife }
+    enum AdAction { None, PlusMoves, AyIzi, PlusOneLife, PlusHints }
     AdAction pendingAd;
     float adStartedAt;
     const float AdSimDuration = 1.6f;
@@ -138,6 +141,7 @@ public sealed partial class MoonGame
         PlayerPrefs.SetInt(Eco + "att.commit", attemptCommitted ? 1 : 0);
         PlayerPrefs.SetInt(Eco + "att.bdist", attemptBestDist);
         PlayerPrefs.SetString(Eco + "att.btrail", attemptBestTrail ?? "");
+        PlayerPrefs.SetInt(Eco + "att.hints", attemptHintsLeft);
     }
 
     void LoadAttemptState()
@@ -151,6 +155,7 @@ public sealed partial class MoonGame
         attemptCommitted = PlayerPrefs.GetInt(Eco + "att.commit", 0) == 1;
         attemptBestDist = PlayerPrefs.GetInt(Eco + "att.bdist", int.MaxValue);
         attemptBestTrail = PlayerPrefs.GetString(Eco + "att.btrail", "");
+        attemptHintsLeft = PlayerPrefs.GetInt(Eco + "att.hints", 3);
     }
 
     void TickLives()
@@ -198,6 +203,14 @@ public sealed partial class MoonGame
         return Math.Max(cfg.moveBudgetMin, Mathf.CeilToInt(opt * cfg.moveBudgetMultiplier) + cfg.moveBudgetFlatOffset) + StreakBonusMoves;
     }
 
+    int ComputeHintAllowance(int optMoves)
+    {
+        var cfg = MoonConfig.Current;
+        if (IsMasterLevel(chapter) || optMoves >= 11) return cfg.hintHardCount;
+        if (optMoves >= 8) return cfg.hintMediumCount;
+        return cfg.hintEasyCount;
+    }
+
     void InitAttemptForCurrentLevel(bool forceFresh)
     {
         int optNow = KeyPath.Distance(motor);
@@ -221,6 +234,7 @@ public sealed partial class MoonGame
         attemptCommitted = false;
         attemptBestDist = optNow > 0 ? optNow : int.MaxValue;
         attemptBestTrail = journal.Encode();
+        attemptHintsLeft = ComputeHintAllowance(attemptStartOpt);
         SaveEconomy();
     }
 
@@ -462,6 +476,16 @@ public sealed partial class MoonGame
                 StartLevel(target);
             }
         }
+        else if (action == AdAction.PlusHints)
+        {
+            attemptHintsLeft += HintRefillCount;
+            SaveEconomy();
+            Play(chime);
+            MoonHaptics.Success();
+            MoonTelemetry.Simple("hint_refilled", chapter, level != null ? level.id : "", "ad");
+            Status(MoonLoc.T("+" + HintRefillCount + " ipucu eklendi", "+" + HintRefillCount + " hints added"));
+            Suggest();
+        }
     }
 
     void ShowModalNotice(string txt)
@@ -481,8 +505,18 @@ public sealed partial class MoonGame
         }
     }
 
+    void OpenSettings()
+    {
+        modal = ModalKind.Settings;
+        PlayUi();
+    }
+
     // --- Modal UI Layout & Drawing ---
-    Rect ModalCard() => new Rect(mid - 160, (top + bottom) * .5f - 172, 320, 344);
+    Rect ModalCard()
+    {
+        float h = (modal == ModalKind.Settings || modal == ModalKind.LegalTerms || modal == ModalKind.LegalPrivacy) ? 452f : 344f;
+        return new Rect(mid - 162, (top + bottom) * .5f - h * .5f, 324, h);
+    }
 
     void DrawModal()
     {
@@ -590,7 +624,111 @@ public sealed partial class MoonGame
             Label(card.x + 24, card.y + 230, card.width - 48, 34, MoonLoc.T("Eser Rasathane koleksiyonuna eklendi.", "Added to your Observatory collection."), 14, lilac, false, null, true);
             var btnOk = new Rect(card.x + 36, card.y + 272, card.width - 72, 50);
             Gilded(btnOk, MoonLoc.T("Harika!", "Wonderful!"));
+            return;
         }
+
+        if (modal == ModalKind.OutOfHints)
+        {
+            Label(card.x + 20, card.y + 24, card.width - 40, 24, MoonLoc.T("İPUCU TÜKENDİ", "OUT OF HINTS"), 14, gold);
+            Label(card.x + 20, card.y + 52, card.width - 40, 36, MoonLoc.T("Bu kilitte ipucun bitti", "No hints left here"), 23, white);
+            Label(card.x + 24, card.y + 90, card.width - 48, 48,
+                MoonLoc.T("Kısa bir reklamla veya Ay Tozu ile +" + HintRefillCount + " ipucu alıp bir sonraki hamleyi gör.",
+                          "Get +" + HintRefillCount + " hints via a short ad or Moon Dust to reveal the next move."),
+                14, lilac, false, null, true);
+
+            var btnAd = new Rect(card.x + 22, card.y + 148, card.width - 44, 52);
+            var btnDust = new Rect(card.x + 22, card.y + 210, card.width - 44, 48);
+            var btnClose = new Rect(card.x + 22, card.y + 270, card.width - 44, 48);
+            Gilded(btnAd, MoonLoc.T("Reklam İzle · +" + HintRefillCount + " İpucu", "Watch Ad · +" + HintRefillCount + " Hints"));
+            Tray(btnDust, 18, dust >= DustForHints);
+            Label(btnDust.x, btnDust.y, btnDust.width, btnDust.height,
+                MoonLoc.T(DustForHints + " Ay Tozu · +" + HintRefillCount + " İpucu", DustForHints + " Moon Dust · +" + HintRefillCount + " Hints"),
+                15, dust >= DustForHints ? gold : lilac);
+            Tray(btnClose, 18);
+            Label(btnClose.x, btnClose.y, btnClose.width, btnClose.height, MoonLoc.T("Kendim Çözeyim", "Solve on My Own"), 15, white);
+            return;
+        }
+
+        if (modal == ModalKind.Settings)
+        {
+            Label(card.x + 20, card.y + 16, card.width - 40, 20, MoonLoc.T("T E R C İ H L E R", "P R E F E R E N C E S"), 11, gold);
+            Label(card.x + 20, card.y + 36, card.width - 40, 34, MoonLoc.T("Ayarlar", "Settings"), 26, white);
+
+            float ry = card.y + 80f;
+            float step = 50f;
+            DrawSettingRow(new Rect(card.x + 20, ry + step * 0, card.width - 40, 42),
+                MoonLoc.T("Ses & Müzik", "Sound & Music"),
+                muted ? MoonLoc.T("Kapalı", "Muted") : MoonLoc.T("Açık", "On"), !muted);
+            DrawSettingRow(new Rect(card.x + 20, ry + step * 1, card.width - 40, 42),
+                MoonLoc.T("Dokunsal Titreşim", "Tactile Haptics"),
+                MoonHaptics.Enabled ? MoonLoc.T("Açık", "On") : MoonLoc.T("Kapalı", "Off"), MoonHaptics.Enabled);
+            DrawSettingRow(new Rect(card.x + 20, ry + step * 2, card.width - 40, 42),
+                MoonLoc.T("Dil / Language", "Language"),
+                MoonLoc.T("Türkçe", "English"), true);
+            DrawSettingRow(new Rect(card.x + 20, ry + step * 3, card.width - 40, 42),
+                MoonLoc.T("Kullanım Koşulları", "Terms & Conditions"), "›", false);
+            DrawSettingRow(new Rect(card.x + 20, ry + step * 4, card.width - 40, 42),
+                MoonLoc.T("Gizlilik Politikası", "Privacy Policy"), "›", false);
+            DrawSettingRow(new Rect(card.x + 20, ry + step * 5, card.width - 40, 42),
+                MoonLoc.T("Satın Almaları Geri Yükle", "Restore Purchases"), "›", false);
+
+            var closeBtn = new Rect(card.x + 48, card.yMax - 68, card.width - 96, 42);
+            Gilded(closeBtn, MoonLoc.T("Kapat", "Close"));
+            Label(card.x + 20, card.yMax - 24, card.width - 40, 18,
+                MoonLoc.T("Ay Kapısı  ·  v1.0  ·  " + chapters.Length + " Kilit", "Moon Gate  ·  v1.0  ·  " + chapters.Length + " Locks"),
+                10, lilac, false);
+
+            if (Time.unscaledTime < modalNoticeUntil)
+                Label(card.x + 16, card.yMax + 8, card.width - 32, 22, modalNotice, 13, gold);
+            return;
+        }
+
+        if (modal == ModalKind.LegalTerms || modal == ModalKind.LegalPrivacy)
+        {
+            bool terms = modal == ModalKind.LegalTerms;
+            Label(card.x + 20, card.y + 18, card.width - 40, 20, MoonLoc.T("Y A S A L   B İ L G İ", "L E G A L"), 11, gold);
+            Label(card.x + 20, card.y + 38, card.width - 40, 34,
+                terms ? MoonLoc.T("Kullanım Koşulları", "Terms & Conditions") : MoonLoc.T("Gizlilik Politikası", "Privacy Policy"),
+                22, white);
+            string body = terms
+                ? MoonLoc.T(
+                    "Geçme · Ay Kapısı'nı kullanarak bu koşulları kabul edersiniz.\n\n" +
+                    "• Oyun içi sanal öğeler (Ay Tozu, anahtar yüzeyleri, Usta Paketi) yalnızca kişisel eğlence içindir ve nakde çevrilemez.\n\n" +
+                    "• İlerlemeniz ve tercihleriniz cihazınızda saklanır. Uygulama silinirse yerel kayıtlar sıfırlanabilir.\n\n" +
+                    "• Ödüllü reklamlar ve uygulama içi satın alımlar tamamen isteğe bağlıdır; tüm kilitler beceriyle çözülebilir.\n\n" +
+                    "• Destek & iletişim: support@gecme.studio",
+                    "By playing Interlock · Moon Gate, you agree to these terms.\n\n" +
+                    "• Virtual items (Moon Dust, key finishes, Master Pack) are licensed for personal play only and hold no cash value.\n\n" +
+                    "• Progress and settings are stored locally on your device. Uninstalling may clear local save data.\n\n" +
+                    "• Rewarded ads and in-app purchases are optional; every lock is mathematically solvable without spending.\n\n" +
+                    "• Support & contact: support@gecme.studio")
+                : MoonLoc.T(
+                    "Gizliliğinize saygı duyuyoruz.\n\n" +
+                    "• Kişisel kimlik bilgisi, konum veya kişi listeniz toplanmaz.\n\n" +
+                    "• Oyun ilerlemesi, ses/titreşim tercihleri ve anonim bölüm istatistikleri yalnızca oyun deneyimini iyileştirmek için kullanılır.\n\n" +
+                    "• Reklam veya mağaza servisleri etkinleştirildiğinde Apple App Store / Google Play gizlilik standartlarına uyulur.\n\n" +
+                    "• Veri talepleri için: privacy@gecme.studio",
+                    "We respect your privacy.\n\n" +
+                    "• We do not collect personal identity data, precise location, or contacts.\n\n" +
+                    "• Save progress, audio/haptics preferences, and anonymous puzzle diagnostics are used solely to improve gameplay balance.\n\n" +
+                    "• When ad or store SDKs are enabled, platform privacy rules (Apple ATT / Google Play) are strictly honored.\n\n" +
+                    "• Privacy requests: privacy@gecme.studio");
+            style.alignment = TextAnchor.UpperLeft;
+            Label(card.x + 22, card.y + 82, card.width - 44, 294, body, 13, lilac, false, null, true);
+            style.alignment = TextAnchor.MiddleCenter;
+            var backBtn = new Rect(card.x + 48, card.yMax - 62, card.width - 96, 44);
+            Gilded(backBtn, MoonLoc.T("Ayarlara Dön", "Back to Settings"));
+        }
+    }
+
+    void DrawSettingRow(Rect r, string title, string value, bool highlight)
+    {
+        Tray(r, 14, highlight);
+        style.alignment = TextAnchor.MiddleLeft;
+        Label(r.x + 14, r.y, r.width - 108, r.height, title, 14, white);
+        style.alignment = TextAnchor.MiddleRight;
+        Label(r.xMax - 98, r.y, 84, r.height, value, 13, highlight ? gold : lilac, highlight);
+        style.alignment = TextAnchor.MiddleCenter;
     }
 
     bool HandleModalTap(Vector2 p)
@@ -682,6 +820,79 @@ public sealed partial class MoonGame
         {
             modal = ModalKind.None;
             Play(pick);
+            return true;
+        }
+
+        if (modal == ModalKind.OutOfHints)
+        {
+            var btnAd = new Rect(card.x + 22, card.y + 148, card.width - 44, 52);
+            var btnDust = new Rect(card.x + 22, card.y + 210, card.width - 44, 48);
+            var btnClose = new Rect(card.x + 22, card.y + 270, card.width - 44, 48);
+            if (!card.Contains(p) || btnClose.Contains(p)) { modal = ModalKind.None; PlayUi(); return true; }
+            if (btnAd.Contains(p)) StartRewardedAd(AdAction.PlusHints);
+            else if (btnDust.Contains(p) && dust >= DustForHints)
+            {
+                dust -= DustForHints;
+                attemptHintsLeft += HintRefillCount;
+                SaveEconomy();
+                modal = ModalKind.None;
+                Play(chime);
+                MoonHaptics.Success();
+                MoonTelemetry.Simple("hint_refilled", chapter, level != null ? level.id : "", "dust");
+                Status(MoonLoc.T("+" + HintRefillCount + " ipucu alındı", "+" + HintRefillCount + " hints unlocked"));
+                Suggest();
+            }
+            return true;
+        }
+
+        if (modal == ModalKind.Settings)
+        {
+            var closeBtn = new Rect(card.x + 48, card.yMax - 68, card.width - 96, 42);
+            if (!card.Contains(p) || closeBtn.Contains(p)) { modal = ModalKind.None; PlayUi(); return true; }
+            float ry = card.y + 80f;
+            float step = 50f;
+            if (new Rect(card.x + 20, ry + step * 0, card.width - 40, 42).Contains(p))
+            {
+                ToggleSound();
+                MoonTelemetry.Simple("settings_sound", chapter, level != null ? level.id : "", muted ? "off" : "on");
+            }
+            else if (new Rect(card.x + 20, ry + step * 1, card.width - 40, 42).Contains(p))
+            {
+                MoonHaptics.Enabled = !MoonHaptics.Enabled;
+                PlayUi();
+                MoonTelemetry.Simple("settings_haptics", chapter, level != null ? level.id : "", MoonHaptics.Enabled ? "on" : "off");
+            }
+            else if (new Rect(card.x + 20, ry + step * 2, card.width - 40, 42).Contains(p))
+            {
+                MoonLoc.Toggle();
+                RefreshLocaleStrings();
+                PlayUi();
+                MoonTelemetry.Simple("language_changed", chapter, level != null ? level.id : "", MoonLoc.Code);
+            }
+            else if (new Rect(card.x + 20, ry + step * 3, card.width - 40, 42).Contains(p))
+            {
+                modal = ModalKind.LegalTerms;
+                PlayUi();
+            }
+            else if (new Rect(card.x + 20, ry + step * 4, card.width - 40, 42).Contains(p))
+            {
+                modal = ModalKind.LegalPrivacy;
+                PlayUi();
+            }
+            else if (new Rect(card.x + 20, ry + step * 5, card.width - 40, 42).Contains(p))
+            {
+                PlayUi();
+                ShowModalNotice(masterPack
+                    ? MoonLoc.T("Usta Paketi aktif ve doğrulandı.", "Master Pack is active and verified.")
+                    : MoonLoc.T("Geri yüklenecek satın alma bulunamadı.", "No prior purchases found to restore."));
+            }
+            return true;
+        }
+
+        if (modal == ModalKind.LegalTerms || modal == ModalKind.LegalPrivacy)
+        {
+            modal = ModalKind.Settings;
+            PlayUi();
             return true;
         }
         return true;

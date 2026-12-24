@@ -836,6 +836,20 @@ public sealed partial class MoonGame : MonoBehaviour
     void Suggest()
     {
         if(!KeyPath.Next(motor,out hint))return;
+        // Never double-charge if the current step is already highlighted!
+        if(!hinted && !masterPack)
+        {
+            if(attemptHintsLeft<=0)
+            {
+                modal=ModalKind.OutOfHints;
+                Play(contact);
+                MoonHaptics.Warning();
+                MoonTelemetry.Simple("hint_depleted", chapter, level!=null?level.id:"");
+                return;
+            }
+            attemptHintsLeft--;
+            SaveEconomy();
+        }
         if(RearLock && !AtBack && hint.Piece!=0)
         {
             turning=true;
@@ -846,7 +860,7 @@ public sealed partial class MoonGame : MonoBehaviour
         messageUntil=0;
         Play(pick);
         MoonHaptics.Selection();
-        MoonTelemetry.Simple("hint_used", chapter, level!=null?level.id:"");
+        MoonTelemetry.Simple("hint_used", chapter, level!=null?level.id:"", attemptHintsLeft.ToString());
     }
 
     Vector2 Project(int i,int lane=0)

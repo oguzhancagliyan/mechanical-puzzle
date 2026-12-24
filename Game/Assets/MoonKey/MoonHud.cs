@@ -6,7 +6,7 @@ public sealed partial class MoonGame
         lilac=StudioArt.Hex("CCC6EB"), ink=StudioArt.Hex("241C40"), panel=StudioArt.Hex("332950");
     Font regular,bold;
     GUIStyle style;
-    float scale,left,right,top,bottom,mid;
+    float scale,left,right,top,bottom,mid,screenW,screenH,safeBottomY,dockTop;
     Rect levels,sound,undo,reset,help,recenter,advance;
     Rect[] rows;
     Rect previousPage,nextPage;
@@ -26,11 +26,15 @@ public sealed partial class MoonGame
     {
         var safe=Screen.safeArea;
         scale=Mathf.Min(safe.width/390f,safe.height/715f);
+        screenW=Screen.width/scale;
+        screenH=Screen.height/scale;
         mid=safe.center.x/scale;
         left=mid-174;
         right=mid+174;
-        top=(Screen.height-safe.yMax)/scale+18;
-        bottom=(Screen.height-safe.yMin)/scale-22;
+        top=(Screen.height-safe.yMax)/scale+14;
+        safeBottomY=(Screen.height-safe.yMin)/scale;
+        dockTop=safeBottomY-66f;
+        bottom=safeBottomY-18;
         levels=new Rect(left,top,46,46);
         sound=new Rect(right-46,top,46,46);
         undo=new Rect(left,bottom-66,65,65);
@@ -50,7 +54,7 @@ public sealed partial class MoonGame
         if(HandleModalTap(p))return true;
         if(screen!=ScreenKind.Play)return Browse(p);
         if(levels.Contains(p)){OpenPicker();return true;}
-        if(sound.Contains(p)){ToggleSound();return true;}
+        if(sound.Contains(p)){OpenSettings();return true;}
         if(Won)
         {
             if(advance.Contains(p))
@@ -306,23 +310,28 @@ public sealed partial class MoonGame
     void Header()
     {
         Button(levels);
-        SoundIcon();
+        SettingsIcon();
         GridIcon(levels.center);
         DrawTitle();
     }
 
-    void SoundIcon()
+    void SettingsIcon()
     {
         Button(sound);
         var c=sound.center;
-        Box(new Rect(c.x-10,c.y-3,6,7),white,1);
-        for(int i=0;i<6;i++)Stroke(c+new Vector2(-6+i,-3-i*.9f),c+new Vector2(-6+i,3+i*.9f),1.6f,white);
-        if(muted)
+        Arc(c,7.2f,0,360,2.2f,white);
+        Dot(c,2.7f,white);
+        for(int i=0;i<8;i++)
         {
-            Stroke(c+new Vector2(4,-3),c+new Vector2(10,3),2,white);
-            Stroke(c+new Vector2(4,3),c+new Vector2(10,-3),2,white);
+            float a=i*45f*Mathf.Deg2Rad;
+            var dir=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
+            Stroke(c+dir*7.2f,c+dir*10.4f,2.3f,white);
         }
-        else {Arc(c,5,-49,49,1.8f,white);Arc(c,9,-48,48,1.8f,white);}
+    }
+
+    void SoundIcon()
+    {
+        SettingsIcon();
     }
 
     void DrawTitle()
@@ -366,11 +375,15 @@ public sealed partial class MoonGame
             Stroke(p,p-Vector2.up*y*5,2.1f,white);
         }
         Dot(c,3.6f,white);
-        c=help.center+new Vector2(-30,-2);
-        Arc(c,8,132,408,2,ink);
-        Stroke(c+new Vector2(-4,9),c+new Vector2(4,9),2,ink);
-        Stroke(c+new Vector2(-2,13),c+new Vector2(2,13),2,ink);
-        Label(help.x+46,help.y,61,65,MoonLoc.T("İpucu","Hint"),18,ink);
+        c=help.center+new Vector2(-36,-2);
+        Arc(c,7.5f,132,408,2,ink);
+        Stroke(c+new Vector2(-3.5f,8.5f),c+new Vector2(3.5f,8.5f),2,ink);
+        Stroke(c+new Vector2(-2,12),c+new Vector2(2,12),2,ink);
+        string hintCount = masterPack ? "∞" : attemptHintsLeft > 0 ? attemptHintsLeft.ToString() : "+" + HintRefillCount;
+        Label(help.x+34,help.y,54,65,MoonLoc.T("İpucu","Hint"),16,ink);
+        var hBadge=new Rect(help.xMax-30,help.center.y-11,22,22);
+        Box(hBadge,attemptHintsLeft>0 || masterPack ? new Color(.14f,.10f,.26f,.92f) : new Color(.56f,.16f,.22f,.94f),11);
+        Label(hBadge.x,hBadge.y,hBadge.width,hBadge.height,hintCount,11,gold);
     }
 
     void DrawCounterweightChain()

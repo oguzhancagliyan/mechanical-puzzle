@@ -25,6 +25,11 @@ public sealed class MoonConfigData
     public int dustGoldSeal = 15;
     public int dustSeriesChest = 60;
     public int dustWeeklyWin = 25;
+    public int hintEasyCount = 3;               // Free hints per attempt when opt <= 7
+    public int hintMediumCount = 4;             // Free hints per attempt when opt 8..10
+    public int hintHardCount = 5;               // Free hints per attempt when opt >= 11 or Master
+    public int hintRefillCount = 2;             // Hints granted by Ad or Moon Dust
+    public int dustForHints = 15;               // Soft-currency cost for +2 hints
 }
 
 public static class MoonConfig
@@ -89,5 +94,10 @@ public static class MoonConfig
         current.moveBudgetFlatOffset = Mathf.Clamp(current.moveBudgetFlatOffset, 0, 20);
         current.moveBudgetMin = Mathf.Clamp(current.moveBudgetMin, 5, 40);
         current.streakBonusCap = Mathf.Clamp(current.streakBonusCap, 0, 10);
+        current.hintEasyCount = Mathf.Clamp(current.hintEasyCount, 1, 10);
+        current.hintMediumCount = Mathf.Clamp(current.hintMediumCount, 1, 12);
+        current.hintHardCount = Mathf.Clamp(current.hintHardCount, 1, 15);
+        current.hintRefillCount = Mathf.Clamp(current.hintRefillCount, 1, 10);
+        current.dustForHints = Mathf.Clamp(current.dustForHints, 5, 100);
     }
 }
