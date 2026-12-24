@@ -99,6 +99,7 @@ public sealed partial class MoonGame
             Sync();
         }
         InitAttemptForCurrentLevel(restart || history.Count==0);
+        SetupTutorialForLevel();
         resume=index;
         atlasFocus=index;
         atlasTargetScroll=index*AtlasNodeStep;

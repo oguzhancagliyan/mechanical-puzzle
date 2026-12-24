@@ -34,12 +34,21 @@ public static class MoonBuild
             "buzul","sarnic","can","saat","safak",
             "usturlab","mercek","muhur","mahzen","kopru",
             "cini","kama","terazi","kule","dolunay",
-            "emanet"
+            "emanet","nobet","iskele","medcezir","sedef"
+        };
+        // 200-level scalable Master Biome backdrop pool: levels without a custom NN_slug.png
+        // automatically share a curated museum backdrop (zero WebGL size bloat!).
+        string[] biomePool = {
+            "41_emanet", "04_tide", "14_auger", "23_mercan", "40_dolunay",
+            "31_usturlab", "32_mercek", "34_mahzen", "35_kopru", "36_cini",
+            "38_terazi", "39_kule", "26_buzul", "29_saat", "30_safak", "15_duet"
         };
         game.backdrops = new Texture2D[ids.Length];
         for (int i = 2; i < ids.Length; i++)
         {
             string texPath = Folder+"Backdrops/"+(i+1).ToString("00")+"_"+ids[i]+".png";
+            if (!File.Exists(Path.GetFullPath(texPath)))
+                texPath = Folder+"Backdrops/"+biomePool[(i - 40 + biomePool.Length * 4) % biomePool.Length]+".png";
             var imp = AssetImporter.GetAtPath(texPath) as TextureImporter;
             if (imp != null && (imp.maxTextureSize != 1024 || imp.mipmapEnabled || !imp.crunchedCompression || imp.wrapMode != TextureWrapMode.Clamp))
             {

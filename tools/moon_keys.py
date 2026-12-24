@@ -723,10 +723,7 @@ def dolunay():
             part('Kırmızı', 'FF5A52', 1, red), part('Yeşil', '42DFA8', 2, green)]
 
 
-def emanet():
-    # L41: Seri IX — Emanet! Two side-by-side notched astronomical dials (centers (-1,0,-1) & (2,0,-1))
-    # carrying a luminous pearl (0,0,-1). Align notches face-to-face to transfer the pearl,
-    # then rotate the right dial to dock the pearl into the golden receptor at (3,0,-1) to free the key.
+def emanet_base(housing_color='2E4A84', left_color='4BC8FF', right_color='FF6278'):
     bow = {(x, y, 0) for x in (-5, -4, -3) for y in (-1, 0, 1) if (x, y) != (-4, 0)}
     k = bow | {(x, 0, 0) for x in range(-2, 4)}
     frame = {(x, y, 1) for x in range(-2, 5) for y in range(-2, 3)}
@@ -736,10 +733,51 @@ def emanet():
     right_dial = {(x, y, -1) for x in range(1, 4) for y in range(-1, 2) if (x, y) != (3, 0)}
     pearl = {(0, 0, -1)}
     return [part('Anahtar', 'FFB329', 0, k),
-            part('Gövde', '2E4A84', 0, frame, True),
-            part('Sol Çark', '4BC8FF', 1, left_dial),
-            part('Sağ Çark', 'FF6278', 1, right_dial),
+            part('Gövde', housing_color, 0, frame, True),
+            part('Sol Çark', left_color, 1, left_dial),
+            part('Sağ Çark', right_color, 1, right_dial),
             part('İnci', 'EEF4FF', 0, pearl)]
+
+
+def emanet():
+    # L41: Seri IX — Emanet (6 moves).
+    return emanet_base('2E4A84', '4BC8FF', 'FF6278')
+
+
+def nobet():
+    # L42: Emanet + Nöbet Pimi (7 moves) — top emerald locking pawl alternates which dial can turn.
+    parts = emanet_base('23557A', '52CFFF', 'FF6B72')
+    pin = {(-2, 2, -2), (-1, 2, -2), (-1, 1, -2)}
+    parts.append(part('Nöbet Pimi', '42DFA8', 0, pin))
+    return parts
+
+
+def iskele():
+    # L43: Emanet + Aktarım Köprüsü (8 moves) — bottom amber drawbridge locks dials while bridging pearl.
+    parts = emanet_base('3E3C7E', '4ACBFF', 'FA5D8C')
+    bridge = {(0, -2, -2), (1, -2, -2)}
+    parts.append(part('Köprü', 'FF9638', 1, bridge))
+    return parts
+
+
+def medcezir():
+    # L44: Emanet + Nöbet Pimi + Köprü (9 moves) — both locking pin and drawbridge combined!
+    parts = emanet_base('1F5E72', '53B8FF', 'FF6078')
+    pin = {(-2, 2, -2), (-1, 2, -2), (-1, 1, -2)}
+    bridge = {(0, -2, -2), (1, -2, -2)}
+    parts.append(part('Nöbet Pimi', '42DFA8', 0, pin))
+    parts.append(part('Köprü', 'FF9638', 1, bridge))
+    return parts
+
+
+def sedef():
+    # L45: Seri IX Finali — Coupled Reverse-Gears (Yörünge x Emanet) + Pin + Bridge + Dual Alignment (11 moves).
+    parts = emanet_base('2A356E', '58C8FF', 'E85D9A')
+    pin = {(-2, 2, -2), (-1, 2, -2), (-1, 1, -2)}
+    bridge = {(0, -2, -2), (1, -2, -2)}
+    parts.append(part('Kavrama Pimi', '42DFA8', 0, pin))
+    parts.append(part('Köprü', 'FF9638', 1, bridge))
+    return parts
 
 
 if __name__ == '__main__':
@@ -761,7 +799,8 @@ if __name__ == '__main__':
         ('mahzen','Mahzen',mahzen), ('kopru','Asma Köprü',kopru),
         ('cini','Çini',cini), ('kama','Kama',kama), ('terazi','Terazi',terazi),
         ('kule','Kule',kule), ('dolunay','Dolunay',dolunay),
-        ('emanet','Emanet',emanet)]):
+        ('emanet','Emanet',emanet), ('nobet','Nöbet',nobet), ('iskele','İskele',iskele),
+        ('medcezir','Medcezir',medcezir), ('sedef','Son İnci',sedef)]):
         if len(sys.argv)>1 and slug not in sys.argv[1:]:
             continue
         data=dict(id=slug,order=index+1,title=title,pieces=create())

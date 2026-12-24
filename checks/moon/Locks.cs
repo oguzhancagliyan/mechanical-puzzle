@@ -141,6 +141,28 @@ class Locks
             if(t.CanExit(0,-1))throw new Exception("Key unlocked before pearl docked in right receptor");
             if(KeyPath.Distance(start)!=6)throw new Exception("KeyPath.Distance mismatch for emanet");
         }
+        if(name=="nobet")
+        {
+            Replay(start,(2,0,-1),(5,0,-1),(3,0,-1),(4,0,1),(3,0,-1),(3,0,-1),(0,0,-5));
+            var t=start.Copy();
+            if(t.CanSlide(3,1) || !t.CanSlide(2,1))throw new Exception("Nobet pin failed to lock right dial");
+        }
+        if(name=="iskele")
+        {
+            Replay(start,(2,0,-1),(3,0,-1),(5,0,1),(4,0,1),(5,0,-1),(3,0,-1),(3,0,-1),(0,0,-5));
+            var t=start.Copy();
+            t.Move(2,0,-1); t.Move(3,0,-1);
+            if(t.CanSlide(4,1))throw new Exception("Iskele allowed pearl transfer with open bridge");
+            t.Move(5,0,1);
+            if(t.CanSlide(2,1) || t.CanSlide(3,1))throw new Exception("Closed bridge failed to lock dials");
+        }
+        if(name=="medcezir")Replay(start,(2,0,-1),(5,0,-1),(3,0,-1),(6,0,1),(4,0,1),(6,0,-1),(3,0,-1),(3,0,-1),(0,0,-5));
+        if(name=="sedef")
+        {
+            // Coupled gears: pin=1 turns A and B opposite! Start (a=2,b=1,p=0,pin=0,br=0):
+            // pin->1(1), A 2->1 & B 1->2(2), A 1->0 & B 2->3(3), pin->0(4), B 3->2(5), br->1(6), pearl->1(7), br->0(8), B 2->1(9), B 1->0(10), key(11)!
+            Replay(start,(5,0,1),(2,0,-1),(2,0,-1),(5,0,-1),(3,0,-1),(6,0,1),(4,0,1),(6,0,-1),(3,0,-1),(3,0,-1),(0,0,-5));
+        }
         CheckResume(start);
         var states = new Queue<MoonDrive>();
         states.Enqueue(start);

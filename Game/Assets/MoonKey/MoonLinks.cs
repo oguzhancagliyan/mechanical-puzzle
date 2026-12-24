@@ -118,19 +118,63 @@ public sealed partial class MoonDrive
         return axial;
     }
 
-    // L41 Emanet: Two side-by-side notched brass dials (pieces 2 & 3) carrying a luminous pearl (piece 4).
-    // Align Left Dial notch RIGHT (0) and Right Dial notch LEFT (2) to transfer the pearl (0 <-> 1).
-    // Rotate Right Dial with the pearl to RIGHT (0) to dock into the lunar receptor and free the gold key.
+    // Seri IX Composable Emanet Engine (L41 emanet, L42 nobet, L43 iskele, L44 medcezir, L45 sedef):
+    // Pieces: 0=Key, 1=Housing, 2=LeftDial, 3=RightDial, 4=Pearl, optional Pin & Bridge.
+    public bool IsEmanet => mode=="emanet" || mode=="nobet" || mode=="iskele" || mode=="medcezir" || mode=="sedef";
+    public bool HasEmanetPin => mode=="nobet" || mode=="medcezir" || mode=="sedef";
+    public bool HasEmanetBridge => mode=="iskele" || mode=="medcezir" || mode=="sedef";
+    public int EmanetPinPiece => HasEmanetPin ? 5 : -1;
+    public int EmanetBridgePiece => mode=="iskele" ? 5 : (mode=="medcezir" || mode=="sedef") ? 6 : -1;
+    bool EmanetCoupled => mode=="sedef";
+
+    static float[] InitEmanet(string m)
+    {
+        if(m=="emanet")   return new float[]{0,0,1,3,0};
+        if(m=="nobet")    return new float[]{0,0,1,3,0,1};
+        if(m=="iskele")   return new float[]{0,0,1,3,0,0};
+        if(m=="medcezir") return new float[]{0,0,1,3,0,1,0};
+        if(m=="sedef")    return new float[]{0,0,2,1,0,0,0};
+        return new float[]{0,0,1,3,0};
+    }
+
+    bool BridgeClosed() => HasEmanetBridge && Math.Round(emanet[EmanetBridgePiece])==1;
+    int PinPos() => HasEmanetPin ? (int)Math.Round(emanet[EmanetPinPiece]) : -1;
+
     public bool EmanetAligned() =>
         emanet!=null && (((int)Math.Round(emanet[2])&3)==0) && (((int)Math.Round(emanet[3])&3)==2);
 
-    public bool EmanetUnlocked() =>
-        emanet!=null && Math.Round(emanet[4])==1 && (((int)Math.Round(emanet[3])&3)==0);
+    public bool EmanetCanTransferNow() =>
+        EmanetAligned() && (!HasEmanetBridge || BridgeClosed());
+
+    public bool EmanetUnlocked()
+    {
+        if(emanet==null || Math.Round(emanet[4])!=1 || (((int)Math.Round(emanet[3])&3)!=0))return false;
+        if(HasEmanetBridge && BridgeClosed())return false;
+        if(EmanetCoupled && (((int)Math.Round(emanet[2])&3)!=0))return false;
+        return true;
+    }
+
+    bool DialFree(int i)
+    {
+        if(emanet[0]!=0)return false;
+        if(BridgeClosed())return false;
+        if(HasEmanetPin)
+        {
+            int pin=PinPos();
+            // pin==0 (LEFT): locks Left Dial A, frees Right Dial B
+            // pin==1 (RIGHT): locks Right Dial B (or couples both in sedef), frees Left Dial A
+            if(i==2 && pin==0)return false;
+            if(i==3 && pin==1)return false;
+        }
+        return true;
+    }
 
     bool EmanetCanSlide(int i,int dir)
     {
-        if(i==2 || i==3)return emanet[0]==0;
-        if(i==4)return EmanetAligned() && (dir>0 ? emanet[4]<1 : emanet[4]>0);
+        if(i==2 || i==3)return DialFree(i);
+        if(i==4)return emanet[0]==0 && EmanetCanTransferNow() && (dir>0 ? emanet[4]<1 : emanet[4]>0);
+        if(i==EmanetPinPiece)return emanet[0]==0 && !BridgeClosed() && (dir>0 ? emanet[i]<1 : emanet[i]>0);
+        if(i==EmanetBridgePiece)return emanet[0]==0 && (dir>0 ? emanet[i]<1 : emanet[i]>0);
         if(i==0)return EmanetUnlocked() && (dir<0 ? emanet[0]>-5 : emanet[0]<0);
         return false;
     }
@@ -141,15 +185,23 @@ public sealed partial class MoonDrive
         contact=default;
         if(i==2 || i==3)
         {
-            if(emanet[0]!=0){contact=new Motion.Contact(1u,0,0,0);return emanet[i];}
+            if(!DialFree(i))
+            {
+                uint b=emanet[0]!=0?1u:BridgeClosed()?(1u<<EmanetBridgePiece):(1u<<EmanetPinPiece);
+                contact=new Motion.Contact(b,0,0,-1);
+                return emanet[i];
+            }
             emanet[i]+=delta;
+            if(EmanetCoupled && i==2 && PinPos()==1)emanet[3]-=delta;
             return emanet[i];
         }
         if(i==4)
         {
-            if(!EmanetAligned())
+            if(emanet[0]!=0 || !EmanetCanTransferNow())
             {
-                uint blocker=(((int)Math.Round(emanet[2])&3)!=0)?(1u<<2):(1u<<3);
+                uint blocker=emanet[0]!=0?1u:!EmanetAligned()
+                    ?((((int)Math.Round(emanet[2])&3)!=0)?(1u<<2):(1u<<3))
+                    :(1u<<EmanetBridgePiece);
                 contact=new Motion.Contact(blocker,0,0,-1);
                 return emanet[4];
             }
@@ -158,11 +210,32 @@ public sealed partial class MoonDrive
             emanet[4]=to;
             return to;
         }
+        if(i==EmanetPinPiece)
+        {
+            if(emanet[0]!=0 || BridgeClosed())
+            {
+                contact=new Motion.Contact(emanet[0]!=0?1u:(1u<<EmanetBridgePiece),0,2,-2);
+                return emanet[i];
+            }
+            float to=Math.Max(0,Math.Min(1,emanet[i]+delta));
+            if(to!=emanet[i]+delta)contact=new Motion.Contact(1u<<1,0,2,-2);
+            emanet[i]=to;
+            return to;
+        }
+        if(i==EmanetBridgePiece)
+        {
+            if(emanet[0]!=0){contact=new Motion.Contact(1u,0,-2,-2);return emanet[i];}
+            float to=Math.Max(0,Math.Min(1,emanet[i]+delta));
+            if(to!=emanet[i]+delta)contact=new Motion.Contact(1u<<1,0,-2,-2);
+            emanet[i]=to;
+            return to;
+        }
         if(i==0)
         {
             if(!EmanetUnlocked())
             {
-                contact=new Motion.Contact(1u<<4,3,0,0);
+                uint b=BridgeClosed()?(1u<<EmanetBridgePiece):(1u<<4);
+                contact=new Motion.Contact(b,3,0,0);
                 return emanet[0];
             }
             float to=Math.Max(-5,Math.Min(0,emanet[0]+delta));

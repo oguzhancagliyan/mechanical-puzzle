@@ -54,7 +54,7 @@ public sealed partial class MoonGame : MonoBehaviour
     bool Cocoon => level.id=="cocoon";
     bool Auger => level.id=="auger";
     bool Duet => level.id=="duet";
-    bool Emanet => level.id=="emanet";
+    bool Emanet => level.id=="emanet" || level.id=="nobet" || level.id=="iskele" || level.id=="medcezir" || level.id=="sedef";
     bool RemovableWedge => level.id=="koz" || level.id=="kama" || level.id=="kule";
     bool DawnFinale => level.id=="safak" || level.id=="dolunay";
     bool StarMaze => Maze || level.id=="pusula" || level.id=="mercan" || level.id=="firtina" || level.id=="saat" || level.id=="safak"
@@ -263,7 +263,12 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "terazi":   orientation=Quaternion.Euler(9,-12,0); break;
                 case "kule":     orientation=Quaternion.Euler(18,-28,0); break;
                 case "dolunay":  orientation=Quaternion.Euler(11,-14,0); break;
-                case "emanet":   orientation=Quaternion.Euler(10,-12,0); break;
+                case "emanet":
+                case "nobet":
+                case "iskele":
+                case "medcezir":
+                case "sedef":    orientation=Quaternion.Euler(10,-12,0); break;
+                default:         orientation=Quaternion.Euler(14,-20,0); break;
             }
         }
         zoom=1;
@@ -311,7 +316,19 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "terazi":   width=13.0f; break;
                 case "kule":     width=13.8f; break;
                 case "dolunay":  width=14.0f; break;
-                case "emanet":   width=13.4f; break;
+                case "emanet":
+                case "nobet":
+                case "iskele":
+                case "medcezir":
+                case "sedef":    width=13.6f; break;
+                default:
+                    if(bodies.Count>0)
+                    {
+                        var bb=bodies[0].bounds;
+                        foreach(var b in bodies)bb.Encapsulate(b.bounds);
+                        width=Mathf.Clamp(bb.size.magnitude*1.12f,11.0f,15.2f);
+                    }
+                    break;
             }
         }
         width+=extension*(Maze || Mosaic || Lantern || Orrery || chapter>=10?.96f:.58f);
@@ -359,7 +376,19 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "terazi":   center=new Vector3(.45f,0f,-.4f); break;
                 case "kule":     center=new Vector3(1.1f,.25f,-.55f); break;
                 case "dolunay":  center=new Vector3(1.25f,.35f,-.45f); break;
-                case "emanet":   center=new Vector3(.2f,0f,-.35f); break;
+                case "emanet":
+                case "nobet":
+                case "iskele":
+                case "medcezir":
+                case "sedef":    center=new Vector3(.2f,0f,-.45f); break;
+                default:
+                    if(bodies.Count>0)
+                    {
+                        var bb=bodies[0].bounds;
+                        foreach(var b in bodies)bb.Encapsulate(b.bounds);
+                        center=bb.center;
+                    }
+                    break;
             }
         }
         center.x-=extension*.53f;
@@ -410,6 +439,16 @@ public sealed partial class MoonGame : MonoBehaviour
                     var posB=new Vector3(2f,0f,-1f)+Quaternion.AngleAxis(90*motor.Offset(3),Vector3.forward)*Vector3.right;
                     var pearlPos=Vector3.Lerp(posA,posB,motor.Offset(4));
                     bodies[i].transform.SetPositionAndRotation(pearlPos-new Vector3(0f,0f,-1f),Quaternion.identity);
+                    continue;
+                }
+                if(i==motor.EmanetPinPiece)
+                {
+                    bodies[i].transform.SetPositionAndRotation(Vector3.right*3f*motor.Offset(i),Quaternion.identity);
+                    continue;
+                }
+                if(i==motor.EmanetBridgePiece)
+                {
+                    bodies[i].transform.SetPositionAndRotation(Vector3.up*2f*motor.Offset(i),Quaternion.identity);
                     continue;
                 }
             }
@@ -652,6 +691,8 @@ public sealed partial class MoonGame : MonoBehaviour
         touched=Pick(p);
         rotating=arrow==0 && (touched<0 || motor.Fixed(touched));
         if(rotating)return;
+        int candidate=arrow!=0?selected:touched;
+        if(TutorialBlocksPiece(candidate)){held=false;return;}
         if(arrow==0 && selected!=touched)
         {
             selected=touched;
@@ -828,6 +869,7 @@ public sealed partial class MoonGame : MonoBehaviour
     {
         Record(false);
         OnCommittedMove();
+        TutorialOnMoveCommitted(selected);
         if(Echo && selected>=2)Play(bells[selected-2], .60f, 1f);
         else
         {
@@ -835,7 +877,7 @@ public sealed partial class MoonGame : MonoBehaviour
             Play(click, .48f, p);
         }
         if(motor.CanExit(0,-1))selected=0;
-        else if(Emanet && motor.EmanetAligned())selected=4;
+        else if(Emanet && motor.EmanetCanTransferNow())selected=4;
         else if(Lift && selected==0 && motor.Carrying(2))selected=2;
         else if(Lift && selected==0 && motor.Carrying(3))selected=3;
         else if(Lift && selected>1 && motor.Carrying(selected) && (motor.CanSlide(0,1) || motor.CanSlide(0,-1)))selected=0;
@@ -892,6 +934,7 @@ public sealed partial class MoonGame : MonoBehaviour
                 }
                 wonAt=Time.unscaledTime;
                 flashUntil=0;
+                TutorialOnMoveCommitted(0);
                 Play(chime, .78f);
                 selected=-1;
                 Award();
@@ -1057,6 +1100,17 @@ public sealed partial class MoonGame : MonoBehaviour
             case 38: fx=new Vector4(2,.50f,.70f,0); tint=new Color(.56f,.88f,1f,1); break;    // kule: cloud-sea spire lanterns
             case 39: fx=new Vector4(0,.74f,.74f,0); tint=new Color(.88f,.94f,1f,1); break;    // dolunay: grand silver full moon!
             case 40: fx=new Vector4(1,.74f,.77f,0); tint=new Color(.74f,.96f,.98f,1); break;  // emanet: pearlescent Aegean cove!
+            default:
+                // 200-level scalable biome FX cycle
+                int b = index % 4;
+                fx = new Vector4(b, .28f + (index % 5) * .11f, .72f, 0);
+                Color[] palette = {
+                    new Color(.74f,.96f,.98f,1), new Color(.34f,.94f,.88f,1),
+                    new Color(1f,.80f,.44f,1), new Color(.78f,.84f,1f,1),
+                    new Color(.96f,.74f,.54f,1), new Color(.46f,.88f,1f,1)
+                };
+                tint = palette[index % palette.Length];
+                break;
         }
         night.SetVector("_ThemeFX",fx);
         night.SetColor("_ThemeTint",tint);
@@ -1107,6 +1161,18 @@ public sealed partial class MoonGame : MonoBehaviour
             case 38: keyLight=new Color(1.14f,1.06f,1.22f,1); rimLight=new Color(.24f,.56f,.82f,1); break;// kule: amethyst-cyan spire
             case 39: keyLight=new Color(1.18f,1.16f,1.28f,1); rimLight=new Color(.24f,.52f,.92f,1); break;// dolunay: grand silver full moon
             case 40: keyLight=new Color(1.16f,1.14f,1.24f,1); rimLight=new Color(.18f,.66f,.78f,1); break;// emanet: iridescent pearl & sea
+            default:
+                Color[] keys = {
+                    new Color(1.16f,1.14f,1.24f,1), new Color(1.24f,1.02f,.78f,1),
+                    new Color(1.14f,1.08f,1.24f,1), new Color(1.26f,.98f,.74f,1)
+                };
+                Color[] rims = {
+                    new Color(.16f,.64f,.78f,1), new Color(.14f,.54f,.64f,1),
+                    new Color(.26f,.46f,.88f,1), new Color(.34f,.28f,.64f,1)
+                };
+                keyLight = keys[index % keys.Length];
+                rimLight = rims[index % rims.Length];
+                break;
         }
     }
 

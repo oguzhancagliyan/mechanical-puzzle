@@ -86,6 +86,8 @@ public sealed partial class MoonGame
         {
             if(selected==0){pivot=body.transform.position+Vector3.left*4;reach=1.4f;}
             else if(selected==2 || selected==3){pivot=new Vector3(selected==2?-1f:2f,1.5f,-1.5f);reach=1.35f;}
+            else if(selected==motor.EmanetPinPiece){pivot=body.bounds.center+Vector3.up*.5f;reach=1.3f;}
+            else if(selected==motor.EmanetBridgePiece){pivot=body.bounds.center;reach=1.3f;}
             else {pivot=body.bounds.center;reach=1.25f;}
         }
         else if(chapter>=15)
@@ -397,7 +399,10 @@ public sealed partial class MoonGame
         else if(RemovableWedge && !motor.Removed(2) && motor.CanExit(2,1))line=level.id=="koz"?"Kırmızı kamayı yukarı çek":level.id=="kule"?"Gümüş kapağı yukarı çıkar":"Gümüş kamayı yukarı çek";
         else if(DawnFinale && !motor.Removed(2) && motor.CanExit(2,1))line="Gümüş mührü yukarı çıkar";
         else if(Emanet && motor.EmanetUnlocked())line="İnci yuvaya oturdu · Anahtarı çek";
-        else if(Emanet && motor.EmanetAligned())line="Oyuklar hizalandı · İnciyi geçir";
+        else if(Emanet && motor.EmanetCanTransferNow())line="Oyuklar hizalandı · İnciyi geçir";
+        else if(Emanet && motor.EmanetAligned() && motor.HasEmanetBridge)line="Aktarım köprüsünü yukarı kapat";
+        else if(Emanet && motor.HasEmanetPin && level.id=="sedef")line="Pim sağdayken çarklar birlikte döner";
+        else if(Emanet && motor.HasEmanetPin)line="Nöbet pimi tek çarkı serbest bırakır";
         else if(Emanet)line="İki çarkın oyuklarını karşı karşıya getir";
         else if(level.id=="saat" || level.id=="terazi")line="İki yıldız aynı anda ilerler";
         else if(level.id=="mercan" && selected<=0)line="Mercan taşlarını kaydır, yolu aç";
@@ -487,6 +492,7 @@ public sealed partial class MoonGame
             }
             Guide();
             Controls();
+            DrawTutorialOverlay();
         }
         DrawModal();
         GUI.matrix=matrix;
