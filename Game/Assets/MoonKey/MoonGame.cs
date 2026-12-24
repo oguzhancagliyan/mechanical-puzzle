@@ -55,7 +55,7 @@ public sealed partial class MoonGame : MonoBehaviour
     bool Auger => level.id=="auger";
     bool Duet => level.id=="duet";
     bool Emanet => level.id=="emanet" || level.id=="nobet" || level.id=="iskele" || level.id=="medcezir" || level.id=="sedef";
-    bool PinVault => level.id=="yuva" || level.id=="civi" || level.id=="soket" || level.id=="mengene" || level.id=="hazne";
+    bool PocketLock => level.id=="yuva" || level.id=="civi" || level.id=="soket" || level.id=="mengene" || level.id=="hazne";
     bool RemovableWedge => level.id=="koz" || level.id=="kama" || level.id=="kule";
     bool DawnFinale => level.id=="safak" || level.id=="dolunay";
     bool StarMaze => Maze || level.id=="pusula" || level.id=="mercan" || level.id=="firtina" || level.id=="saat" || level.id=="safak"
@@ -195,7 +195,7 @@ public sealed partial class MoonGame : MonoBehaviour
             if(i==0 || (Twins && i==2))
             {
                 var handle=go.AddComponent<BoxCollider>();
-                handle.center=i==2?new Vector3(1,4,-2):Vector3.left*(Orrery?5:(Emanet||PinVault)?4:3);
+                handle.center=i==2?new Vector3(1,4,-2):Vector3.left*(Orrery?5:(Emanet||PocketLock)?4:3);
                 handle.size=Vector3.one;
             }
             var body=go.AddComponent<MeshRenderer>();
@@ -210,7 +210,7 @@ public sealed partial class MoonGame : MonoBehaviour
         }
         BuildMergedVolumes();
         ApplyActiveSkinToMaterials();
-        motor=new MoonDrive(Orrery || Emanet || PinVault?null:level.StartMotion(),level.id);
+        motor=new MoonDrive(Orrery || Emanet?null:level.StartMotion(),level.id);
         if(Echo && bells==null)MakeBells();
         journal.Clear();
         history.Clear();
@@ -327,11 +327,11 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "iskele":
                 case "medcezir":
                 case "sedef":    width=13.6f; break;
-                case "yuva":     width=13.6f; break;
-                case "civi":
-                case "soket":    width=15.6f; break;
-                case "mengene":
-                case "hazne":    width=17.4f; break;
+                case "yuva":     width=13.4f; break;
+                case "civi":     width=13.8f; break;
+                case "soket":    width=13.4f; break;
+                case "mengene":  width=13.8f; break;
+                case "hazne":    width=13.8f; break;
                 default:
                     if(bodies.Count>0)
                     {
@@ -392,11 +392,11 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "iskele":
                 case "medcezir":
                 case "sedef":    center=new Vector3(.2f,0f,-.45f); break;
-                case "yuva":     center=new Vector3(.2f,.3f,-.5f); break;
-                case "civi":
-                case "soket":    center=new Vector3(1.4f,.3f,-.5f); break;
-                case "mengene":
-                case "hazne":    center=new Vector3(2.2f,.3f,-.5f); break;
+                case "yuva":     center=new Vector3(.6f,0f,-.4f); break;
+                case "civi":     center=new Vector3(.6f,-.1f,-.6f); break;
+                case "soket":    center=new Vector3(.6f,0f,-.4f); break;
+                case "mengene":  center=new Vector3(.6f,.1f,-.6f); break;
+                case "hazne":    center=new Vector3(.6f,0f,-.6f); break;
                 default:
                     if(bodies.Count>0)
                     {
@@ -467,20 +467,6 @@ public sealed partial class MoonGame : MonoBehaviour
                     bodies[i].transform.SetPositionAndRotation(Vector3.up*2f*motor.Offset(i),Quaternion.identity);
                     continue;
                 }
-            }
-            if(PinVault)
-            {
-                if(i==0){bodies[i].transform.SetPositionAndRotation(Vector3.right*motor.Offset(0),Quaternion.identity);continue;}
-                if(i==1){bodies[i].transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);continue;}
-                if(i>=2 && i<motor.VaultPlateStart)
-                {
-                    // Pins lift smoothly +2.6 units UP into the top Holding Tray!
-                    bodies[i].transform.SetPositionAndRotation(Vector3.up*2.6f*motor.Offset(i),Quaternion.identity);
-                    continue;
-                }
-                // Plates drop smoothly 2.0 units DOWN (offset 0 -> -1) out of the key channel!
-                bodies[i].transform.SetPositionAndRotation(Vector3.up*2.0f*motor.Offset(i),Quaternion.identity);
-                continue;
             }
             if(motor.Dial(i))
             {

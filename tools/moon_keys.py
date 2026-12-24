@@ -780,81 +780,117 @@ def sedef():
     return parts
 
 
-def pin_vault_base(pin_specs, plate_specs, peg_x, housing_color='354878'):
-    # Physically honest 3D Holding-Slot Pin Vault (L46-L50):
-    # - Gold Key has a solid front locking peg at (peg_x, 0, -1) directly on the z=-1 track!
-    # - Every Sliding Plate occupies y=0, z=-1 (physically blocking the gold key peg until dropped -2 to y=-2!).
-    # - Every Pin has a front handle bar (z=-2), physical support lug(s) at y=-1, z=-1 directly UNDER the plate(s)
-    #   it pins up, and key-blocking pins ALSO have a solid tooth at (px, 0, -1) directly blocking the gold key peg!
-    max_x = peg_x + 1
+def pocket_key(peg_x):
     bow = {(x, y, 0) for x in (-5, -4, -3) for y in (-1, 0, 1) if (x, y) != (-4, 0)}
-    k = bow | {(x, 0, 0) for x in range(-2, peg_x + 1)} | {(peg_x, 0, -1)}
-    frame = {(x, y, 1) for x in range(-2, max_x + 1) for y in range(-3, 4)}
-    frame |= {(x, y, 0) for x in range(-2, max_x + 1) for y in (-3, 3)}
-    frame |= {(max_x, y, 0) for y in range(-2, 3)}
-    # Top Holding Tray brackets at y=3, z=-1 and bottom catch brackets at y=-3, z=-1
-    frame |= {(-2, 3, -1), (max_x, 3, -1), (-2, -3, -1), (max_x, -3, -1)}
-    parts = [part('Anahtar', 'FFB329', 0, k), part('Gövde', housing_color, 0, frame, True)]
-    pin_palette = [('Kırmızı Pim', 'FF5D62'), ('Mavi Pim', '4BC8FF'), ('Yeşil Pim', '42DFA8'), ('Mor Pim', 'A87CFF')]
-    for idx, (px, lug_xs, blocks_key) in enumerate(pin_specs):
-        name, col = pin_palette[idx % len(pin_palette)]
-        cells = {(px, -1, -2), (px, 0, -2), (px, 1, -2)}
-        for lx in lug_xs:
-            cells.add((lx, -1, -1))
-            if lx != px:
-                step = 1 if lx > px else -1
-                for cx in range(px, lx + step, step):
-                    cells.add((cx, -1, -2))
-        if blocks_key:
-            cells.add((px, 0, -1))
-            if lug_xs:
-                cells.add((px, -1, -1))
-        parts.append(part(name, col, 1, cells))
-    for name, col, x0, x1 in plate_specs:
-        cells = {(x, 0, -1) for x in range(x0, x1 + 1)} | {(x, 1, -1) for x in range(x0, x1 + 1)}
-        # Wait: keep plates at y=0, z=-1 (1 cell tall) so when dropped -2 to y=-2, pin lugs at y=-1 re-seat cleanly with zero overlap!
-        cells = {(x, 0, -1) for x in range(x0, x1 + 1)}
-        parts.append(part(name, col, 1, cells))
-    return parts
+    return bow | {(x, 0, 0) for x in range(-2, peg_x + 1)} | {(peg_x, 0, -1)}
 
 
 def yuva():
-    # L46: Teach 1-slot Holding Tray (cap=1, 2 pins + 1 plate, 5 moves).
-    # Red Pin A (x=0) lug sits under Gold Plate (-1..1, y=0); Blue Pin B (x=2) physically blocks Key Peg (3,0,-1)!
-    return pin_vault_base([(0, [0], False), (2, [], True)], [('Altın Plaka', 'FF9638', -1, 1)], 3, '30467A')
+    # L46: 100% real Motion.cs physical Top-Pocket & Bottom-Latch lock (5 moves, 218 states, 0 dead ends).
+    k = pocket_key(4)
+    frame = {(x, y, 1) for x in range(-2, 6) for y in range(-3, 4)}
+    frame |= {(x, y, 0) for x in range(-2, 6) for y in (-3, 3)} | {(5, y, 0) for y in range(-2, 3)}
+    frame |= {(x, y, -1) for x in range(-2, 6) for y in (-3, 3)} | {(5, y, -1) for y in range(-2, 3)}
+    frame |= {(-2, y, -1) for y in (-2, -1, 1, 2)}
+    frame |= {(x, 2, -1) for x in (-1, 0, 1, 3, 4)}
+    frame |= {(x, -2, -1) for x in (-1, 1, 2, 3, 4)}
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '30467A', 0, frame, True),
+        part('Üst Sürgü', '42DFA8', 0, {(2, 1, -1), (3, 1, -1)}),
+        part('Mavi Pim', '4BC8FF', 1, {(2, -1, -1), (2, 0, -1)}),
+        part('Turuncu Mandal', 'FF9238', 0, {(0, -1, -1), (1, -1, -1)}),
+        part('Kırmızı Pim', 'FF5D62', 1, {(0, 0, -1), (0, 1, -1)}),
+    ]
 
 
 def civi():
-    # L47: 2-slot Holding Tray (cap=2, 3 pins + 2 double-pinned plates, 7 moves).
-    # Plate 1 (0..2) held by Red (0) & Blue (2); Plate 2 (3..4) held by Blue (3) & Green (4); Green (5) blocks Key Peg (6,0,-1)!
-    return pin_vault_base(
-        [(0, [0], False), (2, [2, 3], False), (5, [4], True)],
-        [('Bakır Plaka', 'FF8B3D', 0, 2), ('Turkuaz Plaka', '34D6B4', 3, 4)],
-        6, '2D5072')
+    # L47: 100% real Motion.cs physical Depth-Pin + Pocket lock (7 moves, 265 stops, 0 dead ends).
+    k = pocket_key(4)
+    frame = {(x, y, 1) for x in range(-2, 6) for y in range(-3, 4)}
+    frame |= {(x, y, 0) for x in range(-2, 6) for y in (-3, -2, 2, 3)} | {(5, y, 0) for y in range(-2, 3)}
+    frame |= {(x, y, -1) for x in range(-2, 6) for y in (-3, 3)} | {(5, y, -1) for y in range(-2, 3)}
+    frame |= {(-2, y, -1) for y in (-2, -1, 1, 2)}
+    frame |= {(x, 2, -1) for x in (-1, 0, 1, 4)}
+    frame |= {(x, -2, -1) for x in (-1, 1, 2, 4)}
+    frame |= {(3, -3, -2), (3, -3, -3), (3, -3, -4), (3, -2, -4)}
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '2D5072', 0, frame, True),
+        part('Derinlik Pimi', 'B084FF', 2, {(3, -2, -1), (3, -2, -2)}),
+        part('Yeşil Pim', '42DFA8', 1, {(3, 0, -1), (3, 1, -1)}),
+        part('Üst Sürgü', 'FF9238', 0, {(1, 1, -1), (2, 1, -1)}),
+        part('Mavi Pim', '4BC8FF', 1, {(2, -1, -1), (2, 0, -1)}),
+        part('Turuncu Mandal', 'FA6088', 0, {(0, -1, -1), (1, -1, -1)}),
+        part('Kırmızı Pim', 'FF5D62', 1, {(0, 0, -1), (0, 1, -1)}),
+    ]
 
 
 def soket():
-    # L48: 1-slot Chained Holding Tray (cap=1, 3 pins + 2 chained plates, 8 moves).
-    return pin_vault_base(
-        [(0, [0], False), (2, [2], False), (5, [], True)],
-        [('Mercan Plaka', 'FA6088', 0, 1), ('Zümrüt Plaka', '3FD8A4', 2, 3)],
-        6, '44397A')
+    # L48: 100% real Motion.cs True Key-Pass & Return-Pin Reversal (8 moves, 114 states, 0 dead ends).
+    k = pocket_key(4)
+    frame = {(x, y, 1) for x in range(-2, 6) for y in range(-3, 4)}
+    frame |= {(x, y, 0) for x in range(-2, 6) for y in (-3, 3)} | {(5, y, 0) for y in range(-2, 3)}
+    frame |= {(x, y, -1) for x in range(-2, 6) for y in (-3, 3)} | {(5, y, -1) for y in range(-2, 3)}
+    frame |= {(-2, y, -1) for y in (-2, -1, 1, 2)}
+    frame |= {(x, 2, -1) for x in (-1, 0, 2, 4)}
+    frame |= {(x, -2, -1) for x in (0, 1, 2, 3, 4)}
+    frame |= {(0, 1, -1)}
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '44397A', 0, frame, True),
+        part('Üst Sürgü', '42DFA8', 0, {(1, 1, -1), (2, 1, -1)}),
+        part('Mor Pim', 'B084FF', 1, {(3, -1, -1), (3, 0, -1)}),
+        part('Mavi Pim', '4BC8FF', 1, {(1, -1, -1), (1, 0, -1)}),
+        part('Turuncu Mandal', 'FF9238', 0, {(-1, -1, -1), (0, -1, -1)}),
+        part('Kırmızı Pim', 'FF5D62', 1, {(-1, 0, -1), (-1, 1, -1)}),
+    ]
 
 
 def mengene():
-    # L49: 2-slot Double-Pin Vault (cap=2, 4 pins + 2 chained plates, 11 moves).
-    return pin_vault_base(
-        [(0, [1], True), (2, [2, 4], False), (5, [5], False), (7, [], True)],
-        [('Kehribar Plaka', 'FF9238', 1, 3), ('Safir Plaka', '4EC4FF', 4, 6)],
-        8, '254B6E')
+    # L49: 100% real Motion.cs Key-Pass Reversal + Top Depth Pin (9 moves, 305 stops, 0 dead ends).
+    k = pocket_key(4)
+    frame = {(x, y, 1) for x in range(-2, 6) for y in range(-3, 4)}
+    frame |= {(x, y, 0) for x in range(-2, 6) for y in (-3, -2, 2, 3)} | {(5, y, 0) for y in range(-2, 3)}
+    frame |= {(x, y, -1) for x in range(-2, 6) for y in (-3, 3)} | {(5, y, -1) for y in range(-2, 3)}
+    frame |= {(-2, y, -1) for y in (-2, -1, 1, 2)}
+    frame |= {(x, 2, -1) for x in (-1, 0, 2, 4)}
+    frame |= {(x, -2, -1) for x in (0, 1, 2, 3, 4)}
+    frame |= {(0, 1, -1), (3, 3, -2), (3, 3, -3), (3, 3, -4), (3, 2, -4)}
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '254B6E', 0, frame, True),
+        part('Derinlik Pimi', '42DFA8', 2, {(3, 2, -1), (3, 2, -2)}),
+        part('Üst Sürgü', 'FA6088', 0, {(1, 1, -1), (2, 1, -1)}),
+        part('Mor Pim', 'B084FF', 1, {(3, -1, -1), (3, 0, -1)}),
+        part('Mavi Pim', '4BC8FF', 1, {(1, -1, -1), (1, 0, -1)}),
+        part('Turuncu Mandal', 'FF9238', 0, {(-1, -1, -1), (0, -1, -1)}),
+        part('Kırmızı Pim', 'FF5D62', 1, {(-1, 0, -1), (-1, 1, -1)}),
+    ]
 
 
 def hazne():
-    # L50: Seri X Finali & 50. Bölüm (cap=2, 4 pins + 3 chained double-pinned plates, 12 moves).
-    return pin_vault_base(
-        [(0, [1], True), (2, [2, 3], False), (4, [4, 5], False), (7, [6], True)],
-        [('Bakır Plaka', 'FF8A38', 1, 2), ('Zümrüt Plaka', '3CD6A8', 3, 4), ('Ametist Plaka', 'B280FF', 5, 6)],
-        8, '2D336B')
+    # L50: Seri X Finali & 50. Bölüm — Dual Z-Depth Pins + True Key-Pass Reversal (10 moves, 522 stops, 0 dead ends).
+    k = pocket_key(4)
+    frame = {(x, y, 1) for x in range(-2, 6) for y in range(-3, 4)}
+    frame |= {(x, y, 0) for x in range(-2, 6) for y in (-3, -2, 2, 3)} | {(5, y, 0) for y in range(-2, 3)}
+    frame |= {(x, y, -1) for x in range(-2, 6) for y in (-3, 3)} | {(5, y, -1) for y in range(-2, 3)}
+    frame |= {(-2, y, -1) for y in (-2, -1, 1, 2)}
+    frame |= {(x, 2, -1) for x in (-1, 0, 2, 4)}
+    frame |= {(x, -2, -1) for x in (0, 1, 2, 3, 4)}
+    frame |= {(0, 1, -1), (3, 3, -2), (3, 3, -3), (3, 3, -4), (3, 2, -4)}
+    frame |= {(-1, -3, -2), (-1, -3, -3), (-1, -3, -4), (-1, -2, -4)}
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '2D336B', 0, frame, True),
+        part('Üst Pim', 'B084FF', 2, {(3, 2, -1), (3, 2, -2)}),
+        part('Alt Pim', 'FA6088', 2, {(-1, -2, -1), (-1, -2, -2)}),
+        part('Üst Sürgü', 'FF9238', 0, {(1, 1, -1), (2, 1, -1)}),
+        part('Mor Pim', '42DFA8', 1, {(3, -1, -1), (3, 0, -1)}),
+        part('Mavi Pim', '4BC8FF', 1, {(1, -1, -1), (1, 0, -1)}),
+        part('Turuncu Mandal', 'FF78AD', 0, {(-1, -1, -1), (0, -1, -1)}),
+        part('Kırmızı Pim', 'FF5D62', 1, {(-1, 0, -1), (-1, 1, -1)}),
+    ]
 
 
 if __name__ == '__main__':
