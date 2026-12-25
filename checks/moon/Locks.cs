@@ -224,6 +224,7 @@ class Locks
         if(name=="yildiztaci")Replay(start,(5,0,-2),(4,0,1),(4,1,-1),(5,0,3),(6,0,1),(2,0,-1),(0,0,-2),(2,0,2),(0,0,-5));
         if(name=="aytac")Replay(start,(2,0,1),(3,0,1),(3,1,1),(5,0,1),(0,0,-2),(3,1,-1),(2,0,-2),(4,0,1),(0,0,-5));
         if(name=="yuzuncuay")Replay(start,(4,0,-1),(6,0,-2),(5,0,1),(5,1,-1),(6,0,3),(7,0,1),(2,0,-1),(0,0,-2),(2,0,2),(0,0,-5));
+        if(name=="billur")Replay(start,(5,0,-1),(6,0,-1),(4,0,-2),(2,0,2),(2,1,-1),(3,0,1),(3,1,1),(0,0,-7));
         CheckResume(start);
         var states = new Queue<MoonDrive>();
         states.Enqueue(start);

@@ -63,6 +63,39 @@ Shader "Gecme/MoonRelic"
                 return frac((a.x + a.y) * a.z);
             }
 
+            // Smooth value noise for organic hammered metal / brushed grain / micro-roughness (game-studio 3D Craft Palette).
+            float valueNoise(float2 p) {
+                float2 i = floor(p);
+                float2 f = frac(p);
+                float2 u = f * f * (3.0 - 2.0 * f);
+                float a = grainHash(i);
+                float b = grainHash(i + float2(1, 0));
+                float c = grainHash(i + float2(0, 1));
+                float d = grainHash(i + float2(1, 1));
+                return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+            }
+
+            // Calibrated ACES Filmic Tone Mapping (prevents clipped brass/jewel highlights).
+            float3 acesFilmic(float3 x) {
+                return saturate((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14));
+            }
+
+            // Dual-horizon studio observatory IBL reflection environment (zenith + warm lantern horizon + softbox card).
+            float3 studioIbl(float3 r, float rough) {
+                float3 zenith = float3(.08, .14, .34);
+                float3 horizon = float3(.68, .50, .30);
+                float3 nadir = float3(.05, .04, .12);
+                float hBand = exp2(-14.0 * r.y * r.y);
+                float3 env = lerp(nadir, zenith, saturate(r.y * .5 + .5)) + horizon * hBand * .62;
+                // Overhead softbox key card & cool moonlit rim card
+                float3 cardDir = normalize(float3(-.36, .82, -.45));
+                float3 rimDir = normalize(float3(.78, .44, .36));
+                float tight = lerp(64.0, 6.0, rough);
+                env += float3(1.55, 1.32, .96) * pow(saturate(dot(r, cardDir)), tight);
+                env += float3(.45, .82, 1.25) * pow(saturate(dot(r, rimDir)), max(5.0, tight * .45)) * .65;
+                return env;
+            }
+
             // Real-time soft-penumbra shadows and contact AO across up to 32 auto-merged sub-volumes.
             float2 shadows(float3 pos, float3 n, float3 sun) {
                 float ambient = 0, shade = 0;
@@ -201,9 +234,36 @@ Shader "Gecme/MoonRelic"
                 float3 localN = normalize(mul(n, (float3x3)unity_ObjectToWorld));
                 float3 eye = UNITY_MATRIX_V[2].xyz;
                 float3 sun = normalize(float3(-.56, .89, -.50));
+                float2 uv = abs(localN.z) > .7 ? p.xy : abs(localN.x) > .7 ? p.zy : p.xz;
+
+                // game-studio 3D Rendering Craft Palette (L101+):
+                // 1. Analytic micro-normal relief + 2. Bevel-edge roughness polishing + 3. Studio IBL + 4. Jewel SSS + 5. ACES Filmic!
+                bool craftV2 = _Lock > 100.5;
+                float bevelMask = saturate((1.0 - max(abs(localN.x), max(abs(localN.y), abs(localN.z)))) * 3.4);
+                float microNoise = valueNoise(uv * 11.0) * .65 + valueNoise(uv * 27.0) * .35;
+                if (craftV2) {
+                    float hSurf = 0.0;
+                    if (_Mat < .5) {
+                        // Anisotropic brushed brass micro-grooves
+                        hSurf = valueNoise(uv * float2(6.0, 58.0)) * .018 + valueNoise(uv * 22.0) * .008;
+                    } else if (_Mat < 1.5) {
+                        // Hand-hammered obsidian housing dimples
+                        hSurf = (valueNoise(uv * 7.5) * .6 + valueNoise(uv * 18.0) * .4) * .036;
+                    } else {
+                        // Subtle polished enamel / cut crystal micro-facet variation
+                        hSurf = valueNoise(uv * 14.0) * .012;
+                    }
+                    float3 dpdx = ddx(i.world);
+                    float3 dpdy = ddy(i.world);
+                    float3 bumpGrad = dpdx * ddx(hSurf) + dpdy * ddy(hSurf);
+                    n = normalize(n - bumpGrad * 18.0 * (1.0 - .65 * bevelMask));
+                }
+
                 float2 shadow = shadows(i.world, n, sun);
                 float3 r = reflect(-eye, n);
-                float grazing = pow(1 - saturate(dot(n, eye)), 3);
+                float ndotv = saturate(dot(n, eye));
+                float grazing = pow(1 - ndotv, 3);
+                float fresnel5 = pow(1 - ndotv, 5);
                 float diffuse = saturate(dot(n, sun)) * shadow.y;
                 float skylight = saturate(n.y * .5 + .5);
                 float edge = saturate(dot(n, normalize(float3(.86, .38, .42))));
@@ -228,7 +288,6 @@ Shader "Gecme/MoonRelic"
                 float specTight = pow(saturate(dot(r, keyRefDir)), 44);
                 float coolRim = pow(saturate(dot(r, coolRefDir)), 18);
 
-                float2 uv = abs(localN.z) > .7 ? p.xy : abs(localN.x) > .7 ? p.zy : p.xz;
                 float brush = grainHash(floor(uv * float2(8, 145))) - .5;
                 float grain = grainHash(floor(uv * 108)) - .5;
                 float peb = grainHash(floor(uv * 64)) - .5;
@@ -461,6 +520,47 @@ Shader "Gecme/MoonRelic"
                 }
 
                 // Apply dynamic soft-penumbra shadow & tight contact AO
+                if (craftV2) {
+                    // Spatially varying roughness (burnished bevel edges vs satin flat faces) + Studio IBL + Jewel SSS + ACES Filmic!
+                    float baseRough = _Mat < .5 ? lerp(.34, .14, bevelMask)
+                        : _Mat < 1.5 ? lerp(.64, .32, bevelMask)
+                        : lerp(.22, .09, bevelMask);
+                    float rough = saturate(baseRough + (microNoise - .5) * .16);
+                    float3 envIbl = studioIbl(r, rough);
+
+                    if (_Mat < .5) {
+                        // Brushed antique gold: metallic tinted IBL + crisp burnished bevel glint
+                        float3 fGold = lerp(float3(1.0, .74, .28), float3(1.0, .96, .84), fresnel5);
+                        col = col * .58 + envIbl * fGold * (.68 + .32 * shadow.y) + bevelMask * float3(1.0, .88, .55) * (.22 * diffuse + .14);
+                    } else if (_Mat < 1.5) {
+                        // Hammered obsidian housing: deep velvet shadow + visible hammered grain + crisp chamfer rim
+                        float3 fObs = lerp(float3(.05, .08, .16), float3(.40, .64, .98), fresnel5);
+                        col = col * .86 + float3(.022, .034, .078) * (.55 + .45 * microNoise) + envIbl * fObs * (.58 + .42 * shadow.y) + bevelMask * float3(.56, .74, 1.0) * (.22 * skylight + .14 * diffuse);
+                    } else {
+                        // Cut translucent gemstones: clearcoat IBL + backlit Subsurface Scattering (SSS) + bevel sparkle!
+                        float3 fGem = lerp(float3(.06, .06, .06), float3(.95, .97, 1.0), fresnel5);
+                        float sss = pow(saturate(dot(-eye, sun + n * .45)), 2.4) * (.35 + .65 * shadow.x);
+                        float wrapDiff = saturate((dot(n, sun) + .45) / 1.45);
+                        col = col * .76 + envIbl * fGem * (.60 + .40 * shadow.y)
+                            + base * (sss * .52 + wrapDiff * .14)
+                            + bevelMask * float3(1.0, .96, .88) * (.24 * diffuse + .10);
+                    }
+
+                    // Deepened multi-scale contact AO with subtle warm observatory bounce (prevents muddy black holes)
+                    float ao = pow(shadow.x, 1.32);
+                    col *= lerp(float3(.09, .08, .18), float3(1, 1, 1), ao) * (.62 + .38 * shadow.y);
+
+                    // Selection focus, restrained golden unlock rim, and collision flash
+                    col *= 1 + min(0, _Light) * .24;
+                    col += max(0, _Light) * (.12 * col + (.02 + .44 * grazing) * float3(1, .76, .38));
+                    col += _UnlockGlow * grazing * float3(.52, .36, .14);
+                    col = lerp(col, float3(1, .42, .22), .6 * _Flash);
+
+                    // Calibrated ACES Filmic Tone Mapping for smooth luxury highlight roll-off!
+                    col = acesFilmic(col * 1.08);
+                    return float4(col, 1);
+                }
+
                 col *= shadow.x * (.65 + .35 * shadow.y);
                 // Selection focus, unlock golden rim bloom, and collision flash
                 col *= 1 + min(0, _Light) * .24;

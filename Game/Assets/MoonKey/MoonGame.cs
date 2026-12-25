@@ -58,7 +58,7 @@ public sealed partial class MoonGame : MonoBehaviour
     bool PocketLock => level.id=="yuva" || level.id=="civi" || level.id=="soket" || level.id=="mengene" || level.id=="hazne";
     bool Gezgin => level.id=="gezgin" || level.id=="kavsak" || level.id=="kosegen" || level.id=="labirent" || level.id=="sancak";
     bool ArchLock => level.id=="derin" || level.id=="kademe" || level.id=="esik" || level.id=="dehliz" || level.id=="mihrap"
-        || level.id=="rasat" || level.id=="goktasi" || level.id=="yildiztaci" || level.id=="yuzuncuay";
+        || level.id=="rasat" || level.id=="goktasi" || level.id=="yildiztaci" || level.id=="yuzuncuay" || level.id=="billur";
     bool SideArch => level.id=="galeri" || level.id=="sundurma" || level.id=="gecit" || level.id=="koridor" || level.id=="hisar";
     bool Counterweight => level.id=="makara" || level.id=="denge" || level.id=="kefe" || level.id=="askida" || level.id=="kantar"
         || level.id=="kefekemer" || level.id=="salkim" || level.id=="dengekapi" || level.id=="salinim" || level.id=="terazitac"
@@ -347,6 +347,7 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "goktasi":
                 case "yildiztaci":
                 case "yuzuncuay": orientation=Quaternion.Euler(14,-20,0); break;
+                case "billur": orientation=Quaternion.Euler(15,-22,0); break;
                 case "percin":
                 case "otekiyuz":
                 case "bogum":
@@ -455,6 +456,7 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "goktasi":
                 case "yildiztaci":
                 case "yuzuncuay": width=14.0f; break;
+                case "billur": width=13.8f; break;
                 case "percin":
                 case "otekiyuz":
                 case "bogum":
@@ -570,6 +572,7 @@ public sealed partial class MoonGame : MonoBehaviour
                 case "goktasi":
                 case "yildiztaci":
                 case "yuzuncuay": center=new Vector3(.6f,.1f,-.8f); break;
+                case "billur": center=new Vector3(.6f,.1f,-.8f); break;
                 case "percin":
                 case "otekiyuz":
                 case "bogum":
@@ -1352,6 +1355,7 @@ public sealed partial class MoonGame : MonoBehaviour
             case 38: fx=new Vector4(2,.50f,.70f,0); tint=new Color(.56f,.88f,1f,1); break;    // kule: cloud-sea spire lanterns
             case 39: fx=new Vector4(0,.74f,.74f,0); tint=new Color(.88f,.94f,1f,1); break;    // dolunay: grand silver full moon!
             case 40: fx=new Vector4(1,.74f,.77f,0); tint=new Color(.74f,.96f,.98f,1); break;  // emanet: pearlescent Aegean cove!
+            case 100: fx=new Vector4(1,.25f,.68f,0); tint=new Color(.68f,.90f,1f,1); break;   // billur: crystal observatory pool!
             default:
                 // 200-level scalable biome FX cycle
                 int b = index % 4;
@@ -1413,6 +1417,7 @@ public sealed partial class MoonGame : MonoBehaviour
             case 38: keyLight=new Color(1.14f,1.06f,1.22f,1); rimLight=new Color(.24f,.56f,.82f,1); break;// kule: amethyst-cyan spire
             case 39: keyLight=new Color(1.18f,1.16f,1.28f,1); rimLight=new Color(.24f,.52f,.92f,1); break;// dolunay: grand silver full moon
             case 40: keyLight=new Color(1.16f,1.14f,1.24f,1); rimLight=new Color(.18f,.66f,.78f,1); break;// emanet: iridescent pearl & sea
+            case 100: keyLight=new Color(1.26f,1.08f,.84f,1); rimLight=new Color(.24f,.64f,1.02f,1); break;// billur: warm crystal lantern + sapphire moonlight rim!
             default:
                 Color[] keys = {
                     new Color(1.16f,1.14f,1.24f,1), new Color(1.24f,1.02f,.78f,1),

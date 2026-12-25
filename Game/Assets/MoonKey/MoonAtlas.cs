@@ -16,7 +16,7 @@ public sealed partial class MoonGame
     Rect atlasPlayBtn, atlasRecenterBtn;
     readonly Rect[] navTabs = new Rect[4];
 
-    static readonly string[] roman = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX" };
+    static readonly string[] roman = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI" };
 
     void SetupAtlas()
     {

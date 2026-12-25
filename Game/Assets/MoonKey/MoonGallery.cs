@@ -4,7 +4,7 @@ public sealed partial class MoonGame
 {
     readonly Color hair=new Color(.91f,.83f,1,.18f),
         bronze=new Color(1,.72f,.34f,.35f);
-    readonly string[] series={"İlk Işık","Gökyüzü","Gece Yarısı","Yıldız Haritası","Gök Kubbe","Şafak","Rasathane","Dolunay","Sedef Koyu","Pim Yuvası","Gezgin Taşlar","Ön Kemer","Yan Kemer","Karşı Ağırlık","İki Yüzlü Mandal","Ay Düğümü","Terazi Kemeri","Çifte Perçin","Sedef Düğümü","Yüzüncü Ay"};
+    readonly string[] series={"İlk Işık","Gökyüzü","Gece Yarısı","Yıldız Haritası","Gök Kubbe","Şafak","Rasathane","Dolunay","Sedef Koyu","Pim Yuvası","Gezgin Taşlar","Ön Kemer","Yan Kemer","Karşı Ağırlık","İki Yüzlü Mandal","Ay Düğümü","Terazi Kemeri","Çifte Perçin","Sedef Düğümü","Yüzüncü Ay","Billur Kubbe"};
 
     void Tray(Rect rect,float radius,bool active=false)
     {

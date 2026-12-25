@@ -1710,6 +1710,24 @@ def yuzuncuay():
     ]
 
 
+def billur():
+    # L101: Seri XXI · Billur Kubbe — 3D Front Brass Arch (X+Z Emerald) × Ruby X+Y Wandering Gem × Sapphire Pin × Amber Latch × Amethyst Z-Depth Pin (8 moves, 1047 states, 0 dead ends).
+    k = pocket_key(4)
+    frame = arch_frame(open_top=(1, 2, 3), open_bot=(2,), bridge_gaps=(3,), extra={
+        (-1, 1, -1), (-1, -1, -1), (4, 1, -1), (4, -1, -1),
+        (2, -3, -2), (2, -3, -3), (2, -3, -4), (2, -2, -4),
+    })
+    return [
+        part('Anahtar', 'FFB329', 0, k),
+        part('Gövde', '1F2A5A', 0, frame, True),
+        part('Zümrüt Kemer', '34E0A8', 0, {(1, 0, -1), (1, 1, -1), (1, 2, -1)}, lane2=2),
+        part('Yakut Gezgin', 'F0546E', 0, {(0, 0, -1), (0, 1, -1)}, lane2=1),
+        part('Safir Pim', '46C2FF', 1, {(2, 0, -1), (2, 1, -1)}),
+        part('Kehribar Mandal', 'FF9A3C', 0, {(1, -1, -1), (2, -1, -1)}),
+        part('Ametist Pim', 'B886FF', 2, {(2, -2, -1), (2, -2, -2)}),
+    ]
+
+
 if __name__ == '__main__':
     import sys
     for index, (slug,title,create) in enumerate([
@@ -1752,7 +1770,8 @@ if __name__ == '__main__':
         ('dugumyolu','Düğüm Yolu',dugumyolu), ('buka','Büke',buka), ('cengel','Çengel',cengel),
         ('halat','Halat',halat), ('burma','Burma',burma),
         ('rasat','Rasat',rasat), ('goktasi','Göktaşı',goktasi), ('yildiztaci','Yıldız Tacı',yildiztaci),
-        ('aytac','Ay Tacı',aytac), ('yuzuncuay','Yüzüncü Ay',yuzuncuay)]):
+        ('aytac','Ay Tacı',aytac), ('yuzuncuay','Yüzüncü Ay',yuzuncuay),
+        ('billur','Billur',billur)]):
         if len(sys.argv)>1 and slug not in sys.argv[1:]:
             continue
         data=dict(id=slug,order=index+1,title=title,pieces=create())

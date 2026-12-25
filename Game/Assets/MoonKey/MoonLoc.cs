@@ -45,14 +45,16 @@ public static class MoonLoc
         "First Light", "The Heavens", "Midnight", "Star Chart", "Celestial Vault",
         "Daybreak", "Observatory", "Full Moon", "Nacre Cove", "Pin Socket",
         "Wandering Stones", "Front Arch", "Side Arch", "Counterweight", "Janus Latch",
-        "Lunar Knot", "Balance Arch", "Twin Rivets", "Nacre Knot", "Hundredth Moon"
+        "Lunar Knot", "Balance Arch", "Twin Rivets", "Nacre Knot", "Hundredth Moon",
+        "Crystal Dome"
     };
 
     static readonly string[] InstrumentsEn = {
         "Lunar Compass", "Stellar Globe", "Night Clock", "Celestial Atlas", "Pocket Star Globe",
         "Solar Dial", "Grand Astrolabe", "Lunar Projector", "Nacre Moon Globe", "Twin-Train Clock",
         "Mechanical Sun", "Celestial Arch", "Side Gallery Clock", "Golden Scales", "Janus Seal",
-        "Lunar Knot Sphere", "Balance Arch", "Twin Seals", "Nacre Knot", "Hundredth Moon Crown"
+        "Lunar Knot Sphere", "Balance Arch", "Twin Seals", "Nacre Knot", "Hundredth Moon Crown",
+        "Crystal Orrery"
     };
 
     static readonly string[] SkinsEn = {
@@ -80,7 +82,8 @@ public static class MoonLoc
         ["kefekemer"] = "Scale Arch", ["salkim"] = "Cluster", ["dengekapi"] = "Balance Gate", ["salinim"] = "Oscillation", ["terazitac"] = "Libra's Crown",
         ["ikizpercin"] = "Twin Rivets", ["tersyuz"] = "Reverse", ["ayna"] = "Mirror", ["kilitliayna"] = "Locked Mirror", ["kralkapi"] = "King's Gate",
         ["dugumyolu"] = "Knot Trail", ["buka"] = "Bight", ["cengel"] = "Hook", ["halat"] = "Hawser", ["burma"] = "Twist",
-        ["rasat"] = "Star Watch", ["goktasi"] = "Meteorite", ["yildiztaci"] = "Star Crown", ["aytac"] = "Moon Crown", ["yuzuncuay"] = "Hundredth Moon"
+        ["rasat"] = "Star Watch", ["goktasi"] = "Meteorite", ["yildiztaci"] = "Star Crown", ["aytac"] = "Moon Crown", ["yuzuncuay"] = "Hundredth Moon",
+        ["billur"] = "Crystal"
     };
 
     public static string Series(int index, string trFallback)

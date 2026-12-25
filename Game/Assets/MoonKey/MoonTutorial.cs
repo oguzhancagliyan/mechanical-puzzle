@@ -144,6 +144,12 @@ public sealed partial class MoonGame
                     new TutStep(4, 1, -1, MoonLoc.T("Öne çek, sonra ağırlıkları dengele", "Pull forward, then balance weights"))
                 };
                 break;
+            case "billur":
+                tutorialSteps = new[] {
+                    new TutStep(5, 0, -1, MoonLoc.T("Kehribar mandalı sola kaydır", "Slide the amber latch left")),
+                    new TutStep(6, 0, -1, MoonLoc.T("Ametist derinlik pimini öne çek", "Pull the amethyst depth pin forward"))
+                };
+                break;
         }
 
         if (TutorialActive)
