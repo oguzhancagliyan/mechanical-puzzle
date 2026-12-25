@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -15,7 +16,14 @@ class Locks
             // CASES
         };
         var lines = new string[cases.Length];
-        Parallel.For(0, cases.Length, i => lines[i] = cases[i]());
+        var opts = new ParallelOptions();
+        if (int.TryParse(Environment.GetEnvironmentVariable("GAME_STUDIO_WORKERS"), out int w) && w > 0)
+            opts.MaxDegreeOfParallelism = w;
+        // Dynamic 1-item work stealing eliminates straggler tails across uneven lock state spaces.
+        Parallel.ForEach(Partitioner.Create(0, cases.Length, 1), opts, range =>
+        {
+            for (int i = range.Item1; i < range.Item2; i++) lines[i] = cases[i]();
+        });
         foreach (var line in lines) Console.WriteLine(line);
     }
 
@@ -229,12 +237,13 @@ class Locks
         var states = new Queue<MoonDrive>();
         states.Enqueue(start);
         var seen = new HashSet<string>();
-        int max = 0;
+        var allStates = new List<MoonDrive>();
         while (states.Count > 0)
         {
             var state = states.Dequeue();
             if(!seen.Add(KeyPath.Key(state)))continue;
             if(seen.Count>3500)throw new Exception("Large space "+name);
+            allStates.Add(state);
             if(name=="auger")
             {
                 int depth=-(int)state.Offset(0);
@@ -263,20 +272,6 @@ class Locks
                     }
                 }
             }
-            var path = state.Copy();
-            int steps = 0;
-            while (!path.Removed(0))
-            {
-                if (!KeyPath.Next(path, out var hint) || ++steps > 16) throw new Exception("Dead end");
-                float delta = hint.Target - path.Offset(hint.Piece,hint.Slot);
-
-                // A clear pull runs to separation automatically in the view.
-                if (path.CanExit(hint.Piece, hint.Slot, Math.Sign(delta)) &&
-                    hint.Target != path.ExitTarget(hint.Piece, hint.Slot, Math.Sign(delta))) throw new Exception("Premature stop");
-                if (delta == 0 || path.Move(hint.Piece,hint.Slot,delta)!=hint.Target) throw new Exception("Unreachable hint");
-            }
-            if (state == start && steps != minimum) throw new Exception(name+" opening path "+steps);
-            max = Math.Max(max, steps);
             for (int i=0; i<state.Count; i++)
             for (int slot=0; slot<state.AxisCount(i); slot++)
             for (int sign=-1; sign<=1; sign+=2)
@@ -312,6 +307,70 @@ class Locks
             }
         }
         if(seen.Count!=expected) throw new Exception(name+" reachable count "+seen.Count);
+
+        // Verify KeyPath.Next() once per reachable state (parallelized on large state spaces so
+        // heavy locks never stall idle cores) and verify the full directed chain reaches exit <= 16 steps.
+        var nextKeys = new string[allStates.Count];
+        var keyToIdx = new Dictionary<string, int>(allStates.Count);
+        for (int idx = 0; idx < allStates.Count; idx++) keyToIdx[KeyPath.Key(allStates[idx])] = idx;
+
+        Action<int> checkState = idx =>
+        {
+            var path = allStates[idx].Copy();
+            if (!KeyPath.Next(path, out var hint)) throw new Exception("Dead end");
+            float delta = hint.Target - path.Offset(hint.Piece, hint.Slot);
+            // A clear pull runs to separation automatically in the view.
+            if (path.CanExit(hint.Piece, hint.Slot, Math.Sign(delta)) &&
+                hint.Target != path.ExitTarget(hint.Piece, hint.Slot, Math.Sign(delta))) throw new Exception("Premature stop");
+            if (delta == 0 || path.Move(hint.Piece, hint.Slot, delta) != hint.Target) throw new Exception("Unreachable hint");
+            nextKeys[idx] = path.Removed(0) ? null : KeyPath.Key(path);
+        };
+
+        if (allStates.Count >= 128)
+        {
+            var stateOpts = new ParallelOptions();
+            if (int.TryParse(Environment.GetEnvironmentVariable("GAME_STUDIO_WORKERS"), out int sw) && sw > 0)
+                stateOpts.MaxDegreeOfParallelism = sw;
+            Parallel.ForEach(Partitioner.Create(0, allStates.Count, 16), stateOpts, range =>
+            {
+                for (int idx = range.Item1; idx < range.Item2; idx++) checkState(idx);
+            });
+        }
+        else
+        {
+            for (int idx = 0; idx < allStates.Count; idx++) checkState(idx);
+        }
+
+        int max = 0;
+        for (int idx = 0; idx < allStates.Count; idx++)
+        {
+            int steps = 0;
+            string curKey = KeyPath.Key(allStates[idx]);
+            MoonDrive fallback = null;
+            while (true)
+            {
+                if (++steps > 16) throw new Exception("Dead end");
+                if (fallback == null && keyToIdx.TryGetValue(curKey, out int ci))
+                {
+                    curKey = nextKeys[ci];
+                    if (curKey == null) break;
+                }
+                else
+                {
+                    if (fallback == null) fallback = allStates[idx].Copy();
+                    if (!KeyPath.Next(fallback, out var hint)) throw new Exception("Dead end");
+                    float delta = hint.Target - fallback.Offset(hint.Piece, hint.Slot);
+                    if (fallback.CanExit(hint.Piece, hint.Slot, Math.Sign(delta)) &&
+                        hint.Target != fallback.ExitTarget(hint.Piece, hint.Slot, Math.Sign(delta))) throw new Exception("Premature stop");
+                    if (delta == 0 || fallback.Move(hint.Piece, hint.Slot, delta) != hint.Target) throw new Exception("Unreachable hint");
+                    if (fallback.Removed(0)) break;
+                    curKey = KeyPath.Key(fallback);
+                    if (keyToIdx.ContainsKey(curKey)) fallback = null;
+                }
+            }
+            if (idx == 0 && steps != minimum) throw new Exception(name+" opening path "+steps);
+            max = Math.Max(max, steps);
+        }
         return $"{name}: {seen.Count} reachable stops, all solved, opening {minimum}, max {max}";
     }
 }

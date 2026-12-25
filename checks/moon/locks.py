@@ -1,5 +1,7 @@
 """Replay every detent and every hint against production C# motion."""
 import json
+import os
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
@@ -7,6 +9,27 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 assets = root / 'Game/Assets'
 moon = assets / 'MoonKey'
+
+
+def _load_csharp_runner():
+    """Import Game Studio's hardware-aware C# runner if installed or present as sibling repo."""
+    try:
+        from game_studio.csharp_runner import run_csharp
+        return run_csharp
+    except ImportError:
+        pass
+    for candidate in (
+        os.environ.get('GAME_STUDIO_ROOT'),
+        str(root.parent / 'game-studio'),
+    ):
+        if not candidate:
+            continue
+        src_dir = Path(candidate) / 'src'
+        if (src_dir / 'game_studio' / 'csharp_runner.py').is_file():
+            sys.path.insert(0, str(src_dir))
+            from game_studio.csharp_runner import run_csharp
+            return run_csharp
+    return None
 def array(v):
     if isinstance(v, dict):
         return 'new[]{' + ','.join(str(v[k]) for k in 'xyz') + '}'
@@ -91,6 +114,25 @@ with tempfile.TemporaryDirectory() as directory:
     code = (Path(__file__).with_name('Locks.cs')).read_text()
     code = code.replace('/* fits */', auger_fits)
     (d/'Test.cs').write_text(code.replace('// CASES', '\n'.join(cases)))
-    subprocess.run(['mcs','-langversion:latest','-out:'+str(d/'test.exe'),str(d/'Test.cs'),
-                    str(assets/'Scripts/Motion.cs'),str(moon/'MoonDrive.cs'),str(moon/'MoonLinks.cs'),str(moon/'MoonJournal.cs'),str(moon/'KeyPath.cs')],check=True)
-    subprocess.run(['mono',str(d/'test.exe')],check=True,timeout=600)
+    sources = [
+        d/'Test.cs',
+        assets/'Scripts/Motion.cs',
+        moon/'MoonDrive.cs',
+        moon/'MoonLinks.cs',
+        moon/'MoonJournal.cs',
+        moon/'KeyPath.cs',
+    ]
+    run_csharp = _load_csharp_runner()
+    if run_csharp is not None:
+        run_csharp(
+            sources,
+            optimize=True,
+            workload='cpu',
+            item_count=len(cases),
+            timeout=600.0,
+            prefer_backend=os.environ.get('GAME_STUDIO_CS_BACKEND') or None,
+            use_build_cache=os.environ.get('GAME_STUDIO_NO_BUILD_CACHE') != '1',
+        )
+    else:
+        subprocess.run(['mcs','-langversion:latest','-optimize+','-out:'+str(d/'test.exe'),*[str(s) for s in sources]],check=True)
+        subprocess.run(['mono',str(d/'test.exe')],check=True,timeout=600)
